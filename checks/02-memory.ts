@@ -1,5 +1,6 @@
-// Checkpoint 02, Project Memory: Claude loads a short root file, plus only the rules for the
-// area and the kind of file it is working on. Every path the memory names is real.
+// Checkpoint 02, Project Memory: Claude loads a short root file at launch, an area's CLAUDE.md
+// when it touches that folder, and a rules file when it touches a file its paths: list matches.
+// Every path the memory names is real. See code.claude.com/docs/en/memory.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { has, type Rule, read } from "./lib/rule";
@@ -7,6 +8,7 @@ import { has, type Rule, read } from "./lib/rule";
 const ROOT_LIMIT = 70;
 const AREAS = ["apps/web/CLAUDE.md", "services/api/CLAUDE.md"];
 const TERMS = ["handoff file", "human gate", "holdout", "checkpoint", "change type", "risk tier"];
+const PERSONAL = ["CLAUDE.local.md", ".claude/settings.local.json"];
 const MEMORY_FILES = [
   "CLAUDE.md",
   "apps/web/CLAUDE.md",
@@ -49,6 +51,14 @@ function stalePaths(dir: string): string[] {
   return stale;
 }
 
+// The frontmatter keys of a rules file. Claude Code reads paths: and ignores every other key.
+function onlyPaths(text: string): boolean {
+  const frontmatter = text.match(/^---\n([\s\S]*?)\n---/)?.[1];
+  if (!frontmatter) return false;
+  const keys = [...frontmatter.matchAll(/^([A-Za-z_-]+):/gm)].map((match) => match[1]);
+  return keys.length === 1 && keys[0] === "paths";
+}
+
 function rationalizationRows(text: string): number {
   const section = text.split(/^## Rationalizations\s*$/m)[1]?.split(/^## /m)[0] ?? "";
   const lines = section.split("\n");
@@ -69,14 +79,13 @@ const rules: Rule[] = [
     tryNext: "Ask Claude which rules in the root file only matter for the web app or the api",
   },
   {
-    says: "every .claude/rules file names the files it applies to in a paths: list",
+    says: "every .claude/rules file has a paths: list and no other frontmatter key",
     test: (dir) => {
       const files = rulesFiles(dir);
-      return (
-        files.length > 0 && files.every((file) => /^---\n[\s\S]*?^paths:/m.test(read(dir, file)))
-      );
+      return files.length > 0 && files.every((file) => onlyPaths(read(dir, file)));
     },
-    tryNext: "Open a rules file and check its frontmatter starts with --- and has paths:",
+    tryNext:
+      "Claude Code reads only paths: in a rule. A globs: key is ignored and the rule loads always",
   },
   {
     says: "every path the memory files name really exists",
@@ -84,9 +93,17 @@ const rules: Rule[] = [
     tryNext: "Ask Claude to check each backticked path in the CLAUDE.md files against the repo",
   },
   {
-    says: "the root CLAUDE.md says what to keep when the context is summarized",
-    test: (dir) => /^# Compact instructions/m.test(read(dir, "CLAUDE.md")),
-    tryNext: "Ask Claude to add a # Compact instructions section to the root CLAUDE.md",
+    says: "the root CLAUDE.md gives the exact command to run one test file",
+    test: (dir) => /^bun test \.\/\S+\.test\.ts/m.test(read(dir, "CLAUDE.md")),
+    tryNext: "Ask Claude how to run a single test file here, and add that line under Commands",
+  },
+  {
+    says: "personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json",
+    test: (dir) => {
+      const ignored = read(dir, ".gitignore").split("\n");
+      return PERSONAL.every((file) => ignored.includes(file));
+    },
+    tryNext: "Ask Claude to add CLAUDE.local.md and .claude/settings.local.json to .gitignore",
   },
   {
     says: `.ai-sdlc/GLOSSARY.md defines all ${TERMS.length} terms, one ## heading each`,

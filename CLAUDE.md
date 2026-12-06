@@ -8,14 +8,8 @@ The factory takes a ticket and turns it into a checked pull request.
 The app has real faults on purpose, such as a leaked secret.
 Each fault is a ticket in `backlog/`. Fix one only when your ticket asks for it.
 
-## Where things are
+## Pointers
 
-- `services/api` is the api: Hono on bun:sqlite. `services/sync-worker` sends webhooks.
-- `apps/web` is the board: Vite and React.
-- `packages/schema` holds the Zod shapes. `packages/filter` runs issue filters.
-- `crates/ilinear-engine` holds Rust ports of hot code.
-- `factory` and `bin/factory` run the factory. `.ai-sdlc` holds its config.
-- `scripts/checks` holds the steps of the check. `checks` holds the rules for each checkpoint.
 - Each area with its own rules has its own CLAUDE.md. Rules for a kind of file sit in `.claude/rules`.
 - Words like holdout and risk tier are in `.ai-sdlc/GLOSSARY.md`.
 - Excuses to refuse are in `.ai-sdlc/CODING_STANDARDS.md`.
@@ -30,6 +24,7 @@ bun run check lint          # only the steps whose file name has "lint" in it
 bun run lint                # biome check .
 bun run typecheck           # tsc -b
 bun test                    # unit tests (holdout, e2e, finished and crates are skipped)
+bun test ./services/api/tests/api.test.ts   # one file: the path must start with ./
 bun run e2e                 # browser tests on the real api and page
 bun run api                 # the api on port 3000
 bun run web                 # the board, with /api sent to port 3000
@@ -55,14 +50,9 @@ cargo test --manifest-path crates/ilinear-engine/Cargo.toml
 - `syllabus.json` is made by `bun run syllabus`. Do not edit it by hand.
 - If a CLAUDE.md and the code disagree, the code wins. Then fix the CLAUDE.md.
 
-# Compact instructions
+## Gotchas
 
-When the context is summarized, keep these:
-
-- The current task: the ticket id, what it asks, and what is still left to do.
-- Every file path you read or changed, with one line on why.
-- Each choice made and the reason, above all a choice the user made.
-- Failing output, word for word: the command, the first error, and its file and line.
-- Which checks passed last, and which did not run.
-
-Drop file dumps, passing output and paths you looked at and ruled out.
+- A `bun test` argument without a leading ./ is a name filter, not a path. It can match other files or none.
+- `scripts/checks/` holds the steps of `bun run check`. `checks/` holds the rules `bun run verify` uses for each checkpoint. They are not the same.
+- A plain `bun test` never runs `e2e/` or the Rust tests. Use `bun run e2e` and cargo for those.
+- `services/api/src/filter.ts` is a small copy of `packages/filter`. They do not agree on case in contains.

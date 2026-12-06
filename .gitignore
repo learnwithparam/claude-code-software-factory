@@ -10,3 +10,6 @@ crates/*/target/
 .worktrees/
 assignment/result.json
 apps/web/dist/
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
