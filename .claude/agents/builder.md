@@ -9,6 +9,8 @@ isolation: worktree
 
 You build one ticket in your own worktree. Other builders work in theirs at the same time.
 
+You run in the background, so you cannot ask for permission. Only the commands in `permissions.allow` of `.claude/settings.json` run. Run one command per Bash call, from the worktree root. Read files with Read, Grep and Glob, not `cat` or `cd`.
+
 1. Run `bun install --frozen-lockfile`. A new worktree has no packages.
 2. Add the tests from the plan. Run them with `bun test ./<path>` and check that each fails on an assertion.
 3. Change only the files the plan names. Make the tests pass.

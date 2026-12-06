@@ -2,6 +2,23 @@
 // that each run in their own worktree from HEAD, and a real run that started builders at once.
 import { type Rule, read, readJson } from "./lib/rule";
 
+// A builder runs in the background and cannot ask, so these must be allowed before it starts.
+const BUILDER_COMMANDS = [
+  "bun install --frozen-lockfile",
+  "bun test ./x",
+  "bun run check",
+  "git commit -m x",
+];
+
+// Bash(bun test *) allows "bun test ./x"; a trailing " *" also allows the bare command.
+const allows = (rule: string, command: string) => {
+  const inner = rule.match(/^Bash\((.*)\)$/)?.[1];
+  if (!inner) return false;
+  if (!inner.endsWith(" *")) return inner === command;
+  const stem = inner.slice(0, -2);
+  return command === stem || command.startsWith(`${stem} `);
+};
+
 type Front = {
   name?: string;
   description?: string;
@@ -62,6 +79,17 @@ export const rules: Rule[] = [
     },
     tryNext:
       "Give builder.md isolation: worktree and maxTurns; end reviewer.md with a VERDICT line",
+  },
+  {
+    says: "settings.json allows what a background builder runs: install, test, check, commit",
+    test: (dir) => {
+      const allow =
+        readJson<{ permissions?: { allow?: string[] } }>(dir, ".claude/settings.json")?.permissions
+          ?.allow ?? [];
+      return BUILDER_COMMANDS.every((command) => allow.some((rule) => allows(rule, command)));
+    },
+    tryNext:
+      "Add Bash(bun test *), Bash(bun run check *) and Bash(git commit *) to permissions.allow",
   },
   {
     says: 'settings.json sets worktree.baseRef to "head", so builders start from this commit',

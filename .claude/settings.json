@@ -1,6 +1,16 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "allow": [
+      "Bash(bun install --frozen-lockfile)",
+      "Bash(bun test *)",
+      "Bash(bun run check *)",
+      "Bash(bun run lint *)",
+      "Bash(bun run typecheck *)",
+      "Bash(git status *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ],
     "deny": [
       "Read(./holdout/**)",
       "Read(./**/.env)",

@@ -60,7 +60,7 @@ function repoPath(call: ToolCall, value: unknown): string {
 
 // The fixed start of a glob, such as ".claude/hooks/" for ".claude/hooks/**".
 const literalStart = (pattern: string) => pattern.split("*")[0] ?? "";
-const SHELL_WRITE = /(>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\bchmod\b|\btruncate\b)/;
+const SHELL_WRITE = /(>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\bchmod\b|\btruncate\b|--output\b)/;
 
 function checkBash(governance: Governance, command: string): Block | null {
   for (const danger of DANGEROUS) {

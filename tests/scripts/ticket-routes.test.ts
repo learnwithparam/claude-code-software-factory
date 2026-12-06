@@ -32,6 +32,6 @@ test("a child ticket that names the route the test calls passes", () => {
 
 test("a route the app already serves needs no ticket line", () => {
   const drift = findDrift(repo("Add PATCH /api/members/:id."), []);
-  const template = ["/api/issues/", "${key}", "/comments"].join("");
+  const template = ["/api/issues/", "$", "{key}", "/comments"].join("");
   expect(drift.map((item) => item.path)).toEqual([template]);
 });
