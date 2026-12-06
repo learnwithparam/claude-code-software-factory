@@ -1,0 +1,65 @@
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 99e2cd1..f998788 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -48,8 +48,11 @@ export async function fetchViewer(): Promise<Viewer> {
+   return { member, workspace };
+ }
+ 
+-export async function fetchWorkspaces(): Promise<Workspace[]> {
+-  return listFrom<Workspace>(await call("/workspaces"), "workspaces");
++// A workspace as the settings page sees it: the signing key arrives masked.
++export type WorkspaceSettings = Workspace & { signingKeyHint: string };
++
++export async function fetchWorkspaces(): Promise<WorkspaceSettings[]> {
++  return listFrom<WorkspaceSettings>(await call("/workspaces"), "workspaces");
+ }
+ 
+ export async function fetchMembers(): Promise<Member[]> {
+diff --git a/apps/web/src/pages/Settings.tsx b/apps/web/src/pages/Settings.tsx
+index 88e55c0..9663c0f 100644
+--- a/apps/web/src/pages/Settings.tsx
++++ b/apps/web/src/pages/Settings.tsx
+@@ -1,7 +1,6 @@
+ // Workspace settings: each workspace's name, slug and webhook signing key.
+ 
+-// Use the api's own helpers so the masked key here always matches what the api signs with.
+-import { maskKey, signingKeyFor } from "../../../../services/api/src/secrets";
++// The api sends only a masked hint of each key; the key itself never leaves the server.
+ import { fetchWorkspaces } from "../api";
+ import { useLoad } from "../hooks";
+ 
+@@ -34,7 +33,7 @@ export function Settings() {
+               </div>
+               <div className="key">
+                 <span className="field-name">Signing key</span>
+-                <code>{maskKey(signingKeyFor(workspace.id))}</code>
++                <code>{workspace.signingKeyHint}</code>
+               </div>
+             </li>
+           ))}
+diff --git a/services/api/src/routes/workspaces.ts b/services/api/src/routes/workspaces.ts
+index cdfb4f8..611c299 100644
+--- a/services/api/src/routes/workspaces.ts
++++ b/services/api/src/routes/workspaces.ts
+@@ -4,7 +4,7 @@ import type { Workspace } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { memberFromRow } from "../auth";
+ import type { AppEnv } from "../env";
+-import { signingKeyFor } from "../secrets";
++import { maskKey, signingKeyFor } from "../secrets";
+ 
+ type MemberRow = Parameters<typeof memberFromRow>[0];
+ 
+@@ -22,8 +22,9 @@ export const workspaceRoutes = new Hono<AppEnv>()
+   .get("/workspaces", (context) => {
+     const workspace = workspaceById(context.get("db"), context.get("member").workspaceId);
+     if (!workspace) return context.json([]);
+-    // The settings page shows the webhook signing secret next to each workspace.
+-    return context.json([{ ...workspace, signingSecret: signingKeyFor(workspace.id) }]);
++    // The key stays on the server. The settings page only gets its last four characters.
++    const signingKeyHint = maskKey(signingKeyFor(workspace.id));
++    return context.json([{ ...workspace, signingKeyHint }]);
+   })
+   .get("/members", (context) => {
+     const rows = context
