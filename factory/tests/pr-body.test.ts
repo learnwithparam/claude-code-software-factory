@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkRunFolder } from "../check-pr-body";
-import { testsFromSpec } from "../pr-body";
+import { bullets, sectionLines, testsFromSpec } from "../pr-body";
 import { SPEC } from "./fixture";
 
 const fixtures = join(import.meta.dir, "fixtures", "pr-body");
@@ -53,4 +53,14 @@ describe("check-pr-body", () => {
       ["AC-2", "apps/web/src/badge.test.ts"],
     ]);
   });
+});
+
+test("a numbered list of assumptions reaches the PR body, like a bulleted one", () => {
+  const spec =
+    "## Assumptions\n\nWhy these exist.\n\n1. Same filter.\n2. A 400 on a bad filter.\n- Rows by number.\n";
+  expect(bullets(sectionLines(spec, "Assumptions"))).toEqual([
+    "Same filter.",
+    "A 400 on a bad filter.",
+    "Rows by number.",
+  ]);
 });
