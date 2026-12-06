@@ -1,0 +1,15 @@
+{
+  "measures": {
+    "handoff_files": 0,
+    "files_written": 0
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "bf42c27e-1cd9-400f-ab2c-f0e196ea6259",
+    "apiKeySource": "none",
+    "num_turns": 10
+  },
+  "commit": "4d0449230dbc828f0bb074e2b8a2e8df2cc8f987",
+  "at": "2026-12-06T19:55:09+00:00",
+  "note": "claude -p \"Triage and plan ILI-101\" on checkpoint/00-start: the plan stayed in chat"
+}
