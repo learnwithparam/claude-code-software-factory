@@ -1,0 +1,30 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "apps/web/src/pages/Board.tsx",
+    "apps/web/src/api.ts"
+  ],
+  "questions": [
+    "What does 'the same filter as the board' mean? The board filters only by column in the client, and the API list route takes a JSON 'filter' query param. Should the export take that same 'filter' param?",
+    "What should GET /api/issues/export.csv return for a malformed filter: a 400 JSON error like the list route, or an empty CSV?",
+    "What goes in the assignee column: the member's display name or the member id? Is an unassigned issue an empty cell?",
+    "What goes in the estimate column when the estimate is null: an empty cell or 0?",
+    "Should state and priority be the raw values or display labels?",
+    "Should the line endings be CRLF (RFC 4180) or LF, and what filename should Content-Disposition give (for example issues.csv)?",
+    "Is a 'Download CSV' link on the Board page in scope, or only the endpoint?"
+  ],
+  "assumptions": [
+    "The export takes the same 'filter' query param as GET /api/issues and applies the same matches() from services/api/src/filter.ts.",
+    "A malformed filter returns 400 with a JSON error, the same as the list route.",
+    "The assignee column is the member's display name; an unassigned issue gives an empty cell.",
+    "A null estimate gives an empty cell, not 0.",
+    "state and priority are the raw stored values.",
+    "Lines end in CRLF per RFC 4180, and the response is text/csv with Content-Disposition attachment; filename=\"issues.csv\".",
+    "A 'Download CSV' link on the Board page is in scope; the endpoint is the required part.",
+    "Rows come from listIssues(workspaceId), so AC-4 holds by reusing the workspace scope; the export returns only the caller's workspace rows, with no 404 for other workspaces.",
+    "Escaping follows RFC 4180: fields with commas, quotes or newlines are wrapped in double quotes and inner quotes are doubled (AC-3)."
+  ]
+}

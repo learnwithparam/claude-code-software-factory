@@ -16,6 +16,8 @@ const SKIPPED_FOLDERS = new Set([
   ".git",
   ".venv",
   "recordings",
+  // A replay's run folder: machine output, git-ignored, rebuilt by bun run check.
+  "replays",
   "research",
   "fixtures",
   "finished",

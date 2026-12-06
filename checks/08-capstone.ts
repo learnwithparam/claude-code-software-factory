@@ -1,0 +1,109 @@
+// Checkpoint 08, Capstone Sprint from Issue to PR: a real factory run of ILI-107 is saved, one
+// fresh session per agent stage. Its replay reaches draft_pr on GREEN gates, with a PR body that
+// passes its check. A human approved the plan before code. The assignment check works.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { checkRecording } from "../factory/recordings";
+import { has, type Rule, read, readJson, run } from "./lib/rule";
+
+const ID = "ILI-107";
+const SAVED = `finished/recordings/${ID}`;
+
+type Workflow = { stages?: { id: string; kind?: string }[] };
+type History = { stage: string; at: string }[];
+type State = { approvals?: { gate: string; at: string }[]; history?: History };
+type Evidence = { status?: string; gates?: string[] };
+
+function agentStages(dir: string): string[] {
+  const stages = readJson<Workflow>(dir, ".ai-sdlc/workflows.json")?.stages ?? [];
+  return stages.filter((stage) => (stage.kind ?? "agent") === "agent").map((stage) => stage.id);
+}
+
+// The replay runs once per tree; the later rules read what it left behind.
+const replays = new Map<string, { code: number; last: string }>();
+function replay(dir: string): { code: number; last: string } {
+  const done = replays.get(dir);
+  if (done) return done;
+  const result = run(dir, ["bun", "bin/factory", "run", ID, "--replay"]);
+  const lines = result.output.trim().split("\n");
+  const outcome = { code: result.code, last: lines.at(-1) ?? "" };
+  replays.set(dir, outcome);
+  return outcome;
+}
+
+const runFolder = (dir: string) => join(dir, ".ai-sdlc/replays", ID);
+
+function readRunFile(dir: string, file: string): string {
+  const path = join(runFolder(dir), file);
+  return existsSync(path) ? readFileSync(path, "utf8") : "";
+}
+
+export const rules: Rule[] = [
+  {
+    says: `${SAVED} holds a real run of every agent stage, each in its own fresh session`,
+    test: (dir) => {
+      const stages = agentStages(dir);
+      const sessions = stages.map((stage) => {
+        const checked = checkRecording(join(dir, "finished/recordings"), `${ID}/${stage}.jsonl`);
+        return checked.ok ? checked.sessionId : null;
+      });
+      const real = sessions.filter((session) => session !== null);
+      return (
+        stages.length >= 4 && real.length === stages.length && new Set(real).size === real.length
+      );
+    },
+    tryNext: `Run bun run factory ${ID}, then --approve plan, then save-session --run ${ID}`,
+  },
+  {
+    says: "a human approved the plan before the build stage started",
+    test: (dir) => {
+      const state = readJson<State>(dir, `${SAVED}/state.json`);
+      const approval = state?.approvals?.find((given) => given.gate === "plan-approval");
+      const build = state?.history?.find((record) => record.stage === "build");
+      return Boolean(approval && build && approval.at < build.at);
+    },
+    tryNext: `Read ${SAVED}/spec.md, then run the factory again with --approve plan`,
+  },
+  {
+    says: `bun run factory ${ID} --replay reaches draft_pr`,
+    test: (dir) => {
+      const outcome = replay(dir);
+      return outcome.code === 0 && outcome.last.startsWith(`factory: ${ID} reached draft_pr`);
+    },
+    tryNext: `Run bun run factory ${ID} --replay and read the stage it stops at`,
+  },
+  {
+    says: "the replay's verify is GREEN with pr-gate and holdout, and its PR body passes its check",
+    test: (dir) => {
+      replay(dir);
+      const evidence = JSON.parse(readRunFile(dir, "evidence.json") || "{}") as Evidence;
+      const gates = evidence.gates ?? [];
+      if (evidence.status !== "GREEN" || !gates.includes("pr-gate") || !gates.includes("holdout")) {
+        return false;
+      }
+      const body = run(dir, ["bun", "factory/check-pr-body.ts", runFolder(dir), "--root", dir]);
+      return body.code === 0;
+    },
+    tryNext: `Run bun factory/check-pr-body.ts .ai-sdlc/runs/${ID} after a replay`,
+  },
+  {
+    says: "the reviewer read the change itself and ended with a verdict",
+    test: (dir) => {
+      if (!has(dir, `${SAVED}/review.md`) || !has(dir, `${SAVED}/review.jsonl`)) return false;
+      const verdict = /VERDICT:\W*(clean|blocking)/i.test(read(dir, `${SAVED}/review.md`));
+      return verdict && read(dir, `${SAVED}/review.jsonl`).includes("change.diff");
+    },
+    tryNext: "Check that the verify stage writes change.diff and the review prompt names it",
+  },
+  {
+    says: "the assignment check passes the sample and names the first gap in the template",
+    test: (dir) => {
+      const tests = run(dir, ["bun", "test", "./assignment/check.test.ts"]);
+      const passed = Number(tests.output.match(/(\d+) pass/)?.[1] ?? 0);
+      return tests.code === 0 && passed >= 6;
+    },
+    tryNext: "Run bun test ./assignment/check.test.ts and read the first failure",
+  },
+];
+
+export default rules;

@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "b51b463ced7c37e81ce8648f3d2212ba31093d40"
+    "sha": "9a7831fd310cfd8279f9f2b9d8040f96cec3dc08"
   },
   "tree": {
     "modules": [
@@ -391,6 +391,27 @@
         "key": "m08",
         "title": "Capstone Sprint from Issue to PR",
         "units": [
+          {
+            "key": "m08-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-08-capstone",
+                "kind": "lab",
+                "title": "Capstone Sprint from Issue to PR",
+                "minutes": 80,
+                "body_md": "Read [the lesson](docs/learner/08-capstone.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/08-capstone`.",
+                "lab": {
+                  "slug": "08-capstone",
+                  "repo_path": "checkpoint/08-capstone"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m08-tickets",
             "title": "Tickets",

@@ -1,0 +1,1 @@
+{"at":"2026-12-06T23:16:48.880Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls -la .ai-sdlc/runs/ILI-107/ && cat .ai-sdlc/governance.json 2>/dev/null; git status --short; git branch --show-current"}

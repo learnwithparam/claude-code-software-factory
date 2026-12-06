@@ -1,0 +1,153 @@
+diff --git a/.ai-sdlc/runs/ILI-107/build.md b/.ai-sdlc/runs/ILI-107/build.md
+new file mode 100644
+index 0000000..db04bfa
+--- /dev/null
++++ b/.ai-sdlc/runs/ILI-107/build.md
+@@ -0,0 +1,17 @@
++# ILI-107 build
++
++## Done
++
++- Added `GET /api/issues/export.csv` in `services/api/src/routes/issues.ts`, registered before `/:id`. It reuses `parseFilter`, `listIssues` and `matches`. It adds `csvField` and `toCsv` (RFC 4180, CRLF) in the same file.
++- Added `services/api/tests/issues-export.test.ts` with one test per AC, plus a malformed-filter test. All five failed on assertions before the code, and pass now.
++- `bun run check`: all 18 passed.
++
++## Assumptions
++
++- Spec assumptions 1–9 and 12–13 were followed as written.
++- Plan steps 4 and 5 (web `exportUrl` helper and "Download CSV" link) were not built. The spec calls them a small add-on. The Board has no filter state. A plain link also cannot send the bearer token that `api.ts` adds, so it would get 401. A working link needs a fetch-and-download step. That is a separate choice, so I left it out.
++- Assignee names come from a members query in the route for the caller's workspace. No new function was added to `issues.ts`.
++
++## Risks for review
++
++- Formula injection (a title starting with `=`) is not guarded, as spec assumption 12 says.
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..2eb5b25 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -51,6 +51,17 @@ function parseFilter(text: string | undefined) {
+   }
+ }
+ 
++// RFC 4180: wrap a field that has a comma, quote or newline, and double inner quotes.
++function csvField(value: string | number | null): string {
++  const text = value === null ? "" : String(value);
++  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
++}
++
++function toCsv(rows: (string | number | null)[][]): string {
++  const lines = rows.map((row) => row.map(csvField).join(","));
++  return `${lines.join("\r\n")}\r\n`;
++}
++
+ export const issueRoutes = new Hono<AppEnv>()
+   .get("/", queryOf(ListQuery), (context) => {
+     const parsed = parseFilter(context.req.valid("query").filter);
+@@ -59,6 +70,33 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const workspaceId = context.get("member").workspaceId;
++    const filter = parsed.filter;
++    const issues = listIssues(db, workspaceId).filter((issue) => !filter || matches(issue, filter));
++    const members = db
++      .query("SELECT id, name FROM members WHERE workspace_id = ?")
++      .all(workspaceId) as { id: string; name: string }[];
++    const names = new Map(members.map((member) => [member.id, member.name]));
++    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
++    const rows = issues.map((issue) => [
++      issue.key,
++      issue.title,
++      issue.state,
++      issue.priority,
++      names.get(issue.assigneeId ?? "") ?? null,
++      issue.estimate,
++    ]);
++    return new Response(toCsv([header, ...rows]), {
++      headers: {
++        "content-type": "text/csv; charset=utf-8",
++        "content-disposition": 'attachment; filename="issues.csv"',
++      },
++    });
++  })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+diff --git a/services/api/tests/issues-export.test.ts b/services/api/tests/issues-export.test.ts
+new file mode 100644
+index 0000000..cd9d6e2
+--- /dev/null
++++ b/services/api/tests/issues-export.test.ts
+@@ -0,0 +1,68 @@
++// GET /api/issues/export.csv: the board's filter, as a CSV file.
++import { describe, expect, test } from "bun:test";
++import { freshApp } from "./helpers";
++
++type App = ReturnType<typeof freshApp>["app"];
++
++async function exportCsv(app: App, who: string, query = "") {
++  const response = await app.request(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer demo-${who}` },
++  });
++  return { response, text: await response.text() };
++}
++
++const stateFilter = (value: string) =>
++  `?filter=${encodeURIComponent(JSON.stringify({ field: "state", op: "eq", value }))}`;
++
++describe("issues export", () => {
++  test("AC-1: the CSV has a header row", async () => {
++    const { app } = freshApp();
++    const { response, text } = await exportCsv(app, "alice");
++    expect(response.status).toBe(200);
++    expect(response.headers.get("content-type")).toContain("text/csv");
++    expect(text.split("\r\n")[0]).toBe("key,title,state,priority,assignee,estimate");
++  });
++
++  test("AC-2: only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const allResult = await exportCsv(app, "alice");
++    const doneResult = await exportCsv(app, "alice", stateFilter("done"));
++    const all = allResult.text.split("\r\n").filter(Boolean);
++    const done = doneResult.text.split("\r\n").filter(Boolean);
++    expect(done.length).toBeGreaterThan(1);
++    expect(done.length).toBeLessThan(all.length);
++    const doneRows = done.slice(1);
++    const allDone = doneRows.every((line) => line.includes(",done,"));
++    expect(allDone).toBe(true);
++  });
++
++  test("AC-2: a malformed filter gets 400", async () => {
++    const { app } = freshApp();
++    const { response } = await exportCsv(app, "alice", "?filter=nope");
++    expect(response.status).toBe(400);
++  });
++
++  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
++    const { app } = freshApp();
++    const title = 'Fix a, "b"\nc';
++    const created = await app.request("/api/issues", {
++      method: "POST",
++      headers: { authorization: "Bearer demo-alice", "content-type": "application/json" },
++      body: JSON.stringify({ title }),
++    });
++    expect(created.status).toBe(201);
++    const { text } = await exportCsv(app, "alice");
++    expect(text).toContain('"Fix a, ""b""\nc"');
++  });
++
++  test("AC-4: issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const acme = (await exportCsv(app, "alice")).text;
++    const globex = (await exportCsv(app, "carol")).text;
++    expect(acme).not.toContain("GLOBEX-");
++    expect(acme.split("\r\n").filter(Boolean).length).toBe(25);
++    const globexRows = globex.split("\r\n").filter(Boolean).slice(1);
++    expect(globexRows.length).toBe(8);
++    expect(globexRows.some((line) => line.startsWith("ACME-"))).toBe(false);
++  });
++});
