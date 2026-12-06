@@ -1,0 +1,107 @@
+// bun scripts/holdout-proof.ts [--base <git ref>] [ID...]
+// Proves each hidden test is honest: it fails on the start tree and passes once the reference
+// fix is applied. For every finished/reference/<ID>.patch (or the IDs you name):
+// 1. export the base tree with git archive into a temp folder (base: checkpoint/00-start
+//    when that tag exists, else HEAD), and link node_modules into it;
+// 2. run bun scripts/holdout.ts <ID> --root <temp>: it must FAIL;
+// 3. git apply the patch there, run the holdout again: it must PASS.
+// A ticket with a holdout folder but no patch is a miss, and so is a patch with no holdout.
+// Prints PROOF <ID> fails-before=yes|no passes-after=yes|no per ticket, then a summary.
+// Exit 1 on any miss.
+import { existsSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROOT } from "./structure";
+
+const START_TAG = "checkpoint/00-start";
+const PATCHES = join(ROOT, "finished", "reference");
+const HOLDOUTS = join(ROOT, "holdout");
+
+export type Proof = { id: string; failsBefore: boolean; passesAfter: boolean; note: string };
+
+function run(command: string[], cwd: string) {
+  const result = Bun.spawnSync(command, { cwd, stdout: "pipe", stderr: "pipe" });
+  const output = `${result.stdout.toString()}${result.stderr.toString()}`.trim();
+  return { ok: result.exitCode === 0, output };
+}
+
+export function defaultBase(): string {
+  const tag = run(["git", "rev-parse", "--verify", "--quiet", `refs/tags/${START_TAG}`], ROOT);
+  return tag.ok ? START_TAG : "HEAD";
+}
+
+const folderNames = (folder: string) =>
+  existsSync(folder) ? readdirSync(folder, { withFileTypes: true }) : [];
+
+export function patchIds(): string[] {
+  const files = folderNames(PATCHES).filter((entry) => entry.name.endsWith(".patch"));
+  return files.map((entry) => entry.name.replace(/\.patch$/, ""));
+}
+
+export function holdoutIds(): string[] {
+  const folders = folderNames(HOLDOUTS).filter((entry) => entry.isDirectory());
+  return folders.map((entry) => entry.name);
+}
+
+export function allIds(): string[] {
+  const ids = new Set([...holdoutIds(), ...patchIds()]);
+  return [...ids].sort((left, right) => left.localeCompare(right, "en", { numeric: true }));
+}
+
+function exportTree(base: string, scratch: string, id: string): string {
+  const folder = mkdtempSync(join(scratch, `${id}-`));
+  const unpack = run(["sh", "-c", `git archive '${base}' | tar -x -C '${folder}'`], ROOT);
+  if (!unpack.ok) throw new Error(`could not export ${base}: ${unpack.output}`);
+  const modules = join(ROOT, "node_modules");
+  if (existsSync(modules)) symlinkSync(modules, join(folder, "node_modules"));
+  return folder;
+}
+
+const holdoutPasses = (id: string, tree: string) =>
+  run(["bun", join(ROOT, "scripts", "holdout.ts"), id, "--root", tree], ROOT).ok;
+
+export function proveTicket(id: string, base: string, scratch: string): Proof {
+  const proof: Proof = { id, failsBefore: false, passesAfter: false, note: "" };
+  if (!existsSync(join(HOLDOUTS, id))) return { ...proof, note: `no holdout/${id}/ folder` };
+  const tree = exportTree(base, scratch, id);
+  proof.failsBefore = !holdoutPasses(id, tree);
+  const patch = join(PATCHES, `${id}.patch`);
+  if (!existsSync(patch)) return { ...proof, note: `no finished/reference/${id}.patch` };
+  const applied = run(["git", "apply", patch], tree);
+  if (!applied.ok) return { ...proof, note: `patch does not apply: ${applied.output}` };
+  proof.passesAfter = holdoutPasses(id, tree);
+  return proof;
+}
+
+const mark = (ok: boolean) => (ok ? "yes" : "no");
+
+export function proofLine(proof: Proof): string {
+  const line = `PROOF ${proof.id} fails-before=${mark(proof.failsBefore)}`;
+  const note = proof.note ? `  (${proof.note})` : "";
+  return `${line} passes-after=${mark(proof.passesAfter)}${note}`;
+}
+
+function parseArguments(args: string[]): { base: string; ids: string[] } {
+  const baseAt = args.indexOf("--base");
+  const base = baseAt >= 0 ? args[baseAt + 1] : defaultBase();
+  const baseValue = baseAt >= 0 ? baseAt + 1 : -1;
+  const ids = args.filter((arg, index) => !arg.startsWith("--") && index !== baseValue);
+  return { base, ids };
+}
+
+if (import.meta.main) {
+  const parsed = parseArguments(process.argv.slice(2));
+  const ids = parsed.ids.length > 0 ? parsed.ids : allIds();
+  const scratch = mkdtempSync(join(tmpdir(), "holdout-proof-"));
+  let proofs: Proof[] = [];
+  try {
+    proofs = ids.map((id) => proveTicket(id, parsed.base, scratch));
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  for (const proof of proofs) console.log(proofLine(proof));
+  const good = proofs.filter((proof) => proof.failsBefore && proof.passesAfter);
+  const misses = proofs.length - good.length;
+  console.log(`holdout-proof: ${good.length}/${proofs.length} tickets proven on ${parsed.base}`);
+  if (proofs.length === 0 || misses > 0) process.exit(1);
+}
