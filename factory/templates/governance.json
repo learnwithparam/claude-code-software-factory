@@ -1,0 +1,35 @@
+{
+  "baseBranch": "main",
+  "defaultTier": "low",
+  "tiers": [
+    {
+      "tier": "high",
+      "paths": [
+        "services/api/migrations/**",
+        "services/api/src/secrets/**",
+        "services/api/src/auth/**",
+        "services/sync-worker/**",
+        "crates/**"
+      ]
+    },
+    { "tier": "medium", "paths": ["apps/**", "services/**", "packages/**"] },
+    { "tier": "low", "paths": ["docs/**", "backlog/**", "**/*.md"] }
+  ],
+  "approvals": { "low": 1, "medium": 1, "high": 2, "protected": 2 },
+  "protectedPaths": [
+    ".github/**",
+    ".claude/hooks/**",
+    ".claude/settings.json",
+    ".ai-sdlc/governance.json",
+    ".ai-sdlc/gates.json",
+    "holdout/**",
+    "verify/**"
+  ],
+  "secretPaths": ["**/.env", "**/.env.*", "services/api/src/secrets/**"],
+  "boundaryRules": [
+    { "from": "apps/web/", "denyImport": "services/" },
+    { "from": "packages/", "denyImport": "services/" }
+  ],
+  "maxOpenFactoryPRs": 3,
+  "requireFreshBase": true
+}

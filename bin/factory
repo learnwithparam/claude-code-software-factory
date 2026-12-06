@@ -1,0 +1,3 @@
+#!/usr/bin/env bun
+// The factory command. Everything lives in factory/cli.ts.
+import "../factory/cli.ts";
