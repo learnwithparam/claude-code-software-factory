@@ -1,0 +1,65 @@
+{
+  "stages": [
+    {
+      "id": "triage",
+      "kind": "agent",
+      "role": "fast",
+      "input": "ticket.md",
+      "output": "triage.json",
+      "needs": [".claude/skills/triage/SKILL.md"],
+      "maxTurns": 12
+    },
+    {
+      "id": "spec",
+      "kind": "agent",
+      "agent": "planner",
+      "input": "triage.json",
+      "output": "spec.md",
+      "gate": "plan-approval",
+      "needs": [".claude/agents/planner.md", ".claude/skills/grill-and-spec/SKILL.md"],
+      "maxTurns": 30
+    },
+    {
+      "id": "build",
+      "kind": "agent",
+      "agent": "builder",
+      "input": "spec.md",
+      "output": "build.md",
+      "needs": [".claude/agents/builder.md"],
+      "maxTurns": 40
+    },
+    {
+      "id": "verify",
+      "kind": "verify",
+      "input": "build.md",
+      "output": "evidence.json",
+      "needs": ["verify/{type}.sh"]
+    },
+    {
+      "id": "review",
+      "kind": "agent",
+      "agent": "reviewer",
+      "input": "evidence.json",
+      "output": "review.md",
+      "needs": [".claude/agents/reviewer.md"],
+      "maxTurns": 20
+    },
+    {
+      "id": "pr",
+      "kind": "pr",
+      "input": "review.md",
+      "output": "pr-body.md",
+      "gate": "merge-approval"
+    }
+  ],
+  "edges": [
+    { "from": "triage", "on": "done", "to": "spec" },
+    { "from": "spec", "on": "done", "to": "build" },
+    { "from": "build", "on": "done", "to": "verify" },
+    { "from": "verify", "on": "done", "to": "review" },
+    { "from": "verify", "on": "red", "to": "build", "maxRounds": 2 },
+    { "from": "review", "on": "done", "to": "pr" },
+    { "from": "review", "on": "changes", "to": "build", "maxRounds": 2 }
+  ],
+  "terminal": "needs_human"
+}

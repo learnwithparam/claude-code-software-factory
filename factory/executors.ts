@@ -1,0 +1,155 @@
+// How an agent stage runs. The runner never knows which one it has:
+// - liveExecutor: one fresh `claude -p` process per stage, flags from config/claude-code.ts;
+// - replayExecutor: a recorded real run from finished/recordings/<ID>/, checked before use;
+// - tests pass their own function, so the state machine is tested with no model at all.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { ALIAS, headless } from "../config/claude-code";
+import { git, headSha, runCommand } from "./git";
+import { checkRecording, hashListed, readInit, readManifest } from "./recordings";
+import type { Stage } from "./schema";
+
+export type StageRequest = {
+  stage: Stage;
+  round: number;
+  ticketId: string;
+  runDir: string;
+  workDir: string;
+  configRoot: string;
+  inputFile: string;
+  outputFile: string;
+  feedbackFile: string | null;
+  hints: string;
+  transcriptFile: string;
+};
+
+// sessionId comes from the stage's own init event. problem is set when the stage could not run.
+export type StageResult = { sessionId: string | null; problem?: string };
+export type StageExecutor = (request: StageRequest) => Promise<StageResult>;
+
+// Round 1 files sit at the top of the run folder; later rounds go in round<N>/.
+export function roundFile(name: string, round: number): string {
+  return round === 1 ? name : `round${round}/${name}`;
+}
+
+export function stagePrompt(request: StageRequest): string {
+  const where = (file: string) => relative(request.workDir, file);
+  const ticketFile = where(join(request.runDir, "ticket.md"));
+  const lines = [
+    `You are the ${request.stage.id} stage of the factory, working on ticket ${request.ticketId}.`,
+    `Read only these two files: ${ticketFile} and ${where(request.inputFile)}.`,
+    `Write your result to ${where(request.outputFile)} and nothing else in that folder.`,
+  ];
+  if (request.feedbackFile) {
+    lines.push(`The last round did not pass. Read ${where(request.feedbackFile)} to see why.`);
+  }
+  if (request.hints) lines.push(`A human left these hints:\n${request.hints}`);
+  lines.push("If you change code, commit it on this branch before you finish.");
+  return lines.join("\n");
+}
+
+type AgentFile = { body: string; tools: string; model: string };
+
+function readAgent(configRoot: string, agent: string): AgentFile {
+  const text = readFileSync(join(configRoot, ".claude", "agents", `${agent}.md`), "utf8");
+  const match = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  const front = match?.[1] ?? "";
+  const field = (key: string) =>
+    front.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1]?.trim() ?? "";
+  return { body: (match?.[2] ?? text).trim(), tools: field("tools"), model: field("model") };
+}
+
+export function claudeArguments(request: StageRequest): string[] {
+  const stage = request.stage;
+  const agent = stage.agent ? readAgent(request.configRoot, stage.agent) : null;
+  const model = agent?.model || ALIAS[stage.role];
+  const argv = ["claude", ...headless(stage.maxTurns), "--model", model];
+  if (agent?.tools) argv.push("--allowedTools", agent.tools);
+  if (agent?.body) argv.push("--append-system-prompt", agent.body);
+  argv.push(stagePrompt(request));
+  return argv;
+}
+
+export function savePatch(request: StageRequest, before: string): void {
+  const after = headSha(request.workDir);
+  if (!before || after === before) return;
+  const patch = git(request.workDir, "diff", "--binary", before, after).output;
+  const file = join(request.runDir, roundFile(`${request.stage.id}.patch`, request.round));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, patch);
+}
+
+export const liveExecutor: StageExecutor = async (request) => {
+  const before = headSha(request.workDir);
+  mkdirSync(dirname(request.transcriptFile), { recursive: true });
+  const claude = Bun.spawn(claudeArguments(request), {
+    cwd: request.workDir,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: {
+      ...process.env,
+      // biome-ignore-start lint/style/useNamingConvention: the factory's hooks read these names.
+      FACTORY_STAGE: request.stage.id,
+      FACTORY_RUN_DIR: request.runDir,
+      FACTORY_TICKET: request.ticketId,
+      // biome-ignore-end lint/style/useNamingConvention: the hook variables end here.
+    },
+  });
+  const transcript = await new Response(claude.stdout).text();
+  await claude.exited;
+  writeFileSync(request.transcriptFile, transcript);
+  savePatch(request, before);
+  const init = readInit(transcript);
+  if (!init.ok) {
+    const errorText = (await new Response(claude.stderr).text()).trim();
+    return { sessionId: null, problem: `claude did not start: ${errorText.split("\n")[0]}` };
+  }
+  return { sessionId: init.sessionId };
+};
+
+function applyRecordedPatch(recordingsDir: string, file: string, workDir: string): string | null {
+  if (!existsSync(join(recordingsDir, file))) return null;
+  const listed = hashListed(recordingsDir, file, readManifest(recordingsDir));
+  if (listed) return listed;
+  const applied = runCommand(
+    ["git", "apply", "--whitespace=nowarn", join(recordingsDir, file)],
+    workDir,
+  );
+  if (applied.code !== 0) return `${file} no longer fits the code: ${applied.output.trim()}`;
+  git(workDir, "add", "-A");
+  git(workDir, "commit", "-q", "-m", `factory replay: ${file}`);
+  return null;
+}
+
+function recordedOutput(recordingsDir: string, request: StageRequest): string {
+  const name = relative(request.runDir, request.outputFile);
+  const perRound = join(request.ticketId, `round${request.round}`, name);
+  if (existsSync(join(recordingsDir, perRound))) return perRound;
+  return join(request.ticketId, name);
+}
+
+// Replays one stage from a real recording. The recording must pass checkRecording() first.
+export function replayExecutor(recordingsDir: string): StageExecutor {
+  return async (request) => {
+    const transcript = join(
+      request.ticketId,
+      roundFile(`${request.stage.id}.jsonl`, request.round),
+    );
+    const checked = checkRecording(recordingsDir, transcript);
+    if (!checked.ok) return { sessionId: null, problem: checked.why };
+    const output = recordedOutput(recordingsDir, request);
+    if (!existsSync(join(recordingsDir, output))) {
+      return { sessionId: null, problem: `no recorded ${output}` };
+    }
+    const outputListed = hashListed(recordingsDir, output, readManifest(recordingsDir));
+    if (outputListed) return { sessionId: null, problem: outputListed };
+    mkdirSync(dirname(request.transcriptFile), { recursive: true });
+    copyFileSync(join(recordingsDir, transcript), request.transcriptFile);
+    copyFileSync(join(recordingsDir, output), request.outputFile);
+    const patch = join(request.ticketId, roundFile(`${request.stage.id}.patch`, request.round));
+    const patchProblem = applyRecordedPatch(recordingsDir, patch, request.workDir);
+    if (patchProblem) return { sessionId: null, problem: patchProblem };
+    return { sessionId: checked.sessionId };
+  };
+}

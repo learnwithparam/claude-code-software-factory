@@ -1,0 +1,13 @@
+{
+  "ticket": "ILI-900",
+  "type": "feature",
+  "status": "GREEN",
+  "failed": "",
+  "gates": ["fast-tests", "pr-gate", "holdout"],
+  "script": "verify/feature.sh",
+  "line": "SDLC_GATES status=GREEN type=feature",
+  "base": "1111111111111111111111111111111111111111",
+  "head": "2222222222222222222222222222222222222222",
+  "files": ["apps/web/src/badge.ts", "docs/badge.md"],
+  "at": "2026-12-06T10:00:00.000Z"
+}

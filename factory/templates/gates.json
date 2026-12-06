@@ -1,0 +1,9 @@
+{
+  "types": {
+    "security": { "script": "verify/security.sh", "gates": ["fast-tests", "pr-gate", "holdout"] },
+    "bug": { "script": "verify/bug.sh", "gates": ["fast-tests", "pr-gate", "holdout"] },
+    "feature": { "script": "verify/feature.sh", "gates": ["fast-tests", "pr-gate", "holdout"] },
+    "dependency": { "script": "verify/dependency.sh", "gates": ["fast-tests", "pr-gate"] },
+    "port": { "script": "verify/port.sh", "gates": ["fast-tests", "pr-gate", "holdout"] }
+  }
+}
