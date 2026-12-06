@@ -12,5 +12,6 @@ Written by `bun run walk`. Each tag's check must fail on the tag before it and p
 | checkpoint/05-boundaries | yes | yes |
 | checkpoint/06-subagents | yes | yes |
 | checkpoint/07-gates | yes | yes |
+| checkpoint/08-capstone | yes | yes |
 
-8/8 tags: fails-before, passes-at
+9/9 tags: fails-before, passes-at
