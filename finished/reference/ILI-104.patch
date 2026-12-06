@@ -1,0 +1,205 @@
+diff --git a/crates/ilinear-engine/src/filter.rs b/crates/ilinear-engine/src/filter.rs
+new file mode 100644
+index 0000000..a8055bd
+--- /dev/null
++++ b/crates/ilinear-engine/src/filter.rs
+@@ -0,0 +1,178 @@
++//! The `filter` command: a port of packages/filter/src/index.ts.
++//! Reads `{"filter": Filter, "issues": [Issue]}` and prints `{"ids": [...]}` in input order.
++//! The rules (nulls, lists, string order) are the ones written at the top of that file.
++use serde_json::{Value, json};
++
++use crate::EngineError;
++
++pub fn command(input: &Value) -> Result<String, EngineError> {
++    let filter = input.get("filter").ok_or_else(|| bad("missing `filter`"))?;
++    let issues = input
++        .get("issues")
++        .and_then(Value::as_array)
++        .ok_or_else(|| bad("`issues` must be a list"))?;
++    let mut ids = Vec::new();
++    for issue in issues {
++        if evaluate(filter, issue)? {
++            let id = issue.get("id").unwrap_or(&Value::Null);
++            ids.push(id.clone());
++        }
++    }
++    Ok(json!({ "ids": ids }).to_string())
++}
++
++/// True when the issue matches the filter tree.
++pub fn evaluate(filter: &Value, issue: &Value) -> Result<bool, EngineError> {
++    if let Some(children) = filter.get("and") {
++        return every(children_of(children)?, issue);
++    }
++    if let Some(children) = filter.get("or") {
++        return some(children_of(children)?, issue);
++    }
++    check_field(filter, issue)
++}
++
++fn every(children: &[Value], issue: &Value) -> Result<bool, EngineError> {
++    for child in children {
++        if !evaluate(child, issue)? {
++            return Ok(false);
++        }
++    }
++    Ok(true)
++}
++
++fn some(children: &[Value], issue: &Value) -> Result<bool, EngineError> {
++    for child in children {
++        if evaluate(child, issue)? {
++            return Ok(true);
++        }
++    }
++    Ok(false)
++}
++
++fn children_of(children: &Value) -> Result<&[Value], EngineError> {
++    children.as_array().map(Vec::as_slice).ok_or_else(|| bad("`and` and `or` need a list"))
++}
++
++fn check_field(check: &Value, issue: &Value) -> Result<bool, EngineError> {
++    let field =
++        check.get("field").and_then(Value::as_str).ok_or_else(|| bad("a check needs a `field`"))?;
++    let operator =
++        check.get("op").and_then(Value::as_str).ok_or_else(|| bad("a check needs an `op`"))?;
++    let actual = issue.get(field).unwrap_or(&Value::Null);
++    let expected = check.get("value").unwrap_or(&Value::Null);
++    match operator {
++        "eq" => Ok(equal(actual, expected)),
++        "neq" => Ok(!equal(actual, expected)),
++        "in" => Ok(is_in(actual, expected)),
++        "gt" => Ok(ordered(expected, actual)),
++        "lt" => Ok(ordered(actual, expected)),
++        "contains" => Ok(contains(actual, expected)),
++        other => Err(bad(&format!("unknown op `{other}`"))),
++    }
++}
++
++/// eq: null equals null, scalars compare by value, lists item by item, objects never.
++pub fn equal(left: &Value, right: &Value) -> bool {
++    match (left, right) {
++        (Value::Array(left_items), Value::Array(right_items)) => {
++            left_items.len() == right_items.len()
++                && left_items.iter().zip(right_items).all(|(one, other)| equal(one, other))
++        }
++        (Value::Object(_), _) | (_, Value::Object(_)) => false,
++        (Value::Number(one), Value::Number(other)) => one.as_f64() == other.as_f64(),
++        _ => left == right,
++    }
++}
++
++fn is_in(actual: &Value, expected: &Value) -> bool {
++    match expected {
++        Value::Array(choices) => choices.iter().any(|choice| equal(actual, choice)),
++        _ => false,
++    }
++}
++
++/// True when smaller < larger: numbers as numbers, strings by UTF-16 code units like JavaScript.
++fn ordered(smaller: &Value, larger: &Value) -> bool {
++    match (smaller, larger) {
++        (Value::Number(one), Value::Number(other)) => one.as_f64() < other.as_f64(),
++        (Value::String(one), Value::String(other)) => one.encode_utf16().lt(other.encode_utf16()),
++        _ => false,
++    }
++}
++
++fn contains(actual: &Value, expected: &Value) -> bool {
++    match (actual, expected) {
++        (Value::String(text), Value::String(part)) => text.contains(part.as_str()),
++        (Value::Array(items), _) => items.iter().any(|item| equal(item, expected)),
++        _ => false,
++    }
++}
++
++fn bad(detail: &str) -> EngineError {
++    EngineError::BadInput(detail.to_string())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn issue() -> Value {
++        json!({ "id": "a", "title": "🎉 party", "estimate": 3, "assigneeId": null,
++                "labels": ["bug", "ui"] })
++    }
++
++    fn matches(filter: Value) -> bool {
++        evaluate(&filter, &issue()).unwrap()
++    }
++
++    #[test]
++    fn a_missing_field_counts_as_null() {
++        assert!(matches(json!({ "field": "nothing", "op": "eq", "value": null })));
++        assert!(matches(json!({ "field": "assigneeId", "op": "eq" })));
++    }
++
++    #[test]
++    fn numbers_compare_by_value_whatever_their_json_form() {
++        assert!(matches(json!({ "field": "estimate", "op": "eq", "value": 3.0 })));
++        assert!(matches(json!({ "field": "estimate", "op": "gt", "value": -1 })));
++        assert!(!matches(json!({ "field": "estimate", "op": "gt", "value": "1" })));
++    }
++
++    #[test]
++    fn strings_order_by_utf16_like_javascript() {
++        // By bytes the emoji (F0 ..) sorts after "ｱ" (EF ..); by UTF-16 it sorts before.
++        assert!(matches(json!({ "field": "title", "op": "lt", "value": "ｱ" })));
++    }
++
++    #[test]
++    fn lists_equal_in_order_and_objects_equal_nothing() {
++        assert!(matches(json!({ "field": "labels", "op": "eq", "value": ["bug", "ui"] })));
++        assert!(!matches(json!({ "field": "labels", "op": "eq", "value": ["ui", "bug"] })));
++        assert!(!matches(json!({ "field": "labels", "op": "eq", "value": {} })));
++    }
++
++    #[test]
++    fn in_and_contains() {
++        assert!(matches(json!({ "field": "estimate", "op": "in", "value": [1, 3] })));
++        assert!(!matches(json!({ "field": "estimate", "op": "in", "value": 3 })));
++        assert!(matches(json!({ "field": "labels", "op": "contains", "value": "ui" })));
++        assert!(matches(json!({ "field": "title", "op": "contains", "value": "" })));
++    }
++
++    #[test]
++    fn empty_and_matches_empty_or_does_not() {
++        assert!(matches(json!({ "and": [] })));
++        assert!(!matches(json!({ "or": [] })));
++    }
++
++    #[test]
++    fn the_command_prints_ids_in_input_order() {
++        let input = json!({
++            "filter": { "field": "estimate", "op": "gt", "value": 1 },
++            "issues": [{ "id": "b", "estimate": 2 }, { "id": "a", "estimate": 0 },
++                       { "id": "c", "estimate": 5 }]
++        });
++        assert_eq!(command(&input).unwrap(), r#"{"ids":["b","c"]}"#);
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..7597358 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -2,6 +2,7 @@
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
+ mod error;
++mod filter;
+ 
+ pub use error::EngineError;
+ use serde_json::Value;
+@@ -10,7 +11,7 @@ use serde_json::Value;
+ type Handler = fn(&Value) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("filter", filter::command)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {
