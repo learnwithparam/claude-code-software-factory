@@ -58,6 +58,13 @@ test("a bug fix that deletes an old test is refused", () => {
   expect(repo.verify().output).toContain("failed=test-lock");
 });
 
+test("a bug fix that renames an old test and weakens it is refused", () => {
+  const repo = fixture(["test-lock"]);
+  repo.remove("services/api/tests/one.test.ts");
+  repo.put("services/api/tests/renamed.test.ts", OLD_TEST.replace("toBe(1)", "toBe(2)"));
+  expect(repo.verify().output).toContain("tests changed: services/api/tests/one.test.ts");
+});
+
 test("a bug fix that only adds a test passes the lock", () => {
   const repo = fixture(["test-lock"]);
   repo.put("services/api/tests/one.test.ts", `${OLD_TEST}test("two", () => expect(2).toBe(2));\n`);
@@ -71,7 +78,7 @@ const CROSSINGS: [string, string, string][] = [
   [
     "a plain import",
     "apps/web/src/a.ts",
-    'import { secret } from "../../../services/api/src/secrets";\nexport const a = secret;\n',
+    'import { secret } from "../../../services/api/src/secrets";\nexport const plain = secret;\n',
   ],
   [
     "a dynamic import",
@@ -81,7 +88,7 @@ const CROSSINGS: [string, string, string][] = [
   [
     "an alias",
     "apps/web/src/c.ts",
-    'import { secret } from "@ilinear/api/src/secrets";\nexport const c = secret;\n',
+    'import { secret } from "@ilinear/api/src/secrets";\nexport const aliased = secret;\n',
   ],
   [
     "a re-export in a package",
@@ -103,4 +110,12 @@ for (const [kind, path, code] of CROSSINGS) {
 test("a gate gates.json names but no code runs is RED, never skipped", () => {
   const repo = fixture(["vibes"]);
   expect(repo.verify().output).toContain("failed=vibes");
+});
+
+test("a planted lint error in a changed file fails the pull request gate", () => {
+  const repo = fixture(["pr-gate"]);
+  repo.put("apps/web/src/e.ts", "export function stop() {\n  debugger;\n}\n");
+  const result = repo.verify();
+  expect(result.output).toContain("A debugger statement pauses the program");
+  expect(result.output).toContain("SDLC_GATES status=RED type=bug failed=pr-gate");
 });

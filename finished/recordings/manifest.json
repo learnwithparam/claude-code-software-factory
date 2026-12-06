@@ -37,5 +37,11 @@
     "sha256": "031e8940f0817c00181ca61be40bf5e37b744cc3268e5450a6cca653fbb37b46",
     "claudeCodeVersion": "2.1.337",
     "savedAt": "2026-12-06T22:41:26.187220Z"
+  },
+  {
+    "file": "gates/ILI-102/guided-run.jsonl",
+    "sha256": "96e77c4e98dc02e70a3ede0902028888c8e178311f0ed1ce0676831c20366c76",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T23:01:33.048027Z"
   }
 ]

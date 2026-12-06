@@ -9,7 +9,7 @@ Each row is a number the course claims. A number lands here only from a real run
 | --- | --- | --- | --- | --- |
 | `memory.lines` | lines in the trimmed CLAUDE.md | Project Memory with CLAUDE.md | pending | - |
 | `hooks.blocked` | risky tool calls the hooks stop, out of the planted set | Tool Boundaries and Safety Hooks | pending | - |
-| `gates.red_then_green` | bug tests that fail before the fix and pass after | Deterministic Verification Gates | pending | - |
+| `gates.red_then_green` | bug tests that fail before the fix and pass after | Deterministic Verification Gates | 1 | [07-gates-guided.json](runs/07-gates-guided.json) |
 | `subagents.parallel` | tickets built at once in their own worktrees | Parallel Sub-Agents with Worktrees | 3 | [06-subagents-guided.json](runs/06-subagents-guided.json) |
 | `capstone.draft_pr` | capstone replays that end in a draft PR | Capstone Sprint from Issue to PR | pending | - |
 | `holdout.proven` | tickets whose hidden test fails before and passes after the reference fix | Capstone Sprint from Issue to PR | pending | - |

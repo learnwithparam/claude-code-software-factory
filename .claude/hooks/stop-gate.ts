@@ -22,7 +22,17 @@ function shell(command: string[], cwd: string) {
   return { code: ran.exitCode ?? 1, output: `${ran.stdout.toString()}${ran.stderr.toString()}` };
 }
 
-const tail = (text: string, lines: number) => text.trim().split("\n").slice(-lines).join("\n");
+function tail(text: string, lines: number): string {
+  const all = text.trim().split("\n");
+  return all.slice(-lines).join("\n");
+}
+
+// A backstop: if a changed config pulls the hidden tests into bun test, their lines stay out.
+const withoutHoldout = (text: string) =>
+  text
+    .split("\n")
+    .filter((line) => !line.includes("holdout"))
+    .join("\n");
 
 // One small file per project and session, outside the repo, so git never sees it.
 function stateFile(project: string, session: string): string {
@@ -45,7 +55,8 @@ function writeBlocker(project: string, session: string, output: string): string 
   const body = [
     `# Blocked: the fast tests still fail after ${MAX_BLOCKS} tries`,
     "",
-    "The Stop gate let Claude stop so a human can look. Read the failure, then fix it or split the ticket.",
+    "The Stop gate let Claude stop so a human can look.",
+    "Read the failure, then fix it or split the ticket.",
     "",
     "```",
     tail(output, 40),
@@ -81,7 +92,7 @@ export function stopGate(input: StopInput, project: string): { code: number; mes
   const reason = [
     `Stop gate: the fast tests fail (block ${blocks} of ${MAX_BLOCKS}). You are not done.`,
     "Fix the code, not the tests. Then stop again.",
-    tail(tests.output, 30),
+    tail(withoutHoldout(tests.output), 30),
   ].join("\n");
   return { code: 2, message: reason };
 }
