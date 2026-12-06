@@ -1,0 +1,79 @@
+// What each live stage is told, and what the factory saves for a stage that cannot write files.
+// It uses the repo's real agents and workflow, so a change to them shows up here. No model runs.
+import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROOT } from "../../scripts/structure";
+import { CHANGE_DIFF, lastReply, type StageRequest, savesReply, stagePrompt } from "../executors";
+import { outcomeOf } from "../run";
+import { Workflow } from "../schema";
+
+const workflow = Workflow.parse(
+  JSON.parse(readFileSync(join(ROOT, ".ai-sdlc/workflows.json"), "utf8")),
+);
+
+function request(stageId: string): StageRequest {
+  const stage = workflow.stages.find((candidate) => candidate.id === stageId);
+  if (!stage) throw new Error(`no ${stageId} stage in workflows.json`);
+  const runDir = mkdtempSync(join(tmpdir(), "stage-"));
+  return {
+    stage,
+    round: 1,
+    ticketId: "ILI-107",
+    runDir,
+    workDir: runDir,
+    configRoot: ROOT,
+    inputFile: join(runDir, stage.input),
+    outputFile: join(runDir, stage.output),
+    feedbackFile: null,
+    hints: "",
+    transcriptFile: join(runDir, `${stageId}.jsonl`),
+  };
+}
+
+test("the read-only planner and reviewer are told their reply is the file", () => {
+  for (const stageId of ["spec", "review"]) {
+    const asked = request(stageId);
+    expect(savesReply(asked)).toBe(true);
+    expect(stagePrompt(asked)).toContain("Your last reply is saved as");
+    expect(stagePrompt(asked)).not.toContain("Write your result");
+  }
+});
+
+test("the builder can write, so it is told to write the file", () => {
+  const asked = request("build");
+  expect(savesReply(asked)).toBe(false);
+  expect(stagePrompt(asked)).toContain("Write your result to build.md");
+});
+
+test("a stage is pointed at the skill it needs", () => {
+  expect(stagePrompt(request("triage"))).toContain(".claude/skills/triage/SKILL.md");
+  expect(stagePrompt(request("spec"))).toContain(".claude/skills/grill-and-spec/SKILL.md");
+});
+
+test("the reviewer is pointed at the change once verify saved it", () => {
+  const asked = request("review");
+  expect(stagePrompt(asked)).not.toContain(CHANGE_DIFF);
+  writeFileSync(join(asked.runDir, CHANGE_DIFF), "diff --git a/x b/x\n");
+  expect(stagePrompt(asked)).toContain(`The code change so far is in ${CHANGE_DIFF}`);
+});
+
+test("the saved reply is the text of the last result event", () => {
+  const stream = [
+    '{"type":"system","subtype":"init","session_id":"s"}',
+    '{"type":"assistant","message":{}}',
+    '{"type":"result","result":"## Acceptance\\n- AC-1"}',
+  ].join("\n");
+  expect(lastReply(stream)).toBe("## Acceptance\n- AC-1");
+  expect(lastReply('{"type":"system"}')).toBe("");
+});
+
+test("the reviewer's blocking verdict sends the run back to build", () => {
+  const folder = mkdtempSync(join(tmpdir(), "verdict-"));
+  const review = join(folder, "review.md");
+  writeFileSync(review, "One problem.\n\n**VERDICT: blocking**\n");
+  expect(outcomeOf(review)).toBe("changes");
+  writeFileSync(review, "No problems.\n\nVERDICT: clean\n");
+  expect(outcomeOf(review)).toBe("done");
+});

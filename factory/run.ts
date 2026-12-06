@@ -8,7 +8,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { type Factory, isMissing, loadFactory, RUNS } from "./config";
-import { roundFile, type StageExecutor, type StageRequest } from "./executors";
+import { CHANGE_DIFF, roundFile, type StageExecutor, type StageRequest } from "./executors";
 import { git, headSha, runCommand, upToDate } from "./git";
 import { composeBody, prBodyProblems } from "./pr-body";
 import {
@@ -169,7 +169,7 @@ export function outcomeOf(outputFile: string): Outcome {
     const value = JSON.parse(text) as { verdict?: string; outcome?: string };
     return value.verdict === "changes" || value.outcome === "changes" ? "changes" : "done";
   } catch {
-    return /^\s*verdict:\s*changes\b/im.test(text) ? "changes" : "done";
+    return /^\W*verdict:\W*(changes|blocking)\b/im.test(text) ? "changes" : "done";
   }
 }
 
@@ -261,6 +261,8 @@ function runVerifyStage(run: Run, stage: Stage, round: number): Step {
   const evidence = verifyNow(run);
   if (typeof evidence === "string") return parkHere(stage, evidence, "Which gates should run?");
   writeJson(join(run.runDir, stage.output), evidence);
+  const diff = git(run.options.workDir, "diff", run.options.base, "HEAD").output;
+  writeFileSync(join(run.runDir, CHANGE_DIFF), diff);
   keepRoundCopy(run, stage, round);
   run.log(`  ${evidence.line || `verify ${evidence.status}`}`);
   return { outcome: evidence.status === "GREEN" ? "done" : "red" };

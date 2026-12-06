@@ -15,3 +15,4 @@ CLAUDE.local.md
 .claude/worktrees/
 .ai-sdlc/audit.jsonl
 *.tsbuildinfo
+.ai-sdlc/runs/ILI-107/

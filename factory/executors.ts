@@ -9,6 +9,9 @@ import { git, headSha, runCommand } from "./git";
 import { checkRecording, hashListed, readInit, readManifest } from "./recordings";
 import type { Stage } from "./schema";
 
+// The verify stage saves the change as this file in the run folder, for the reviewer.
+export const CHANGE_DIFF = "change.diff";
+
 export type StageRequest = {
   stage: Stage;
   round: number;
@@ -32,20 +35,55 @@ export function roundFile(name: string, round: number): string {
   return round === 1 ? name : `round${round}/${name}`;
 }
 
+// A stage whose agent has no Write tool cannot save a file. The factory saves its last reply.
+export function savesReply(request: StageRequest): boolean {
+  if (!request.stage.agent) return false;
+  const tools = readAgent(request.configRoot, request.stage.agent).tools;
+  return !/\bWrite\b/.test(tools);
+}
+
+// Skills the stage needs. Agent files are not listed: they already are the system prompt.
+const skillFiles = (stage: Stage) =>
+  stage.needs.filter((file) => file.startsWith(".claude/skills/"));
+
 export function stagePrompt(request: StageRequest): string {
   const where = (file: string) => relative(request.workDir, file);
   const ticketFile = where(join(request.runDir, "ticket.md"));
+  const output = where(request.outputFile);
   const lines = [
     `You are the ${request.stage.id} stage of the factory, working on ticket ${request.ticketId}.`,
-    `Read only these two files: ${ticketFile} and ${where(request.inputFile)}.`,
-    `Write your result to ${where(request.outputFile)} and nothing else in that folder.`,
+    `Start from these two files: ${ticketFile} and ${where(request.inputFile)}.`,
   ];
+  const skills = skillFiles(request.stage);
+  if (skills.length > 0) {
+    lines.push(
+      `Follow the steps in ${skills.join(" and ")}, with ${request.ticketId} as the ticket.`,
+    );
+  }
+  const diff = join(request.runDir, CHANGE_DIFF);
+  if (existsSync(diff)) lines.push(`The code change so far is in ${where(diff)}.`);
+  lines.push("No person can answer questions in this run. Put each open choice under Assumptions.");
+  if (savesReply(request)) {
+    lines.push(`Your last reply is saved as ${output}. Make it only the content of that file.`);
+  } else {
+    lines.push(`Write your result to ${output} and nothing else in that folder.`);
+  }
   if (request.feedbackFile) {
     lines.push(`The last round did not pass. Read ${where(request.feedbackFile)} to see why.`);
   }
   if (request.hints) lines.push(`A human left these hints:\n${request.hints}`);
   lines.push("If you change code, commit it on this branch before you finish.");
   return lines.join("\n");
+}
+
+// The text of the last result event in a stream-json transcript.
+export function lastReply(transcript: string): string {
+  const results = transcript
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as { type?: string; result?: string })
+    .filter((event) => event.type === "result" && typeof event.result === "string");
+  return results.at(-1)?.result?.trim() ?? "";
 }
 
 type AgentFile = { body: string; tools: string; model: string };
@@ -100,6 +138,8 @@ export const liveExecutor: StageExecutor = async (request) => {
   await claude.exited;
   writeFileSync(request.transcriptFile, transcript);
   savePatch(request, before);
+  const reply = savesReply(request) ? lastReply(transcript) : "";
+  if (reply) writeFileSync(request.outputFile, `${reply}\n`);
   const init = readInit(transcript);
   if (!init.ok) {
     const errorText = (await new Response(claude.stderr).text()).trim();
