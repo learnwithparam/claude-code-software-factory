@@ -6,8 +6,8 @@
 // 2. its sha256 is listed in finished/recordings/manifest.json, which save-session writes.
 // A hand-written file has no manifest entry, and an edited file no longer matches its hash.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 
 export const RECORDINGS = "finished/recordings";
 export const MANIFEST = "manifest.json";
@@ -83,4 +83,31 @@ export function checkRecording(recordingsDir: string, file: string): Checked {
   const listed = hashListed(recordingsDir, file, readManifest(recordingsDir));
   if (listed) return { ok: false, why: listed };
   return init;
+}
+
+function filesUnder(folder: string): string[] {
+  const entries = readdirSync(folder, { recursive: true, withFileTypes: true });
+  const files = entries.filter((entry) => entry.isFile());
+  return files.map((entry) => join(entry.parentPath, entry.name)).sort();
+}
+
+// Saves a finished live run folder as a recording: copies .ai-sdlc/runs/<ID>/ into
+// finished/recordings/<ID>/ and lists every file's sha256 in manifest.json.
+// Returns the files it listed, relative to the recordings folder.
+export function saveRun(runDir: string, recordingsDir: string, id: string): string[] {
+  const target = join(recordingsDir, id);
+  rmSync(target, { recursive: true, force: true });
+  cpSync(runDir, target, { recursive: true });
+  const kept = readManifest(recordingsDir).filter((entry) => !entry.file.startsWith(`${id}/`));
+  const savedAt = new Date().toISOString();
+  const added = filesUnder(target).map((path) => {
+    const bytes = readFileSync(path);
+    const init = path.endsWith(".jsonl") ? readInit(bytes.toString("utf8")) : null;
+    const entry: ManifestEntry = { file: relative(recordingsDir, path), sha256: sha256(bytes) };
+    if (init?.ok) entry.claudeCodeVersion = init.version;
+    return { ...entry, savedAt };
+  });
+  const manifest = [...kept, ...added];
+  writeFileSync(join(recordingsDir, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+  return added.map((entry) => entry.file);
 }

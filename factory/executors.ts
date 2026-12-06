@@ -70,7 +70,7 @@ export function claudeArguments(request: StageRequest): string[] {
   return argv;
 }
 
-function savePatch(request: StageRequest, before: string): void {
+export function savePatch(request: StageRequest, before: string): void {
   const after = headSha(request.workDir);
   if (!before || after === before) return;
   const patch = git(request.workDir, "diff", "--binary", before, after).output;
