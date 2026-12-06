@@ -1,6 +1,10 @@
 // Checkpoint 06, Parallel Sub-Agents with Worktrees: a read-only planner and reviewer, builders
 // that each run in their own worktree from HEAD, and a real run that started builders at once.
+import { join } from "node:path";
+import { checkRecording } from "../factory/recordings";
 import { type Rule, read, readJson } from "./lib/rule";
+
+const RUN = "subagents/ILI-106";
 
 // A builder runs in the background and cannot ask, so these must be allowed before it starts.
 const BUILDER_COMMANDS = [
@@ -47,6 +51,27 @@ const readOnly = (front: Front) => {
   const tools = toolList(front);
   return tools.length > 0 && tools.every((tool) => READ_ONLY.includes(tool));
 };
+
+type Event = {
+  type?: string;
+  message?: { id?: string; content?: { type?: string; name?: string; input?: unknown }[] };
+};
+
+// The most builder calls Claude made in one assistant message: proof they ran at once.
+function buildersAtOnce(stream: string): number {
+  const perMessage = new Map<string, number>();
+  for (const line of stream.split("\n").filter(Boolean)) {
+    const event = JSON.parse(line) as Event;
+    if (event.type !== "assistant") continue;
+    for (const part of event.message?.content ?? []) {
+      const input = part.input as { subagent_type?: string } | undefined;
+      if (part.name !== "Agent" || input?.subagent_type !== "builder") continue;
+      const id = event.message?.id ?? "";
+      perMessage.set(id, (perMessage.get(id) ?? 0) + 1);
+    }
+  }
+  return Math.max(0, ...perMessage.values());
+}
 
 export const rules: Rule[] = [
   {
@@ -97,6 +122,17 @@ export const rules: Rule[] = [
       readJson<{ worktree?: { baseRef?: string } }>(dir, ".claude/settings.json")?.worktree
         ?.baseRef === "head",
     tryNext: 'Add "worktree": { "baseRef": "head" } to .claude/settings.json',
+  },
+  {
+    says: `a real run in finished/recordings/${RUN} started 3 builders at once and got verdicts`,
+    test: (dir) => {
+      const folder = join(dir, "finished/recordings");
+      const files = [`${RUN}/guided-run.jsonl`, `${RUN}/approve.jsonl`];
+      if (!files.every((file) => checkRecording(folder, file).ok)) return false;
+      const stream = read(dir, `finished/recordings/${RUN}/guided-run.jsonl`);
+      return buildersAtOnce(stream) >= 3 && stream.includes("VERDICT: clean");
+    },
+    tryNext: "Run the guided prompt in a fresh session, then save the run in finished/recordings",
   },
 ];
 

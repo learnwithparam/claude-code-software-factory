@@ -1,0 +1,21 @@
+{
+  "measures": {
+    "subagents.parallel": 3,
+    "builders_in_one_turn": 3,
+    "reviews": 4,
+    "blocking_verdicts": 0,
+    "human_approvals": 1,
+    "permission_denials": 6,
+    "check_steps_passed": 18,
+    "holdout_pass": 1
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "69da2bb9-25f2-40f7-aa8c-f05791a6a568",
+    "apiKeySource": "none",
+    "num_turns": 2
+  },
+  "commit": "2c3da623863a763dd9facb924f2cde6c1f71696a",
+  "at": "2026-12-06T22:42:28+00:00",
+  "note": "Prompt: the guided prompt in Build it, in a fresh session with the planner, builder and reviewer agents and permissions.allow, with bun, git and Agent allowed. The planner named app.ts as the shared file. Three builders started in one assistant message, each in its own worktree. The reviewer gave VERDICT: clean on all three. ILI-106a and ILI-106c merged; ILI-106b changes db.ts (high tier, 2 approvals), so Claude held it and asked. The resumed session (approve.jsonl) got a human approval, rebased 106b, kept both route lines in the app.ts conflict, got a fourth clean review, merged, and bun run check passed 18 of 18. 6 calls were denied across both parts: sed -i and chained cd commands outside the allow list; Claude used Edit or one command instead. bun run holdout ILI-106 on the merge: status=PASS. Cost 1.16 plus 1.44 USD of plan usage, as estimated by the CLI."
+}

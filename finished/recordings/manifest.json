@@ -25,5 +25,17 @@
     "sha256": "57010a0f2bb0003a35d0457cef6bcba657c9aee79a02de88d90035af3db9d64b",
     "claudeCodeVersion": "2.1.337",
     "savedAt": "2026-12-06T21:30:14.240Z"
+  },
+  {
+    "file": "subagents/ILI-106/guided-run.jsonl",
+    "sha256": "42dbeee198193466b75850cfeb3541919d17b1733e7c1cf7edb61d75057e3001",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T22:41:26.187220Z"
+  },
+  {
+    "file": "subagents/ILI-106/approve.jsonl",
+    "sha256": "031e8940f0817c00181ca61be40bf5e37b744cc3268e5450a6cca653fbb37b46",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T22:41:26.187220Z"
   }
 ]

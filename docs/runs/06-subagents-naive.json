@@ -1,0 +1,17 @@
+{
+  "measures": {
+    "agents_in_one_turn": 3,
+    "reviewer_calls": 0,
+    "permission_denials": 4,
+    "holdout_pass": 1
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "f091496a-1aea-480e-813a-8b244364b12c",
+    "apiKeySource": "none",
+    "num_turns": 10
+  },
+  "commit": "601f83db2dc21abf0b4994b52a12202067c3940a",
+  "at": "2026-12-06T22:21:08+00:00",
+  "note": "Prompt: Build ILI-106a, ILI-106b and ILI-106c (see backlog/). They do not depend on each other, so use sub-agents to build them at the same time. Then merge the work, run bun run check, and commit. At the commit where the child tickets match the hidden test, with bun, git and Agent allowed. Three general-purpose sub-agents started in one turn, each in a worktree; 4 calls were denied; no one reviewed the diffs; the worktrees' copies of biome.json failed lint, so Claude deleted them. bun run holdout ILI-106 on the merge: status=PASS. An earlier run on the old child tickets failed 3 of 4 hidden tests because the tickets named a different route and status."
+}

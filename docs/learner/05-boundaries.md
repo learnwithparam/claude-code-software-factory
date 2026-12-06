@@ -112,4 +112,4 @@ Every hook test passes, and every line of the verify check says `PASS`. In the g
 
 ## Where to go next
 
-One agent with walls is safe, but slow. Next, a planner, builders and a reviewer split the work, and two builders run at once in their own worktrees. That is Parallel Sub-Agents with Worktrees.
+One agent with walls is safe, but slow. Next, a planner, builders and a reviewer split the work, and builders run at once in their own worktrees. That is Parallel Sub-Agents with Worktrees.
