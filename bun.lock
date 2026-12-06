@@ -26,6 +26,9 @@
     },
     "packages/filter": {
       "name": "@ilinear/filter",
+      "dependencies": {
+        "@ilinear/schema": "workspace:*",
+      },
     },
     "packages/schema": {
       "name": "@ilinear/schema",

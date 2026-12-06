@@ -20,6 +20,7 @@ const SKIPPED_FOLDERS = new Set([
   "runs",
   "dist",
   ".worktrees",
+  "target",
 ]);
 
 // Short names a beginner already knows. Everything else is a whole word.
