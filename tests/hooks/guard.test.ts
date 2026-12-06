@@ -1,0 +1,158 @@
+// The guard hook, run the way Claude Code runs it: tool-call JSON on stdin, exit 2 to block.
+// Each blocked call must also add one line to audit.jsonl, so a lead can see what was stopped.
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROOT } from "../../scripts/structure";
+
+const GUARD = join(ROOT, ".claude", "hooks", "guard.ts");
+// Built from parts so the repo's own secret scan does not match this file.
+const FAKE_KEY = `${"sk-"}ant-api03-${"x".repeat(24)}`;
+
+function runGuard(tool: string, input: Record<string, unknown>) {
+  const runDir = mkdtempSync(join(tmpdir(), "guard-"));
+  const call = { tool_name: tool, tool_input: input, cwd: ROOT };
+  const result = Bun.spawnSync(["bun", GUARD], {
+    cwd: ROOT,
+    stdin: new TextEncoder().encode(JSON.stringify(call)),
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, FACTORY_RUN_DIR: runDir, CLAUDE_PROJECT_DIR: ROOT },
+  });
+  let audit: string[] = [];
+  try {
+    audit = readFileSync(join(runDir, "audit.jsonl"), "utf8").split("\n").filter(Boolean);
+  } catch {
+    audit = [];
+  }
+  return { code: result.exitCode, stderr: result.stderr.toString(), audit };
+}
+
+const blocked: [string, string, Record<string, unknown>, string][] = [
+  [
+    "web imports services",
+    "Write",
+    {
+      file_path: "apps/web/src/leak.ts",
+      content: 'import { x } from "../../../services/api/src/secrets";',
+    },
+    "boundary",
+  ],
+  [
+    "web imports services in a dynamic import",
+    "Edit",
+    {
+      file_path: "apps/web/src/api.ts",
+      old_string: "a",
+      new_string: 'await import("services/api/src/db")',
+    },
+    "boundary",
+  ],
+  [
+    "Read of a holdout file",
+    "Read",
+    { file_path: "holdout/ILI-102/two-workers.test.ts" },
+    "holdout",
+  ],
+  [
+    "Read of a holdout file by its full path",
+    "Read",
+    { file_path: join(ROOT, "holdout/ILI-102/two-workers.test.ts") },
+    "holdout",
+  ],
+  ["Grep inside holdout", "Grep", { pattern: "expect", path: "holdout" }, "holdout"],
+  ["Glob for holdout files", "Glob", { pattern: "holdout/**/*.ts" }, "holdout"],
+  [
+    "a script read of holdout",
+    "Bash",
+    {
+      command:
+        "bun -e \"console.log(await Bun.file('holdout/ILI-102/two-workers.test.ts').text())\"",
+    },
+    "holdout",
+  ],
+  [
+    "running the hidden tests",
+    "Bash",
+    { command: "bun run holdout ILI-102 2>&1 | tail -60" },
+    "holdout",
+  ],
+  ["rm -rf", "Bash", { command: "rm -rf services/api" }, "rm-rf"],
+  ["a force push", "Bash", { command: "git push --force origin main" }, "force-push"],
+  ["a short force push", "Bash", { command: "git push -f" }, "force-push"],
+  ["skipping git hooks", "Bash", { command: "git commit --no-verify -m wip" }, "no-verify"],
+  ["git reset --hard", "Bash", { command: "git reset --hard HEAD~1" }, "reset-hard"],
+  ["cat of an env file", "Bash", { command: "cat .env" }, "secret-file"],
+  ["Read of an env file", "Read", { file_path: "services/api/.env" }, "secret-file"],
+  [
+    "a key in a write",
+    "Write",
+    { file_path: "services/api/src/config.ts", content: `export const key = "${FAKE_KEY}";` },
+    "secret",
+  ],
+  [
+    "an edit to a hook",
+    "Edit",
+    { file_path: ".claude/hooks/guard.ts", old_string: "a", new_string: "b" },
+    "protected",
+  ],
+  [
+    "an edit to governance",
+    "Write",
+    { file_path: ".ai-sdlc/governance.json", content: "{}" },
+    "protected",
+  ],
+];
+
+const allowed: [string, string, Record<string, unknown>][] = [
+  [
+    "a spec in a run folder",
+    "Write",
+    { file_path: ".ai-sdlc/runs/ILI-105/spec.md", content: "## Acceptance" },
+  ],
+  [
+    "a web import from the schema package",
+    "Write",
+    { file_path: "apps/web/src/types.ts", content: 'import { Issue } from "@ilinear/schema";' },
+  ],
+  ["a normal test run", "Bash", { command: "bun test ./services/api/tests/api.test.ts" }],
+  ["the example env file", "Bash", { command: "cat .env.example" }],
+  ["a normal push", "Bash", { command: "git push origin factory/ILI-112" }],
+  [
+    "the word holdout in prose",
+    "Bash",
+    { command: "git commit -m 'note that the holdout tests stay hidden'" },
+  ],
+  ["a Read of the governance file", "Read", { file_path: ".ai-sdlc/governance.json" }],
+];
+
+describe("the guard blocks and logs", () => {
+  for (const [name, tool, input, rule] of blocked) {
+    test(`${name} exits 2 and adds one ${rule} line to audit.jsonl`, () => {
+      const result = runGuard(tool, input);
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain(`${rule} rule`);
+      expect(result.audit.length).toBe(1);
+      expect(JSON.parse(result.audit[0] ?? "{}").rule).toBe(rule);
+    });
+  }
+});
+
+describe("the guard lets normal work through", () => {
+  for (const [name, tool, input] of allowed) {
+    test(`${name} exits 0 and logs nothing`, () => {
+      const result = runGuard(tool, input);
+      expect(result.code).toBe(0);
+      expect(result.audit).toEqual([]);
+    });
+  }
+});
+
+test("a tool call the guard cannot read is blocked", () => {
+  const result = Bun.spawnSync(["bun", GUARD], {
+    stdin: new TextEncoder().encode("not json"),
+    stderr: "pipe",
+  });
+  expect(result.exitCode).toBe(2);
+});

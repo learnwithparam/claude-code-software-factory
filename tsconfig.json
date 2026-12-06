@@ -10,6 +10,7 @@
     "scripts",
     "bin",
     "config",
-    "tests"
+    "tests",
+    ".claude/hooks"
   ]
 }

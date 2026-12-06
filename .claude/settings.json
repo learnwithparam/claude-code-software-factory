@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./holdout/**)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./services/api/src/secrets/**)",
+      "Edit(./holdout/**)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./.ai-sdlc/governance.json)",
+      "Edit(./.ai-sdlc/gates.json)",
+      "Edit(./.github/**)",
+      "Edit(./verify/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(rm -rf *)",
+      "Bash(bun run holdout *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Glob|Write|Edit|MultiEdit",
+        "hooks": [{ "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.ts\"" }]
+      }
+    ]
+  }
+}
