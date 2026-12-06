@@ -1,0 +1,408 @@
+diff --git a/crates/ilinear-engine/Cargo.lock b/crates/ilinear-engine/Cargo.lock
+index f195428..3b0b1fd 100644
+--- a/crates/ilinear-engine/Cargo.lock
++++ b/crates/ilinear-engine/Cargo.lock
+@@ -2,11 +2,97 @@
+ # It is not intended for manual editing.
+ version = 4
+ 
++[[package]]
++name = "block-buffer"
++version = "0.12.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
++dependencies = [
++ "hybrid-array",
++]
++
++[[package]]
++name = "cfg-if"
++version = "1.0.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
++
++[[package]]
++name = "cmov"
++version = "0.5.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
++
++[[package]]
++name = "const-oid"
++version = "0.10.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
++
++[[package]]
++name = "cpufeatures"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
++dependencies = [
++ "libc",
++]
++
++[[package]]
++name = "crypto-common"
++version = "0.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
++dependencies = [
++ "hybrid-array",
++]
++
++[[package]]
++name = "ctutils"
++version = "0.4.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
++dependencies = [
++ "cmov",
++]
++
++[[package]]
++name = "digest"
++version = "0.11.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
++dependencies = [
++ "block-buffer",
++ "const-oid",
++ "crypto-common",
++ "ctutils",
++]
++
++[[package]]
++name = "hmac"
++version = "0.13.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
++dependencies = [
++ "digest",
++]
++
++[[package]]
++name = "hybrid-array"
++version = "0.4.15"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17"
++dependencies = [
++ "typenum",
++]
++
+ [[package]]
+ name = "ilinear-engine"
+ version = "0.1.0"
+ dependencies = [
++ "hmac",
+  "serde_json",
++ "sha2",
+ ]
+ 
+ [[package]]
+@@ -15,6 +101,12 @@ version = "1.0.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+ 
++[[package]]
++name = "libc"
++version = "0.2.191"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
++
+ [[package]]
+ name = "memchr"
+ version = "2.8.4"
+@@ -86,6 +178,17 @@ dependencies = [
+  "serde",
+ ]
+ 
++[[package]]
++name = "sha2"
++version = "0.11.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
++dependencies = [
++ "cfg-if",
++ "cpufeatures",
++ "digest",
++]
++
+ [[package]]
+ name = "syn"
+ version = "3.0.10"
+@@ -97,6 +200,12 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
++[[package]]
++name = "typenum"
++version = "1.20.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
++
+ [[package]]
+ name = "unicode-ident"
+ version = "1.0.27"
+diff --git a/crates/ilinear-engine/Cargo.toml b/crates/ilinear-engine/Cargo.toml
+index f8ab74f..c340a02 100644
+--- a/crates/ilinear-engine/Cargo.toml
++++ b/crates/ilinear-engine/Cargo.toml
+@@ -6,4 +6,8 @@ publish = false
+ description = "Fast paths for iLinear: one command per run, JSON on stdin, JSON on stdout."
+ 
+ [dependencies]
+-serde_json = "1.0.140"
++hmac = "0.13.0"
++# float_roundtrip: without it serde_json may read a float one step off (9.633601177483797 came
++# back as ...795), and the canonical text, so the signature, no longer matches JavaScript.
++serde_json = { version = "1.0.140", features = ["float_roundtrip"] }
++sha2 = "0.11.3"
+diff --git a/crates/ilinear-engine/src/canonical.rs b/crates/ilinear-engine/src/canonical.rs
+new file mode 100644
+index 0000000..a8280e8
+--- /dev/null
++++ b/crates/ilinear-engine/src/canonical.rs
+@@ -0,0 +1,98 @@
++//! The `canonical` command: a port of services/api/src/webhooks/canonical.ts.
++//! Reads `{"payload": any, "key": string}` and prints `{"canonical": text, "signature": hex}`.
++//! The canonical text sorts keys at every level and has no spaces; the signature is the
++//! HMAC-SHA256 of that text, in lower-case hex. Both must match TypeScript byte for byte.
++use hmac::{Hmac, KeyInit, Mac};
++use serde_json::{Map, Value, json};
++use sha2::Sha256;
++
++use crate::{EngineError, js_number};
++
++pub fn command(input: &Value) -> Result<String, EngineError> {
++    let payload = input.get("payload").unwrap_or(&Value::Null);
++    let key = input
++        .get("key")
++        .and_then(Value::as_str)
++        .ok_or_else(|| EngineError::BadInput("`key` must be a string".to_string()))?;
++    let text = canonicalize(payload);
++    let signature = sign(&text, key);
++    Ok(json!({ "canonical": text, "signature": signature }).to_string())
++}
++
++/// The one fixed text of a JSON value.
++pub fn canonicalize(value: &Value) -> String {
++    match value {
++        Value::Null => "null".to_string(),
++        Value::Bool(flag) => flag.to_string(),
++        Value::Number(number) => js_number::format(number.as_f64().unwrap_or(f64::NAN)),
++        Value::String(text) => quote(text),
++        Value::Array(items) => {
++            let parts: Vec<String> = items.iter().map(canonicalize).collect();
++            ["[", parts.join(",").as_str(), "]"].concat()
++        }
++        Value::Object(record) => canonical_object(record),
++    }
++}
++
++fn canonical_object(record: &Map<String, Value>) -> String {
++    let mut keys: Vec<&String> = record.keys().collect();
++    // JavaScript's sort() orders by UTF-16 code units, not by bytes.
++    keys.sort_by(|first, second| utf16_order(first, second));
++    let pairs: Vec<String> = keys
++        .iter()
++        .map(|key| {
++            let value = canonicalize(&record[key.as_str()]);
++            [quote(key), value].join(":")
++        })
++        .collect();
++    ["{", pairs.join(",").as_str(), "}"].concat()
++}
++
++fn utf16_order(first: &str, second: &str) -> std::cmp::Ordering {
++    let second_units = second.encode_utf16();
++    first.encode_utf16().cmp(second_units)
++}
++
++/// HMAC-SHA256 of the canonical text, keyed by the UTF-8 bytes of the key, as hex.
++pub fn sign(text: &str, key: &str) -> String {
++    let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("HMAC takes any key size");
++    mac.update(text.as_bytes());
++    let digest = mac.finalize().into_bytes();
++    digest.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++/// A JSON string with the same escapes as JSON.stringify.
++fn quote(text: &str) -> String {
++    serde_json::to_string(text).expect("a string always serializes")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn keys_sort_at_every_level_with_no_spaces() {
++        let value = json!({ "b": 1, "a": { "d": [true, null], "c": "x" } });
++        assert_eq!(canonicalize(&value), r#"{"a":{"c":"x","d":[true,null]},"b":1}"#);
++    }
++
++    #[test]
++    fn keys_sort_by_utf16_like_javascript() {
++        // By bytes "ｱ" (EF ..) sorts before the emoji (F0 ..); by UTF-16 it sorts after.
++        let value = json!({ "ｱ": 1, "🎉": 2 });
++        assert_eq!(canonicalize(&value), r#"{"🎉":2,"ｱ":1}"#);
++    }
++
++    #[test]
++    fn numbers_print_like_javascript() {
++        let value: Value = serde_json::from_str("[3.0, 1e21, 0.1, -0]").unwrap();
++        assert_eq!(canonicalize(&value), "[3,1e+21,0.1,0]");
++    }
++
++    #[test]
++    fn the_signature_is_hmac_sha256_hex() {
++        // RFC 4231 test case 2.
++        let expected = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843";
++        assert_eq!(sign("what do ya want for nothing?", "Jefe"), expected);
++    }
++}
+diff --git a/crates/ilinear-engine/src/js_number.rs b/crates/ilinear-engine/src/js_number.rs
+new file mode 100644
+index 0000000..3c1b6bb
+--- /dev/null
++++ b/crates/ilinear-engine/src/js_number.rs
+@@ -0,0 +1,115 @@
++//! Numbers printed the way JavaScript's `JSON.stringify` prints them.
++//! serde_json prints `3.0` and `1e21` where JavaScript prints `3` and `1e+21`, and a byte of
++//! difference breaks a signature, so the engine prints numbers itself.
++
++/// The JavaScript text of a number (ECMAScript Number::toString, radix 10).
++pub fn format(value: f64) -> String {
++    if !value.is_finite() {
++        // JSON.stringify writes NaN and Infinity as null.
++        return "null".to_string();
++    }
++    if value == 0.0 {
++        // Both 0 and -0 print as "0".
++        return "0".to_string();
++    }
++    let (digits, point) = shortest_digits(value.abs());
++    let body = place_point(&digits, point);
++    if value < 0.0 { format!("-{body}") } else { body }
++}
++
++/// The fewest digits that read back as the same number, and where the point goes:
++/// the value is 0.digits times ten to the power of point.
++fn shortest_digits(value: f64) -> (String, i32) {
++    // Rust's `{:e}` prints the shortest round-trip digits, for example "1.2345e-7".
++    let (digits, point) = split_scientific(&format!("{value:e}"));
++    let digits = even_on_a_tie(value, digits, point);
++    (digits, point)
++}
++
++/// "1.2345e-7" becomes ("12345", -6): the digits, and the point as in 0.12345e-6.
++fn split_scientific(scientific: &str) -> (String, i32) {
++    let (mantissa, exponent) = scientific.split_once('e').expect("{:e} always has an e");
++    let digits: String = mantissa.chars().filter(|character| *character != '.').collect();
++    let exponent: i32 = exponent.parse().expect("{:e} prints a whole exponent");
++    (digits, exponent + 1)
++}
++
++/// When the number sits exactly half way between two shortest answers, JavaScript takes the
++/// one that ends in an even digit (1656415744218975.25 prints as ...975.2). Rust may round up.
++fn even_on_a_tie(value: f64, digits: String, point: i32) -> String {
++    // 1100 places is more than any float needs, so this is the exact value.
++    let (exact, exact_point) = split_scientific(&format!("{value:.1100e}"));
++    let exact = exact.trim_end_matches('0');
++    let count = digits.len();
++    let is_tie = exact.len() == count + 1 && exact.ends_with('5') && exact_point == point;
++    if !is_tie || count > 18 {
++        return digits;
++    }
++    let lower: u64 = exact[..count].parse().expect("exact digits are digits");
++    let other = if digits == lower.to_string() { lower + 1 } else { lower };
++    let other = other.to_string();
++    let reads_back = format!("{other}e{}", point - count as i32).parse::<f64>() == Ok(value);
++    let other_is_even = other.ends_with(['0', '2', '4', '6', '8']);
++    if other.len() == count && reads_back && other_is_even { other } else { digits }
++}
++
++fn place_point(digits: &str, point: i32) -> String {
++    let count = digits.len() as i32;
++    if count <= point && point <= 21 {
++        // A whole number: pad with zeros, no point.
++        let zeros = "0".repeat((point - count) as usize);
++        return [digits, zeros.as_str()].concat();
++    }
++    if 0 < point && point <= 21 {
++        let (whole, fraction) = digits.split_at(point as usize);
++        return [whole, ".", fraction].concat();
++    }
++    if -6 < point && point <= 0 {
++        let zeros = "0".repeat(-point as usize);
++        return ["0.", zeros.as_str(), digits].concat();
++    }
++    exponent_form(digits, point - 1)
++}
++
++fn exponent_form(digits: &str, exponent: i32) -> String {
++    let sign = if exponent < 0 { "-" } else { "+" };
++    let (first, rest) = digits.split_at(1);
++    let point = if rest.is_empty() { "" } else { "." };
++    let size = exponent.abs().to_string();
++    [first, point, rest, "e", sign, size.as_str()].concat()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::format;
++
++    #[test]
++    fn whole_numbers_have_no_point() {
++        assert_eq!(format(3.0), "3");
++        assert_eq!(format(-0.0), "0");
++        assert_eq!(format(9007199254740993.0), "9007199254740992");
++        assert_eq!(format(1e20), "100000000000000000000");
++    }
++
++    #[test]
++    fn fractions_use_the_shortest_digits() {
++        assert_eq!(format(0.1), "0.1");
++        assert_eq!(format(0.1 + 0.2), "0.30000000000000004");
++        assert_eq!(format(-1.5), "-1.5");
++        assert_eq!(format(0.000001), "0.000001");
++    }
++
++    #[test]
++    fn a_tie_takes_the_even_digit_like_javascript() {
++        assert_eq!(format(1656415744218975.0 + 0.25), "1656415744218975.2");
++        assert_eq!(format(1656415744218975.0 + 0.75), "1656415744218975.8");
++    }
++
++    #[test]
++    fn big_and_small_numbers_use_exponents_like_javascript() {
++        assert_eq!(format(1e21), "1e+21");
++        assert_eq!(format(1.5e-7), "1.5e-7");
++        assert_eq!(format(5e-324), "5e-324");
++        assert_eq!(format(1.7976931348623157e308), "1.7976931348623157e+308");
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..4f0e0cb 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -1,7 +1,9 @@
+ //! The iLinear engine: fast Rust copies of TypeScript code that runs hot.
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
++mod canonical;
+ mod error;
++mod js_number;
+ 
+ pub use error::EngineError;
+ use serde_json::Value;
+@@ -10,7 +12,7 @@ use serde_json::Value;
+ type Handler = fn(&Value) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("canonical", canonical::command)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {

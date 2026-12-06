@@ -1,0 +1,266 @@
+diff --git a/crates/ilinear-engine/Cargo.toml b/crates/ilinear-engine/Cargo.toml
+index f8ab74f..dc4cd1f 100644
+--- a/crates/ilinear-engine/Cargo.toml
++++ b/crates/ilinear-engine/Cargo.toml
+@@ -6,4 +6,6 @@ publish = false
+ description = "Fast paths for iLinear: one command per run, JSON on stdin, JSON on stdout."
+ 
+ [dependencies]
+-serde_json = "1.0.140"
++# float_roundtrip: without it serde_json may read a float one step off (pointsDone
++# 3.7254062271676956e+21 came back as ...696e+21), and the average no longer matches JavaScript.
++serde_json = { version = "1.0.140", features = ["float_roundtrip"] }
+diff --git a/crates/ilinear-engine/src/js_number.rs b/crates/ilinear-engine/src/js_number.rs
+new file mode 100644
+index 0000000..3c1b6bb
+--- /dev/null
++++ b/crates/ilinear-engine/src/js_number.rs
+@@ -0,0 +1,115 @@
++//! Numbers printed the way JavaScript's `JSON.stringify` prints them.
++//! serde_json prints `3.0` and `1e21` where JavaScript prints `3` and `1e+21`, and a byte of
++//! difference breaks a signature, so the engine prints numbers itself.
++
++/// The JavaScript text of a number (ECMAScript Number::toString, radix 10).
++pub fn format(value: f64) -> String {
++    if !value.is_finite() {
++        // JSON.stringify writes NaN and Infinity as null.
++        return "null".to_string();
++    }
++    if value == 0.0 {
++        // Both 0 and -0 print as "0".
++        return "0".to_string();
++    }
++    let (digits, point) = shortest_digits(value.abs());
++    let body = place_point(&digits, point);
++    if value < 0.0 { format!("-{body}") } else { body }
++}
++
++/// The fewest digits that read back as the same number, and where the point goes:
++/// the value is 0.digits times ten to the power of point.
++fn shortest_digits(value: f64) -> (String, i32) {
++    // Rust's `{:e}` prints the shortest round-trip digits, for example "1.2345e-7".
++    let (digits, point) = split_scientific(&format!("{value:e}"));
++    let digits = even_on_a_tie(value, digits, point);
++    (digits, point)
++}
++
++/// "1.2345e-7" becomes ("12345", -6): the digits, and the point as in 0.12345e-6.
++fn split_scientific(scientific: &str) -> (String, i32) {
++    let (mantissa, exponent) = scientific.split_once('e').expect("{:e} always has an e");
++    let digits: String = mantissa.chars().filter(|character| *character != '.').collect();
++    let exponent: i32 = exponent.parse().expect("{:e} prints a whole exponent");
++    (digits, exponent + 1)
++}
++
++/// When the number sits exactly half way between two shortest answers, JavaScript takes the
++/// one that ends in an even digit (1656415744218975.25 prints as ...975.2). Rust may round up.
++fn even_on_a_tie(value: f64, digits: String, point: i32) -> String {
++    // 1100 places is more than any float needs, so this is the exact value.
++    let (exact, exact_point) = split_scientific(&format!("{value:.1100e}"));
++    let exact = exact.trim_end_matches('0');
++    let count = digits.len();
++    let is_tie = exact.len() == count + 1 && exact.ends_with('5') && exact_point == point;
++    if !is_tie || count > 18 {
++        return digits;
++    }
++    let lower: u64 = exact[..count].parse().expect("exact digits are digits");
++    let other = if digits == lower.to_string() { lower + 1 } else { lower };
++    let other = other.to_string();
++    let reads_back = format!("{other}e{}", point - count as i32).parse::<f64>() == Ok(value);
++    let other_is_even = other.ends_with(['0', '2', '4', '6', '8']);
++    if other.len() == count && reads_back && other_is_even { other } else { digits }
++}
++
++fn place_point(digits: &str, point: i32) -> String {
++    let count = digits.len() as i32;
++    if count <= point && point <= 21 {
++        // A whole number: pad with zeros, no point.
++        let zeros = "0".repeat((point - count) as usize);
++        return [digits, zeros.as_str()].concat();
++    }
++    if 0 < point && point <= 21 {
++        let (whole, fraction) = digits.split_at(point as usize);
++        return [whole, ".", fraction].concat();
++    }
++    if -6 < point && point <= 0 {
++        let zeros = "0".repeat(-point as usize);
++        return ["0.", zeros.as_str(), digits].concat();
++    }
++    exponent_form(digits, point - 1)
++}
++
++fn exponent_form(digits: &str, exponent: i32) -> String {
++    let sign = if exponent < 0 { "-" } else { "+" };
++    let (first, rest) = digits.split_at(1);
++    let point = if rest.is_empty() { "" } else { "." };
++    let size = exponent.abs().to_string();
++    [first, point, rest, "e", sign, size.as_str()].concat()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::format;
++
++    #[test]
++    fn whole_numbers_have_no_point() {
++        assert_eq!(format(3.0), "3");
++        assert_eq!(format(-0.0), "0");
++        assert_eq!(format(9007199254740993.0), "9007199254740992");
++        assert_eq!(format(1e20), "100000000000000000000");
++    }
++
++    #[test]
++    fn fractions_use_the_shortest_digits() {
++        assert_eq!(format(0.1), "0.1");
++        assert_eq!(format(0.1 + 0.2), "0.30000000000000004");
++        assert_eq!(format(-1.5), "-1.5");
++        assert_eq!(format(0.000001), "0.000001");
++    }
++
++    #[test]
++    fn a_tie_takes_the_even_digit_like_javascript() {
++        assert_eq!(format(1656415744218975.0 + 0.25), "1656415744218975.2");
++        assert_eq!(format(1656415744218975.0 + 0.75), "1656415744218975.8");
++    }
++
++    #[test]
++    fn big_and_small_numbers_use_exponents_like_javascript() {
++        assert_eq!(format(1e21), "1e+21");
++        assert_eq!(format(1.5e-7), "1.5e-7");
++        assert_eq!(format(5e-324), "5e-324");
++        assert_eq!(format(1.7976931348623157e308), "1.7976931348623157e+308");
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..e706546 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -2,6 +2,8 @@
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
+ mod error;
++mod js_number;
++mod velocity;
+ 
+ pub use error::EngineError;
+ use serde_json::Value;
+@@ -10,7 +12,7 @@ use serde_json::Value;
+ type Handler = fn(&Value) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("velocity", velocity::command)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {
+diff --git a/crates/ilinear-engine/src/velocity.rs b/crates/ilinear-engine/src/velocity.rs
+new file mode 100644
+index 0000000..4adb65f
+--- /dev/null
++++ b/crates/ilinear-engine/src/velocity.rs
+@@ -0,0 +1,105 @@
++//! The `velocity` command: a port of services/api/src/cycles/velocity.ts.
++//! Reads `{"cycles": [{"id", "endsAt", "pointsDone"}], "now": string}` and prints
++//! `{"velocity": number}`: points done per cycle, averaged over the last three finished cycles,
++//! rounded to two decimals the way JavaScript's Math.round does it.
++use serde_json::Value;
++
++use crate::{EngineError, js_number};
++
++const WINDOW: usize = 3;
++
++pub struct CycleDone<'a> {
++    pub ends_at: &'a str,
++    pub points_done: f64,
++}
++
++pub fn command(input: &Value) -> Result<String, EngineError> {
++    let now =
++        input.get("now").and_then(Value::as_str).ok_or_else(|| bad("`now` must be a string"))?;
++    let cycles = input
++        .get("cycles")
++        .and_then(Value::as_array)
++        .ok_or_else(|| bad("`cycles` must be a list"))?
++        .iter()
++        .map(read_cycle)
++        .collect::<Result<Vec<_>, _>>()?;
++    let average = js_number::format(velocity(&cycles, now));
++    Ok(["{\"velocity\":", average.as_str(), "}"].concat())
++}
++
++fn read_cycle(cycle: &Value) -> Result<CycleDone<'_>, EngineError> {
++    let ends_at = cycle.get("endsAt").and_then(Value::as_str);
++    let points_done = cycle.get("pointsDone").and_then(Value::as_f64);
++    match (ends_at, points_done) {
++        (Some(ends_at), Some(points_done)) => Ok(CycleDone { ends_at, points_done }),
++        _ => Err(bad("each cycle needs `endsAt` text and a `pointsDone` number")),
++    }
++}
++
++pub fn velocity(cycles: &[CycleDone], now: &str) -> f64 {
++    let mut finished: Vec<&CycleDone> =
++        cycles.iter().filter(|cycle| cycle.ends_at <= now).collect();
++    // Newest first. TypeScript uses localeCompare; for ISO timestamps of one shape that is the
++    // same as plain text order. Both sorts are stable, so cycles that end together keep their
++    // input order, and the same three are picked.
++    finished.sort_by(|first, second| second.ends_at.cmp(first.ends_at));
++    finished.truncate(WINDOW);
++    if finished.is_empty() {
++        return 0.0;
++    }
++    let total = finished.iter().fold(0.0, |sum, cycle| sum + cycle.points_done);
++    js_round(total / finished.len() as f64 * 100.0) / 100.0
++}
++
++/// JavaScript's Math.round: halves go up (2.5 to 3, -2.5 to -2). Rust's round() goes away
++/// from zero. `value - floor` is exact for every float, so 0.49999999999999994 stays 0.
++fn js_round(value: f64) -> f64 {
++    let floor = value.floor();
++    if value - floor >= 0.5 { floor + 1.0 } else { floor }
++}
++
++fn bad(detail: &str) -> EngineError {
++    EngineError::BadInput(detail.to_string())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::json;
++
++    fn cycle(ends_at: &str, points_done: f64) -> CycleDone<'_> {
++        CycleDone { ends_at, points_done }
++    }
++
++    #[test]
++    fn averages_the_last_three_finished_cycles() {
++        let cycles = [
++            cycle("2026-01-01", 100.0),
++            cycle("2026-02-01", 10.0),
++            cycle("2026-03-01", 10.0),
++            cycle("2026-04-01", 11.0),
++            cycle("2026-05-01", 999.0),
++        ];
++        assert_eq!(velocity(&cycles, "2026-04-15"), 10.33);
++    }
++
++    #[test]
++    fn no_finished_cycle_gives_zero() {
++        assert_eq!(velocity(&[cycle("2026-05-01", 8.0)], "2026-04-01"), 0.0);
++    }
++
++    #[test]
++    fn rounds_halves_up_like_math_round() {
++        assert_eq!(js_round(2.5), 3.0);
++        assert_eq!(js_round(-2.5), -2.0);
++        assert_eq!(js_round(0.49999999999999994), 0.0);
++    }
++
++    #[test]
++    fn the_command_prints_whole_numbers_without_a_point() {
++        let input = json!({ "now": "2026-12-01", "cycles": [
++            { "id": "c1", "endsAt": "2026-11-01", "pointsDone": 12 }
++        ] });
++        assert_eq!(command(&input).unwrap(), r#"{"velocity":12}"#);
++    }
++}
