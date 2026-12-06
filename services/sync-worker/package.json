@@ -1,5 +1,8 @@
 {
   "name": "@ilinear/sync-worker",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@ilinear/schema": "workspace:*"
+  }
 }
