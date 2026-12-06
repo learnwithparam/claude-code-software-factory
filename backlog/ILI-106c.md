@@ -12,7 +12,7 @@ parent: ILI-106
 
 Covers ILI-106 AC-3.
 
-A token in the `tokens` table works forever. Add POST /api/tokens/rotate. It makes a new random token for the caller, deletes the caller's old token, and returns `{ "token": "..." }` with 201. Do both writes in one `db.transaction(...)`. `src/auth.ts` already looks tokens up in the table, so a deleted token fails with 401 without other changes. `src/auth.ts` and `src/db.ts` are high risk: keep the change small.
+A token in the `tokens` table works forever. Add POST /api/tokens/rotate. It makes a new random token for the caller, deletes the caller's old token, and returns `{ "token": "..." }` with 200. Do both writes in one `db.transaction(...)`. `src/auth.ts` already looks tokens up in the table, so a deleted token fails with 401 without other changes. `src/auth.ts` and `src/db.ts` are high risk: keep the change small.
 
 Any role may rotate its own token. This ticket does not gate issue edits (ILI-106a) or change roles (ILI-106b).
 
