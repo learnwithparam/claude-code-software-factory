@@ -1,0 +1,46 @@
+{
+  "name": "claude-code-software-factory",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "plainEnglish": { "grade": 6 },
+  "workspaces": ["apps/web", "services/api", "services/sync-worker", "packages/schema", "packages/filter"],
+  "scripts": {
+    "check": "bun scripts/check.ts",
+    "test": "bun test",
+    "lint": "biome check .",
+    "typecheck": "tsc -b",
+    "doctor": "bun scripts/doctor.ts",
+    "verify": "bun scripts/verify.ts",
+    "holdout": "bun scripts/holdout.ts",
+    "factory": "bun bin/factory run",
+    "board": "bun bin/factory board",
+    "risk": "bun bin/factory risk",
+    "finished": "bun bin/factory run --finished",
+    "walk": "bun scripts/test-checkpoints.ts --write",
+    "nightly": "bun scripts/nightly.ts",
+    "syllabus": "bun scripts/syllabus.ts",
+    "save-session": "bun scripts/save-session.ts",
+    "plain-english": "bun scripts/plain-english.ts",
+    "readable": "bun scripts/readable.ts",
+    "api": "bun services/api/src/server.ts",
+    "web": "bun --cwd apps/web run dev",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
+  },
+  "dependencies": {
+    "hono": "4.13.18",
+    "zod": "4.6.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.5",
+    "@playwright/test": "1.65.0",
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  }
+}

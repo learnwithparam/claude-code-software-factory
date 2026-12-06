@@ -1,0 +1,4 @@
+[test]
+# Holdouts run only through scripts/holdout.ts, outside the agent's test run.
+# finished/ holds the finished factory and its recordings; tests/lib.test.ts replays them.
+pathIgnorePatterns = ["holdout/**", "finished/**", "node_modules/**", "**/node_modules/**", ".worktrees/**", "e2e/**", "crates/**"]
