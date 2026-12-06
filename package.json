@@ -24,6 +24,7 @@
     "factory": "bun bin/factory run",
     "board": "bun bin/factory board",
     "risk": "bun bin/factory risk",
+    "check-spec": "bun factory/check-spec.ts",
     "finished": "bun bin/factory run --finished",
     "walk": "bun scripts/test-checkpoints.ts --write",
     "nightly": "bun scripts/nightly.ts",

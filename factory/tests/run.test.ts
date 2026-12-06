@@ -11,6 +11,7 @@ import {
   options,
   removeRepo,
   runFolder,
+  SPEC,
   scriptedExecutor,
   stagesOf,
   TICKET,
@@ -137,6 +138,23 @@ describe("runTicket", () => {
     expect(end.state?.reason).toBe(
       "session same-session was already used by triage: each stage must be a fresh claude -p",
     );
+  });
+
+  test("a spec with a missing test parks the run before build", async () => {
+    const spec = SPEC.replace(
+      "Hidden for closed issues. Test: apps/web/src/badge.test.ts",
+      "Hidden for closed issues",
+    );
+    const calls: StageRequest[] = [];
+    const executor = scriptedExecutor({ builds: ["ready"], spec }, calls);
+    const end = await runTicket(approvedPlan(executor));
+    expect(end.code).toBe(1);
+    expect(end.state?.state).toBe("needs_human");
+    expect(end.state?.stage).toBe("spec");
+    expect(end.state?.reason).toBe("spec check: AC-2 names no test");
+    expect(stagesOf(end)).toEqual(["triage:done", "spec:parked"]);
+    expect(calls.map((call) => call.stage.id)).toEqual(["triage", "spec"]);
+    expect(read("blocker.md")).toContain("spec check: AC-2 names no test");
   });
 
   test("a finished run is not run twice", async () => {

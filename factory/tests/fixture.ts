@@ -88,12 +88,14 @@ export function commitFile(root: string, path: string, text: string): void {
 }
 
 // What each build round writes to src/feature.txt. "ready" makes verify GREEN.
-export type Script = { builds: string[]; reuseSession?: boolean };
+// spec replaces what the spec stage writes, for a run that must fail the spec check.
+export type Script = { builds: string[]; reuseSession?: boolean; spec?: string };
 
-function writeOutput(request: StageRequest, builds: string[]): void {
+function writeOutput(request: StageRequest, script: Script): void {
+  const builds = script.builds;
   const id = request.stage.id;
   if (id === "triage") writeFileSync(request.outputFile, '{"type":"feature"}\n');
-  if (id === "spec") writeFileSync(request.outputFile, SPEC);
+  if (id === "spec") writeFileSync(request.outputFile, script.spec ?? SPEC);
   if (id === "review") writeFileSync(request.outputFile, "verdict: approve\n");
   if (id !== "build") return;
   const text = builds[request.round - 1] ?? builds.at(-1) ?? "";
@@ -109,7 +111,7 @@ function writeOutput(request: StageRequest, builds: string[]): void {
 export function scriptedExecutor(script: Script, calls: StageRequest[] = []): StageExecutor {
   return async (request) => {
     calls.push(request);
-    writeOutput(request, script.builds);
+    writeOutput(request, script);
     const sessionId = script.reuseSession ? "same-session" : `${request.stage.id}-${calls.length}`;
     return { sessionId };
   };
