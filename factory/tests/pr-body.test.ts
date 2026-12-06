@@ -56,8 +56,15 @@ describe("check-pr-body", () => {
 });
 
 test("a numbered list of assumptions reaches the PR body, like a bulleted one", () => {
-  const spec =
-    "## Assumptions\n\nWhy these exist.\n\n1. Same filter.\n2. A 400 on a bad filter.\n- Rows by number.\n";
+  const spec = [
+    "## Assumptions",
+    "",
+    "Why these exist.",
+    "",
+    "1. Same filter.",
+    "2. A 400 on a bad filter.",
+    "- Rows by number.",
+  ].join("\n");
   expect(bullets(sectionLines(spec, "Assumptions"))).toEqual([
     "Same filter.",
     "A 400 on a bad filter.",

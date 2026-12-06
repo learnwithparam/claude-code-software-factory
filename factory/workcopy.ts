@@ -3,7 +3,7 @@
 // verify script runs on real commits.
 import { cpSync, existsSync, mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { git } from "./git";
 
 const SKIPPED = new Set([
@@ -19,19 +19,28 @@ const SKIPPED = new Set([
 
 export const BASE_TAG = "factory-base";
 
-function keep(root: string, path: string): boolean {
+// Run folders stay behind: a copy starts with none, so an old run never leaks into a new one.
+const RUN_FOLDERS = new Set([join(".ai-sdlc", "runs"), join(".ai-sdlc", "replays")]);
+
+function keep(root: string, path: string, linked: string[]): boolean {
   const name = basename(path);
+  // Each workspace has its own node_modules, such as services/api/node_modules with
+  // @ilinear/schema in it. The copy links to every one of them instead of copying.
+  if (name === "node_modules") linked.push(relative(root, path));
   if (SKIPPED.has(name) || name.startsWith(".env") || name.endsWith(".sqlite")) return false;
-  return relative(root, path) !== join(".ai-sdlc", "runs");
+  return !RUN_FOLDERS.has(relative(root, path));
 }
 
 // overlay: a folder copied on top, such as finished/factory for `--finished`.
 export function makeWorkCopy(root: string, id: string, overlay?: string): string {
   const copy = mkdtempSync(join(tmpdir(), `factory-${id}-`));
-  cpSync(root, copy, { recursive: true, filter: (path) => keep(root, path) });
+  const linked: string[] = [];
+  cpSync(root, copy, { recursive: true, filter: (path) => keep(root, path, linked) });
   if (overlay) cpSync(overlay, copy, { recursive: true });
-  if (existsSync(join(root, "node_modules"))) {
-    symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
+  for (const folder of linked) {
+    if (existsSync(dirname(join(copy, folder)))) {
+      symlinkSync(join(root, folder), join(copy, folder));
+    }
   }
   git(copy, "init", "-q", "-b", "main");
   git(copy, "add", "-A");

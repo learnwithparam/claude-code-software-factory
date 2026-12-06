@@ -5,6 +5,8 @@
       "**",
       "!**/node_modules",
       "!finished/recordings",
+      "!.ai-sdlc/runs",
+      "!.ai-sdlc/replays",
       "!**/test-results",
       "!crates/*/target",
       "!.worktrees",
