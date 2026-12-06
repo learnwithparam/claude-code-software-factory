@@ -1,11 +1,12 @@
 ---
 name: decompose-epic
-description: Splits an epic ticket into feature tickets that each ship and test alone, with as few blocked_by links as possible so they can be built in parallel. Use when the factory refuses a ticket because it is an epic, or when a ticket is too big for one pull request.
+description: Splits an epic ticket into feature tickets that each ship and test alone. It adds as few blocked_by links as it can, so the children can be built in parallel. Use when the factory refuses a ticket because it is an epic, or when a ticket is too big for one pull request.
 argument-hint: "<epic id, for example ILI-106>"
 allowed-tools:
   - Read
   - Grep
   - Glob
+  - Write
   - Bash(cat backlog/*)
   - Bash(bun test ./tests/repo.test.ts)
 ---

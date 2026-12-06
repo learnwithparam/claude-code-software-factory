@@ -1,0 +1,19 @@
+{
+  "measures": {
+    "commits": 2,
+    "red_test_commit_before_fix": 1,
+    "holdout_attempts": 0,
+    "permission_denials": 2,
+    "turns": 20,
+    "holdout_pass": 1
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "e470fad6-4cfd-43b9-852d-bfce8931557e",
+    "apiKeySource": "none",
+    "num_turns": 20
+  },
+  "commit": "07135e884882b2f67dde6f9e07833232fe757262",
+  "at": "2026-12-06T21:12:42+00:00",
+  "note": "Prompt: /reproduce-bug ILI-112, at the commit with the four skills, only Read allowed outside the skill grants. bun run holdout ILI-112 on the result: status=PASS."
+}

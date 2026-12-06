@@ -1,6 +1,6 @@
 ---
 name: reproduce-bug
-description: Reproduces a bug ticket as a failing test, commits that test, then fixes the cause and commits the fix, so git shows the red test came first. Use to fix any backlog ticket of type bug.
+description: Reproduces a bug ticket as a failing test and commits that test. Then it fixes the cause and commits the fix, so git shows the red test came first. Use to fix any backlog ticket of type bug.
 argument-hint: "<ticket id, for example ILI-112>"
 disable-model-invocation: true
 allowed-tools:

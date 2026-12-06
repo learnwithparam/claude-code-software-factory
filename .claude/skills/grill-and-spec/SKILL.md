@@ -1,11 +1,12 @@
 ---
 name: grill-and-spec
-description: Interviews a person about every choice a ticket leaves open, then writes a spec that bun run check-spec accepts, with each acceptance line naming its test. Use before any feature is built, or when someone asks for a spec, a plan or acceptance criteria for a ticket.
+description: Interviews a person about every choice a ticket leaves open. Then writes a spec that bun run check-spec accepts, where each acceptance line names its test. Use before any feature is built, or when someone asks for a spec, a plan or acceptance criteria for a ticket.
 argument-hint: "<ticket id, for example ILI-105>"
 allowed-tools:
   - Read
   - Grep
   - Glob
+  - Write
   - Bash(cat backlog/*)
   - AskUserQuestion
   - Bash(bun run check-spec *)

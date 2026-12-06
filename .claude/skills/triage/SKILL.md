@@ -1,11 +1,12 @@
 ---
 name: triage
-description: Sorts a backlog ticket before any work starts. Names its change type and risk tier from .ai-sdlc/governance.json, lists the files it will touch and the questions a person must answer, and writes triage.json. Use whenever a ticket is picked up, or someone asks what a ticket needs, how risky it is or where to start.
+description: Sorts a backlog ticket before any work starts. Names its change type and its risk tier from .ai-sdlc/governance.json. Lists the files it will touch and the questions a person must answer, then writes triage.json. Use whenever a ticket is picked up, or someone asks what a ticket needs, how risky it is or where to start.
 argument-hint: "<ticket id, for example ILI-105>"
 allowed-tools:
   - Read
   - Grep
   - Glob
+  - Write
   - Bash(cat backlog/*)
   - Bash(bun run risk *)
 ---
