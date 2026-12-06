@@ -1,10 +1,10 @@
 // PreToolUse guard: blocks a tool call that breaks a rule in .ai-sdlc/governance.json and logs it.
-// Claude Code runs it before every Bash, Read, Grep, Glob, Write and Edit call. Exit 2 blocks the call,
+// Claude Code runs it before each Bash, Read, Grep, Glob, Write and Edit call. Exit 2 blocks it,
 // and the reason on stderr goes back to Claude. Each block adds one line to audit.jsonl.
 // This is a text match, so a command that builds a name at run time can slip past it.
 // It is one layer: the deny rules in settings.json and the gates in CI are the others.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { findSecret } from "../../scripts/secret-shapes";
 
 export type Governance = {
@@ -25,7 +25,7 @@ export type Block = { rule: string; reason: string; target: string };
 const DANGEROUS: { rule: string; pattern: RegExp; reason: string }[] = [
   {
     rule: "rm-rf",
-    pattern: /\brm\s+(-\w*r\w*f|-\w*f\w*r)\b/,
+    pattern: /\brm\b(?=.*\s(-\w*r|--recursive))(?=.*\s(-\w*f|--force))/,
     reason: "rm -rf deletes with no undo",
   },
   {
@@ -49,14 +49,20 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 const matches = (patterns: string[], path: string) =>
   patterns.some((pattern) => new Bun.Glob(pattern).match(path));
 
+// Resolves "./x", "a/../holdout/x" and absolute paths to one repo path, so a detour cannot hide it.
+// A path outside the repo keeps its leading "..", and no rule matches it.
 function repoPath(call: ToolCall, value: unknown): string {
   const path = text(value);
   if (!path) return "";
   const root = call.cwd ?? process.cwd();
-  return isAbsolute(path) ? relative(root, path) : path.replace(/^\.\//, "");
+  return relative(root, resolve(root, path));
 }
 
-function checkBash(command: string): Block | null {
+// The fixed start of a glob, such as ".claude/hooks/" for ".claude/hooks/**".
+const literalStart = (pattern: string) => pattern.split("*")[0] ?? "";
+const SHELL_WRITE = /(>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\bchmod\b|\btruncate\b)/;
+
+function checkBash(governance: Governance, command: string): Block | null {
   for (const danger of DANGEROUS) {
     if (danger.pattern.test(command))
       return { rule: danger.rule, reason: danger.reason, target: command };
@@ -66,6 +72,16 @@ function checkBash(command: string): Block | null {
   }
   if (ENV_FILE.test(command.replaceAll(".env.example", ""))) {
     return { rule: "secret-file", reason: "an env file holds secrets", target: command };
+  }
+  const named = (patterns: string[]) =>
+    patterns.map(literalStart).find((start) => start.length > 1 && command.includes(start));
+  const secretPath = named(governance.secretPaths.filter((pattern) => !pattern.startsWith("**")));
+  if (secretPath) {
+    return { rule: "secret-file", reason: "this path holds secrets", target: command };
+  }
+  const protectedPath = named(governance.protectedPaths);
+  if (protectedPath && SHELL_WRITE.test(command)) {
+    return { rule: "protected", reason: "a protected path needs a human", target: command };
   }
   return null;
 }
@@ -97,11 +113,19 @@ function checkImports(governance: Governance, path: string, content: string): Bl
   return null;
 }
 
+// All new text a write tool carries: Write, Edit, each MultiEdit edit and a notebook cell.
+function newText(input: Record<string, unknown>): string {
+  const edits = Array.isArray(input.edits) ? (input.edits as Record<string, unknown>[]) : [];
+  const newStrings = edits.map((edit) => edit.new_string);
+  const parts = [input.content, input.new_string, input.new_source, ...newStrings];
+  return parts.map(text).join("\n");
+}
+
 export function decide(governance: Governance, call: ToolCall): Block | null {
   const input = call.tool_input;
-  if (call.tool_name === "Bash") return checkBash(text(input.command));
-  const path = repoPath(call, input.file_path ?? input.path);
-  const writes = ["Write", "Edit", "MultiEdit"].includes(call.tool_name);
+  if (call.tool_name === "Bash") return checkBash(governance, text(input.command));
+  const path = repoPath(call, input.file_path ?? input.notebook_path ?? input.path);
+  const writes = ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(call.tool_name);
   const pathBlock = path ? checkPath(governance, path, writes) : null;
   if (pathBlock) return pathBlock;
   if (call.tool_name === "Grep" || call.tool_name === "Glob") {
@@ -111,7 +135,7 @@ export function decide(governance: Governance, call: ToolCall): Block | null {
     }
   }
   if (!writes) return null;
-  const content = text(input.content) + text(input.new_string);
+  const content = newText(input);
   const secret = findSecret(content);
   if (secret) return { rule: "secret", reason: `the new text holds ${secret}`, target: path };
   return checkImports(governance, path, content);
@@ -149,4 +173,14 @@ function main() {
   process.exit(2);
 }
 
-if (import.meta.main) main();
+// Fail closed: a guard that crashes, or cannot read governance.json, blocks the call.
+function guarded() {
+  try {
+    main();
+  } catch (error) {
+    console.error(`Blocked: the guard failed (${String(error)}).`);
+    process.exit(2);
+  }
+}
+
+if (import.meta.main) guarded();

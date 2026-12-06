@@ -1,4 +1,4 @@
-// The git pre-commit hook, run in a real scratch repo: a staged key fails the commit, clean code passes.
+// The git pre-commit hook in a scratch repo: a staged secret fails the commit, clean code passes.
 import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

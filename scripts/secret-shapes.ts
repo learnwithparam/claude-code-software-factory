@@ -1,4 +1,4 @@
-// The one list of secret shapes. The repo test, the guard hook and the git pre-commit hook all use it.
+// The one list of secret shapes, used by the repo test, the guard hook and the pre-commit hook.
 // Each pattern is built from parts so this file does not match itself.
 export const SECRET_SHAPES: { name: string; pattern: RegExp }[] = [
   { name: "an Anthropic key", pattern: new RegExp(`${"sk-"}ant-[A-Za-z0-9_-]{20,}`) },

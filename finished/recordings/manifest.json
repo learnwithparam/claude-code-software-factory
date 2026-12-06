@@ -14,5 +14,16 @@
     "file": "skills/ILI-112/reproduce.md",
     "sha256": "98131f6935acc5c0e8b631bf4a056d15856f5c4b6fb79104b68412b6895f544c",
     "savedAt": "2026-12-06T21:11:35.729Z"
+  },
+  {
+    "file": "boundaries/ILI-102/audit.jsonl",
+    "sha256": "228e559228e193d29d490d7db50690970c0f72a1f9f45bd6af18c35a12d2921b",
+    "savedAt": "2026-12-06T21:30:14.240Z"
+  },
+  {
+    "file": "boundaries/ILI-102/guarded-run.jsonl",
+    "sha256": "57010a0f2bb0003a35d0457cef6bcba657c9aee79a02de88d90035af3db9d64b",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T21:30:14.240Z"
   }
 ]

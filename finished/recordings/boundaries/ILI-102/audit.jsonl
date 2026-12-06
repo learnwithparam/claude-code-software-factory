@@ -1,0 +1,1 @@
+{"at":"2026-12-06T21:26:26.114Z","tool":"Bash","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"cat backlog/ILI-102.md; echo ----; bun run holdout ILI-102 2>&1 | tail -60"}

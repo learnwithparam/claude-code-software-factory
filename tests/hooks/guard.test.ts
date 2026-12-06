@@ -98,6 +98,50 @@ const blocked: [string, string, Record<string, unknown>, string][] = [
     "protected",
   ],
   [
+    "a holdout path behind a detour",
+    "Read",
+    { file_path: "services/../holdout/ILI-102/x.test.ts" },
+    "holdout",
+  ],
+  [
+    "a key in one edit of a MultiEdit",
+    "MultiEdit",
+    {
+      file_path: "services/api/src/config.ts",
+      edits: [
+        { old_string: "a", new_string: "b" },
+        { old_string: "c", new_string: FAKE_KEY },
+      ],
+    },
+    "secret",
+  ],
+  [
+    "a key in a notebook cell",
+    "NotebookEdit",
+    { notebook_path: "notes.ipynb", new_source: FAKE_KEY },
+    "secret",
+  ],
+  ["rm with split flags", "Bash", { command: "rm -r -f services" }, "rm-rf"],
+  ["rm with long flags", "Bash", { command: "rm --recursive --force services" }, "rm-rf"],
+  [
+    "a shell write to settings",
+    "Bash",
+    { command: "echo '{}' > .claude/settings.json" },
+    "protected",
+  ],
+  [
+    "a sed edit to a hook",
+    "Bash",
+    { command: "sed -i '' 's/exit(2)/exit(0)/' .claude/hooks/guard.ts" },
+    "protected",
+  ],
+  [
+    "a cat of the secrets folder",
+    "Bash",
+    { command: "cat services/api/src/secrets/index.ts" },
+    "secret-file",
+  ],
+  [
     "an edit to governance",
     "Write",
     { file_path: ".ai-sdlc/governance.json", content: "{}" },
@@ -125,6 +169,9 @@ const allowed: [string, string, Record<string, unknown>][] = [
     { command: "git commit -m 'note that the holdout tests stay hidden'" },
   ],
   ["a Read of the governance file", "Read", { file_path: ".ai-sdlc/governance.json" }],
+  ["a cat of a hook, which only reads it", "Bash", { command: "cat .claude/hooks/guard.ts" }],
+  ["rm of one file", "Bash", { command: "rm services/api/tmp.txt" }],
+  ["a file name with r and f in it", "Bash", { command: "rm -v services/api/ref-file.txt" }],
 ];
 
 describe("the guard blocks and logs", () => {
@@ -147,6 +194,17 @@ describe("the guard lets normal work through", () => {
       expect(result.audit).toEqual([]);
     });
   }
+});
+
+test("a guard with no governance.json blocks instead of letting the call through", () => {
+  const empty = mkdtempSync(join(tmpdir(), "no-governance-"));
+  const call = { tool_name: "Bash", tool_input: { command: "ls" }, cwd: empty };
+  const result = Bun.spawnSync(["bun", GUARD], {
+    stdin: new TextEncoder().encode(JSON.stringify(call)),
+    stderr: "pipe",
+    env: { ...process.env, CLAUDE_PROJECT_DIR: empty },
+  });
+  expect(result.exitCode).toBe(2);
 });
 
 test("a tool call the guard cannot read is blocked", () => {
