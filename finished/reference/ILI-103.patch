@@ -1,0 +1,65 @@
+diff --git a/bun.lock b/bun.lock
+index b8744d4..a52a9d5 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -34,7 +34,7 @@
+       "name": "@ilinear/api",
+       "dependencies": {
+         "@ilinear/schema": "workspace:*",
+-        "github-slugger": "1.5.0",
++        "github-slugger": "2.0.0",
+       },
+     },
+     "services/sync-worker": {
+@@ -135,7 +135,7 @@
+ 
+     "fsevents": ["fsevents@2.3.3", "", { "os": "darwin", "hasInstallScript": true }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
+ 
+-    "github-slugger": ["github-slugger@1.5.0", "", {}, "sha512-wIh+gKBI9Nshz2o46B0B3f5k/W+WI9ZAv6y5Dn5WJ5SK1t0TnDimB4WE5rmTD05ZAIn8HALCZVmCsvj0w0v0lw=="],
++    "github-slugger": ["github-slugger@2.0.0", "", {}, "sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw=="],
+ 
+     "hono": ["hono@4.13.18", "", {}, "sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA=="],
+ 
+diff --git a/services/api/package.json b/services/api/package.json
+index de8c006..a035fd3 100644
+--- a/services/api/package.json
++++ b/services/api/package.json
+@@ -4,6 +4,6 @@
+   "type": "module",
+   "dependencies": {
+     "@ilinear/schema": "workspace:*",
+-    "github-slugger": "1.5.0"
++    "github-slugger": "2.0.0"
+   }
+ }
+diff --git a/services/api/src/github-slugger.d.ts b/services/api/src/github-slugger.d.ts
+deleted file mode 100644
+index 788fc4e..0000000
+--- a/services/api/src/github-slugger.d.ts
++++ /dev/null
+@@ -1,8 +0,0 @@
+-// Types for github-slugger 1.x, which ships without them.
+-declare module "github-slugger" {
+-  export default class GithubSlugger {
+-    static slug(value: string, maintainCase?: boolean): string;
+-    slug(value: string, maintainCase?: boolean): string;
+-    reset(): void;
+-  }
+-}
+diff --git a/services/api/src/slug.ts b/services/api/src/slug.ts
+index d5e96e1..4f3c7f7 100644
+--- a/services/api/src/slug.ts
++++ b/services/api/src/slug.ts
+@@ -1,10 +1,10 @@
+ // A git branch name for an issue, such as "acme-1-login-fails-on-safari".
+ // Uses the same slug rules as GitHub headings, so names look the same everywhere.
+-import GithubSlugger from "github-slugger";
++import { slug } from "github-slugger";
+ 
+ const LONGEST_BRANCH = 60;
+ 
+ export function branchName(key: string, title: string): string {
+-  const name = `${key.toLowerCase()}-${GithubSlugger.slug(title)}`;
++  const name = `${key.toLowerCase()}-${slug(title)}`;
+   return name.slice(0, LONGEST_BRANCH).replace(/-+$/, "");
+ }
