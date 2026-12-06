@@ -9,7 +9,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { canRunLive } from "../config/claude-code";
 import { createBoard } from "./board";
-import { isMissing, loadFactory, loadGovernance } from "./config";
+import { isMissing, loadFactory, loadGovernance, REPLAYS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
 import { lineCounts } from "./git";
 import { RECORDINGS } from "./recordings";
@@ -101,6 +101,7 @@ function replaySetup(id: string, finished: boolean): Setup {
     id,
     configRoot: finished ? workDir : root,
     runsRoot: root,
+    runsFolder: REPLAYS,
     workDir,
     base: BASE_TAG,
     mode: "replay",

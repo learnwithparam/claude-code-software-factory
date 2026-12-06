@@ -19,6 +19,8 @@ export const WORKFLOWS = ".ai-sdlc/workflows.json";
 export const GOVERNANCE = ".ai-sdlc/governance.json";
 export const GATES = ".ai-sdlc/gates.json";
 export const RUNS = ".ai-sdlc/runs";
+// A replay keeps its run folder here, so it never wipes a live run of the same ticket.
+export const REPLAYS = ".ai-sdlc/replays";
 
 export type Ticket = { id: string; title: string; type: string; text: string; acs: string[] };
 

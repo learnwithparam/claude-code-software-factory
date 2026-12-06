@@ -33,6 +33,8 @@ export type RunOptions = {
   approve?: HumanGate[];
   openPr?: boolean;
   fresh?: boolean;
+  // Where run folders go under runsRoot. A replay passes REPLAYS.
+  runsFolder?: string;
   log?: (line: string) => void;
 };
 
@@ -49,7 +51,7 @@ type Run = {
 type Step = { outcome: Outcome } | { park: Park };
 type Park = { failure: string; question: string; resumeAt: string };
 
-export const runDirOf = (runsRoot: string, id: string) => join(runsRoot, RUNS, id);
+export const runDirOf = (runsRoot: string, id: string, folder = RUNS) => join(runsRoot, folder, id);
 const now = () => new Date().toISOString();
 
 function saveState(run: Run): void {
@@ -467,7 +469,7 @@ export async function runTicket(options: RunOptions): Promise<RunEnd> {
     return { line: `stopped at ${loaded.stage}: ${loaded.why}`, state: null, code: 1 };
   }
   if (!loaded.ok) return { line: `stopped at blueprint: ${loaded.why}`, state: null, code: 1 };
-  const runDir = runDirOf(options.runsRoot, options.id);
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const existing = options.fresh ? null : readState(runDir);
   if (existing && !resumable(existing)) {
     return {
@@ -491,7 +493,7 @@ export function approveMerge(options: RunOptions): RunEnd {
   if (isMissing(loaded) || !loaded.ok) {
     return { line: "stopped at blueprint: the factory files are missing", state: null, code: 1 };
   }
-  const runDir = runDirOf(options.runsRoot, options.id);
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const state = readState(runDir);
   if (!state || !["draft_pr", "stale"].includes(state.state)) {
     const where = state?.stage ?? loaded.value.workflow.stages.at(-1)?.id;
