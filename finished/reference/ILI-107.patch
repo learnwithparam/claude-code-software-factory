@@ -1,0 +1,78 @@
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..4be09b0
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,14 @@
++// Turns rows into CSV text that spreadsheets read: a field with a comma, quote or new line
++// goes inside quotes, and a quote inside it is doubled.
++type Cell = string | number | null;
++
++function csvCell(value: Cell): string {
++  const text = value === null ? "" : String(value);
++  if (!/[",\r\n]/.test(text)) return text;
++  return `"${text.replaceAll('"', '""')}"`;
++}
++
++export function toCsv(header: string[], rows: Cell[][]): string {
++  const lines = [header, ...rows].map((row) => row.map(csvCell).join(","));
++  return `${lines.join("\r\n")}\r\n`;
++}
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..c2df4f3 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -1,7 +1,9 @@
+ // Issues: list with a filter, create, read with comments, change, and comment.
++import type { Database } from "bun:sqlite";
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { toCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -51,6 +53,16 @@ function parseFilter(text: string | undefined) {
+   }
+ }
+ 
++const CSV_HEADER = ["key", "title", "state", "priority", "assignee", "estimate"];
++
++function memberNames(db: Database, workspaceId: string): Map<string, string> {
++  const rows = db.query("SELECT id, name FROM members WHERE workspace_id = ?").all(workspaceId) as {
++    id: string;
++    name: string;
++  }[];
++  return new Map(rows.map((row) => [row.id, row.name]));
++}
++
+ export const issueRoutes = new Hono<AppEnv>()
+   .get("/", queryOf(ListQuery), (context) => {
+     const parsed = parseFilter(context.req.valid("query").filter);
+@@ -59,6 +71,26 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const workspaceId = context.get("member").workspaceId;
++    const filter = parsed.filter;
++    const issues = listIssues(db, workspaceId).filter((issue) => !filter || matches(issue, filter));
++    const names = memberNames(db, workspaceId);
++    const rows = issues.map((issue) => [
++      issue.key,
++      issue.title,
++      issue.state,
++      issue.priority,
++      issue.assigneeId ? (names.get(issue.assigneeId) ?? "") : "",
++      issue.estimate,
++    ]);
++    context.header("content-type", "text/csv; charset=utf-8");
++    context.header("content-disposition", 'attachment; filename="issues.csv"');
++    return context.body(toCsv(CSV_HEADER, rows));
++  })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");

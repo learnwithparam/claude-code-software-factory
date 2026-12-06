@@ -1,0 +1,189 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..13e6a8f 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -5,6 +5,7 @@ import { requireMember } from "./auth";
+ import type { AppEnv, AppOptions } from "./env";
+ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
++import { inboxRoutes } from "./routes/inbox";
+ import { issueRoutes } from "./routes/issues";
+ import { searchRoutes } from "./routes/search";
+ import { webhookRoutes } from "./routes/webhooks";
+@@ -32,6 +33,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .route("/api", workspaceRoutes)
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
++    .route("/api/inbox", inboxRoutes)
+     .route("/api/search", searchRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+diff --git a/services/api/src/notifications.ts b/services/api/src/notifications.ts
+new file mode 100644
+index 0000000..b2d8ba7
+--- /dev/null
++++ b/services/api/src/notifications.ts
+@@ -0,0 +1,88 @@
++// Notifications: what changed on a member's issues. The inbox lists them, newest first.
++import type { Database } from "bun:sqlite";
++import type { Comment, Issue, Notification } from "@ilinear/schema";
++
++type Kind = Notification["kind"];
++
++type NotificationRow = {
++  id: string;
++  member_id: string;
++  issue_id: string;
++  kind: Kind;
++  read_at: string | null;
++  created_at: string;
++};
++
++function notificationFromRow(row: NotificationRow): Notification {
++  return {
++    id: row.id,
++    memberId: row.member_id,
++    issueId: row.issue_id,
++    kind: row.kind,
++    readAt: row.read_at,
++    createdAt: row.created_at,
++  };
++}
++
++function notify(db: Database, memberId: string, issueId: string, kind: Kind, now: Date) {
++  db.query(
++    `INSERT INTO notifications (id, member_id, issue_id, kind, read_at, created_at)
++     VALUES (?, ?, ?, ?, NULL, ?)`,
++  ).run(`note-${crypto.randomUUID()}`, memberId, issueId, kind, now.toISOString());
++}
++
++// After a change: tell a new assignee, and tell the assignee when the state moves.
++// Nobody is told about their own change.
++export function notifyChange(db: Database, before: Issue | null, after: Issue, actorId: string) {
++  const now = new Date(after.updatedAt);
++  const assignee = after.assigneeId;
++  if (!assignee || assignee === actorId) return;
++  if (assignee !== before?.assigneeId) notify(db, assignee, after.id, "assigned", now);
++  else if (after.state !== before.state) notify(db, assignee, after.id, "state_changed", now);
++}
++
++function mentionedIds(db: Database, workspaceId: string, body: string): Set<string> {
++  const handles = new Set([...body.matchAll(/@([a-z][\w-]*)/gi)].map((match) => match[1]));
++  const members = db
++    .query("SELECT id, name FROM members WHERE workspace_id = ?")
++    .all(workspaceId) as { id: string; name: string }[];
++  const found = new Set<string>();
++  for (const member of members) {
++    const firstName = member.name.split(" ")[0].toLowerCase();
++    const named = [...handles].some((handle) =>
++      [member.id, firstName].includes(handle.toLowerCase()),
++    );
++    if (named) found.add(member.id);
++  }
++  return found;
++}
++
++// After a comment: tell everyone named with @, then the assignee if not named already.
++export function notifyComment(db: Database, issue: Issue, comment: Comment, now: Date) {
++  const mentioned = mentionedIds(db, issue.workspaceId, comment.body);
++  mentioned.delete(comment.authorId);
++  for (const memberId of mentioned) notify(db, memberId, issue.id, "mentioned", now);
++  const assignee = issue.assigneeId;
++  if (!assignee || assignee === comment.authorId || mentioned.has(assignee)) return;
++  notify(db, assignee, issue.id, "commented", now);
++}
++
++export function inboxFor(db: Database, memberId: string): Notification[] {
++  const rows = db
++    .query(
++      `SELECT * FROM notifications WHERE member_id = ?
++       ORDER BY created_at DESC, rowid DESC LIMIT 200`,
++    )
++    .all(memberId) as NotificationRow[];
++  return rows.map(notificationFromRow);
++}
++
++export function markRead(db: Database, memberId: string, id: string, now: Date) {
++  const row = db
++    .query(
++      `UPDATE notifications SET read_at = COALESCE(read_at, $readAt)
++       WHERE id = $id AND member_id = $member RETURNING *`,
++    )
++    .get({ id, member: memberId, readAt: now.toISOString() }) as NotificationRow | null;
++  return row ? notificationFromRow(row) : null;
++}
+diff --git a/services/api/src/routes/inbox.ts b/services/api/src/routes/inbox.ts
+new file mode 100644
+index 0000000..d9f118f
+--- /dev/null
++++ b/services/api/src/routes/inbox.ts
+@@ -0,0 +1,16 @@
++// The inbox: the caller's own notifications, newest first, each one can be marked read.
++import { Hono } from "hono";
++import type { AppEnv } from "../env";
++import { inboxFor, markRead } from "../notifications";
++
++export const inboxRoutes = new Hono<AppEnv>()
++  .get("/", (context) => {
++    return context.json(inboxFor(context.get("db"), context.get("member").id));
++  })
++  .post("/:id/read", (context) => {
++    const now = context.get("now")();
++    const memberId = context.get("member").id;
++    const note = markRead(context.get("db"), memberId, context.req.param("id"), now);
++    if (!note) return context.json({ error: "notification not found" }, 404);
++    return context.json(note);
++  });
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..5e328d7 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -12,6 +12,7 @@ import {
+   listIssues,
+   updateIssue,
+ } from "../issues";
++import { notifyChange, notifyComment } from "../notifications";
+ import { enqueueEvent } from "../outbox";
+ import { branchName } from "../slug";
+ import { jsonBody, queryOf } from "../validate";
+@@ -65,6 +66,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = db.transaction(() => {
+       const created = createIssue(db, member.workspaceId, context.req.valid("json"), now);
++      notifyChange(db, null, created, member.id);
+       const event = { type: "issue.created" as const, workspaceId: member.workspaceId };
+       enqueueEvent(db, { ...event, data: created }, now);
+       return created;
+@@ -86,6 +88,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     if (!issue) return context.json({ error: "issue not found" }, 404);
+     const updated = db.transaction(() => {
+       const saved = updateIssue(db, issue, context.req.valid("json"), now);
++      notifyChange(db, issue, saved, member.id);
+       const event = { type: "issue.updated" as const, workspaceId: member.workspaceId };
+       enqueueEvent(db, { ...event, data: saved }, now);
+       return saved;
+@@ -100,6 +103,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     if (!issue) return context.json({ error: "issue not found" }, 404);
+     const comment = db.transaction(() => {
+       const added = addComment(db, issue.id, member.id, context.req.valid("json").body, now);
++      notifyComment(db, issue, added, now);
+       const event = { type: "comment.created" as const, workspaceId: member.workspaceId };
+       enqueueEvent(db, { ...event, data: added }, now);
+       return added;
+diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
+index 56ae17c..11fb81a 100644
+--- a/services/api/tests/api.test.ts
++++ b/services/api/tests/api.test.ts
+@@ -146,3 +146,12 @@ describe("search", () => {
+     expect(found.map((issue) => issue.key)).toEqual(["ACME-1"]);
+   });
+ });
++
++describe("inbox", () => {
++  test("a comment that names someone with @ reaches their inbox", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "POST", "/api/issues/ACME-3/comments", { body: "@bob can you look?" });
++    const inbox = (await call(app, "bob", "GET", "/api/inbox")).body as { kind: string }[];
++    expect(inbox.map((note) => note.kind)).toEqual(["mentioned"]);
++  });
++});
