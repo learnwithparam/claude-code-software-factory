@@ -5,7 +5,14 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../../scripts/structure";
-import { CHANGE_DIFF, lastReply, type StageRequest, savesReply, stagePrompt } from "../executors";
+import {
+  CHANGE_DIFF,
+  lastReply,
+  type StageRequest,
+  savesReply,
+  stagePrompt,
+  stageTools,
+} from "../executors";
 import { outcomeOf } from "../run";
 import { Workflow } from "../schema";
 
@@ -73,7 +80,24 @@ test("the reviewer's blocking verdict sends the run back to build", () => {
   const folder = mkdtempSync(join(tmpdir(), "verdict-"));
   const review = join(folder, "review.md");
   writeFileSync(review, "One problem.\n\n**VERDICT: blocking**\n");
-  expect(outcomeOf(review)).toBe("changes");
+  expect(outcomeOf(review, true)).toBe("changes");
   writeFileSync(review, "No problems.\n\nVERDICT: clean\n");
-  expect(outcomeOf(review)).toBe("done");
+  expect(outcomeOf(review, true)).toBe("done");
+});
+
+test("a review with no verdict, or with both, is never taken as clean", () => {
+  const folder = mkdtempSync(join(tmpdir(), "verdict-"));
+  const review = join(folder, "review.md");
+  writeFileSync(review, "Looks fine to me.\n");
+  expect(outcomeOf(review, true)).toBe("changes");
+  writeFileSync(review, "VERDICT: clean\nVERDICT: blocking\n");
+  expect(outcomeOf(review, true)).toBe("changes");
+});
+
+test("a stage with no agent gets exactly the tools its skill names", () => {
+  const tools = stageTools(request("triage")).split(",");
+  expect(tools).toContain("Write");
+  expect(tools).toContain("Bash(bun run risk *)");
+  expect(tools).not.toContain("Bash");
+  expect(stageTools(request("review"))).toBe("Read, Grep, Glob");
 });

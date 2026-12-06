@@ -97,12 +97,31 @@ function readAgent(configRoot: string, agent: string): AgentFile {
   return { body: (match?.[2] ?? text).trim(), tools: field("tools"), model: field("model") };
 }
 
+// The allowed-tools list in a skill's frontmatter, one "  - Tool" line each.
+export function skillTools(configRoot: string, file: string): string[] {
+  const text = readFileSync(join(configRoot, file), "utf8");
+  const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const list = front.match(/^allowed-tools:\n((?:\s+- .+\n?)+)/m)?.[1] ?? "";
+  const lines = list.split("\n").map((line) => line.replace(/^\s+- /, "").trim());
+  return lines.filter(Boolean);
+}
+
+// dontAsk denies every tool nobody named. An agent stage gets its agent's tools.
+// A stage with no agent gets the tools its skills name, and nothing more.
+export function stageTools(request: StageRequest): string {
+  const stage = request.stage;
+  if (stage.agent) return readAgent(request.configRoot, stage.agent).tools;
+  const tools = skillFiles(stage).flatMap((file) => skillTools(request.configRoot, file));
+  return [...new Set(tools)].join(",");
+}
+
 export function claudeArguments(request: StageRequest): string[] {
   const stage = request.stage;
   const agent = stage.agent ? readAgent(request.configRoot, stage.agent) : null;
   const model = agent?.model || ALIAS[stage.role];
   const argv = ["claude", ...headless(stage.maxTurns), "--model", model];
-  if (agent?.tools) argv.push("--allowedTools", agent.tools);
+  const tools = stageTools(request);
+  if (tools) argv.push("--allowedTools", tools);
   if (agent?.body) argv.push("--append-system-prompt", agent.body);
   argv.push(stagePrompt(request));
   return argv;

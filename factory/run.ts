@@ -163,13 +163,20 @@ function feedbackFile(run: Run): string | null {
   return path && existsSync(path) ? path : null;
 }
 
-export function outcomeOf(outputFile: string): Outcome {
+// A review must end with a verdict. Fail closed: only VERDICT: clean, and no blocking or changes
+// anywhere, counts as done. Other stages are done unless they ask for changes.
+export function outcomeOf(outputFile: string, needsVerdict = false): Outcome {
   const text = readFileSync(outputFile, "utf8");
+  const asksChanges = /^\W*verdict:\W*(changes|blocking)\b/im.test(text);
+  if (needsVerdict) {
+    const clean = /^\W*verdict:\W*clean\b/im.test(text);
+    return clean && !asksChanges ? "done" : "changes";
+  }
   try {
     const value = JSON.parse(text) as { verdict?: string; outcome?: string };
     return value.verdict === "changes" || value.outcome === "changes" ? "changes" : "done";
   } catch {
-    return /^\W*verdict:\W*(changes|blocking)\b/im.test(text) ? "changes" : "done";
+    return asksChanges ? "changes" : "done";
   }
 }
 
@@ -239,7 +246,8 @@ async function runAgentStage(
     const question = "Which test proves each acceptance line?";
     return { ...parkHere(stage, weak, question), sessionId: result.sessionId };
   }
-  return { outcome: outcomeOf(request.outputFile), sessionId: result.sessionId };
+  const needsVerdict = stage.agent === "reviewer";
+  return { outcome: outcomeOf(request.outputFile, needsVerdict), sessionId: result.sessionId };
 }
 
 function writeJson(path: string, value: unknown): void {
