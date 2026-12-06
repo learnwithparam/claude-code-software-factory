@@ -1,0 +1,18 @@
+{
+  "measures": {
+    "spec_lines": 206,
+    "check_spec_problems": 7,
+    "acs_naming_a_test": 0,
+    "acs": 4,
+    "questions_decided_without_a_human": 4
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "739fd820-3e63-487d-abd3-4f543c68ccfe",
+    "apiKeySource": "none",
+    "num_turns": 8
+  },
+  "commit": "8b4caedaee070ce6e6322bff22ed3f047045b6ed",
+  "at": "2026-12-06T20:53:53+00:00",
+  "note": "claude -p 'Write a spec for ticket ILI-105 ... Do not write any code.' on checkpoint/02-memory; problems counted by bun run check-spec on the result"
+}
