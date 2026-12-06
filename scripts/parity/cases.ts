@@ -20,14 +20,18 @@ const TEXT_PIECES = [
   " ",
   "-",
 ];
+const ORDER_TRAPS = ["ｱ", "🎉", "\uE000", "😀x", "\uFFFD"];
 const LABELS = ["bug", "Bug", "ui", "api", "🔥", "ｱｲ"];
 const STATES = ["backlog", "todo", "in_progress", "in_review", "done", "canceled"] as const;
 const PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
 const ASSIGNEES = [null, "alice", "bob", "gina"];
 const CYCLES = [null, "c1", "c2"];
+// title is listed three times: it holds the unicode, so it gets more of the checks.
 const FIELDS = [
   "id",
   "key",
+  "title",
+  "title",
   "title",
   "state",
   "priority",
@@ -77,12 +81,19 @@ function makeIssue(random: Random, index: number): Issue {
   };
 }
 
+function prefix(value: string, length: number): string {
+  return Array.from(value).slice(0, length).join("");
+}
+
 // A value for a field: usually one a real issue has, so checks hit as often as they miss.
 function fieldSample(random: Random, field: string, issues: Issue[]): unknown {
   if (random.chance(0.15) || issues.length === 0) return random.pick(ODD_VALUES);
   const record = random.pick(issues) as Record<string, unknown>;
   const value = record[field] ?? null;
-  if (typeof value === "string" && random.chance(0.3)) return value.slice(0, random.int(0, 4));
+  // Text that sorts one way by bytes and another by UTF-16, against the same text in titles.
+  if (typeof value === "string" && random.chance(0.25)) return random.pick(ORDER_TRAPS);
+  // Cut by code points, never inside an emoji: a lone surrogate is not valid UTF-8 JSON.
+  if (typeof value === "string" && random.chance(0.3)) return prefix(value, random.int(0, 4));
   if (Array.isArray(value) && random.chance(0.5)) return value[0] ?? random.pick(LABELS);
   return value;
 }
