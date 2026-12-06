@@ -124,7 +124,8 @@ export function claudeArguments(request: StageRequest): string[] {
   const tools = stageTools(request);
   if (tools) argv.push("--allowedTools", tools);
   if (agent?.body) argv.push("--append-system-prompt", agent.body);
-  argv.push(stagePrompt(request));
+  // --allowedTools takes many values. Without "--" the CLI reads the prompt as one more tool.
+  argv.push("--", stagePrompt(request));
   return argv;
 }
 

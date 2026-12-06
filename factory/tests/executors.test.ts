@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { ROOT } from "../../scripts/structure";
 import {
   CHANGE_DIFF,
+  claudeArguments,
   lastReply,
   type StageRequest,
   savesReply,
@@ -100,4 +101,12 @@ test("a stage with no agent gets exactly the tools its skill names", () => {
   expect(tools).toContain("Bash(bun run risk *)");
   expect(tools).not.toContain("Bash");
   expect(stageTools(request("review"))).toBe("Read, Grep, Glob");
+});
+
+test("the prompt comes after --, so --allowedTools never swallows it", () => {
+  const argv = claudeArguments(request("triage"));
+  const marker = argv.indexOf("--");
+  expect(marker).toBeGreaterThan(argv.indexOf("--allowedTools"));
+  expect(argv[marker + 1]).toBe(stagePrompt(request("triage")));
+  expect(marker).toBe(argv.length - 2);
 });
