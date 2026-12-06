@@ -1,0 +1,31 @@
+# Optional: triage an issue on GitHub when someone adds the factory:triage label.
+#
+# This file lives outside .github/ on purpose. Nothing here runs until you copy it to
+# .github/workflows/factory-triage.yml in your own repo. The course repo never runs a model in CI.
+#
+# It uses your own Claude plan: run `claude setup-token` and save the result as the
+# CLAUDE_CODE_OAUTH_TOKEN secret in your repo settings.
+name: factory triage
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    if: github.event.label.name == 'factory:triage'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Read issue #${{ github.event.issue.number }} and .claude/skills/triage/SKILL.md.
+            Reply on the issue with the change type, the area, and one question if anything is unclear.
+            Do not change any code.
+          claude_args: --max-turns 8 --model haiku
