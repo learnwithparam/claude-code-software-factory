@@ -1,0 +1,32 @@
+---
+name: grill-and-spec
+description: Interviews a person about every choice a ticket leaves open, then writes a spec that bun run check-spec accepts, with each acceptance line naming its test. Use before any feature is built, or when someone asks for a spec, a plan or acceptance criteria for a ticket.
+argument-hint: "<ticket id, for example ILI-105>"
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+  - AskUserQuestion
+  - Bash(bun run check-spec *)
+---
+
+# Grill, then spec $ARGUMENTS
+
+The ticket:
+
+!`cat backlog/$ARGUMENTS.md`
+
+## Grill
+
+Read the ticket and the code it touches. Then ask the person about each choice the ticket leaves open, one question at a time, each with your suggested answer. Never answer a question yourself. Stop when nothing is left that you would have to guess.
+
+## Spec
+
+Write `.ai-sdlc/runs/$ARGUMENTS/spec.md`, under 60 lines, with these sections:
+
+- `## Acceptance`: each AC from the ticket, word for word, ending with `Test: <path>.test.ts`.
+- `## Non-goals`: what this change will not do, so the build does not grow.
+- `## Assumptions`: anything still guessed. A wrong guess here becomes a wrong build, so keep each one short and easy to check.
+- `## Plan`: at most six steps.
+
+Then run `bun run check-spec .ai-sdlc/runs/$ARGUMENTS/spec.md` and fix every problem it names until it prints `check-spec: ok`.
