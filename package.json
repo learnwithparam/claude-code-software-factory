@@ -32,7 +32,7 @@
     "plain-english": "bun scripts/plain-english.ts",
     "readable": "bun scripts/readable.ts",
     "api": "bun services/api/src/server.ts",
-    "web": "bun --cwd apps/web run dev",
+    "web": "bun run --cwd apps/web dev",
     "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {

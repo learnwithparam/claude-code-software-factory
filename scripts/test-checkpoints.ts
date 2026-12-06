@@ -2,10 +2,11 @@
 // For each tag checkpoint/NN-slug, main's rules for NN must FAIL on the tag before it
 // and PASS on the tag itself. Trees come from `git archive`, so nothing in your work folder moves.
 // --write saves the table to docs/checkpoint-walk.md. Exit 0 only when every tag holds.
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./structure";
+import { exportTree } from "./tree-copy";
 import { checkNumbers, verify } from "./verify";
 
 function git(args: string[]): string {
@@ -18,12 +19,7 @@ const tags = git(["tag", "--list", "checkpoint/*"]).split("\n").filter(Boolean).
 function treeAt(tag: string, scratch: string): string {
   const dir = join(scratch, tag.replace("/", "-"));
   mkdirSync(dir, { recursive: true });
-  const archive = Bun.spawnSync(["sh", "-c", `git archive ${tag} | tar -x -C '${dir}'`], {
-    cwd: ROOT,
-  });
-  if (archive.exitCode !== 0) throw new Error(`could not unpack ${tag}`);
-  // Rules that run code in the tree reuse this repo's installed packages.
-  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+  exportTree(tag, dir);
   return dir;
 }
 

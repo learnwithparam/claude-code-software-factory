@@ -12,7 +12,15 @@ const MOST_CALLS_IN_ONE_LINE = 3;
 
 const CODE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".py", ".go", ".rs", ".sh"]);
 // runs/ is the output of bun run finished: an app copy that Claude Code changed.
-const SKIPPED_FOLDERS = new Set(["node_modules", ".git", ".venv", "recordings", "runs"]);
+const SKIPPED_FOLDERS = new Set([
+  "node_modules",
+  ".git",
+  ".venv",
+  "recordings",
+  "runs",
+  "dist",
+  ".worktrees",
+]);
 
 // Short names a beginner already knows. Everything else is a whole word.
 const ALLOWED_SHORT_NAMES = new Set(["i", "j", "id", "ok", "db", "fs", "os", "io", "ui"]);

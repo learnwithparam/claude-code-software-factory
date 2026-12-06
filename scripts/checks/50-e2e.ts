@@ -1,6 +1,6 @@
 // Browser tests on the real api and the real built page, at 1440 and 375 wide.
 // Before they run: the specs must not fake anything, and they must type check.
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../structure";
 
@@ -52,7 +52,4 @@ if (problems.length > 0) {
 if (run(["bunx", "tsc", "--noEmit", "-p", "e2e/tsconfig.json"]) !== 0) process.exit(1);
 if (run(["bunx", "playwright", "install", "chromium"], true) !== 0) process.exit(1);
 const exitCode = run(["bunx", "playwright", "test", "-c", "e2e/playwright.config.ts"]);
-// The build is only for the test. scripts/readable.ts reads every .js file it finds,
-// and a minified bundle is not meant to be read, so it goes away again.
-rmSync(join(ROOT, "apps", "web", "dist"), { recursive: true, force: true });
 process.exit(exitCode);

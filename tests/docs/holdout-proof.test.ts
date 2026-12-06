@@ -24,7 +24,12 @@ function prove(args: string[]): { code: number; lines: string[] } {
 }
 
 // Copy the real runner scripts in, so the fixture repo grades itself the way this repo does.
-const COPIED = ["scripts/holdout.ts", "scripts/structure.ts", "scripts/holdout-proof.ts"];
+const COPIED = [
+  "scripts/holdout.ts",
+  "scripts/structure.ts",
+  "scripts/holdout-proof.ts",
+  "scripts/tree-copy.ts",
+];
 const COPIED_HOLDOUT = ["holdout/lib.ts", "holdout/bunfig.toml"];
 
 beforeAll(() => {
