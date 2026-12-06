@@ -6,6 +6,7 @@ allowed-tools:
   - Read
   - Grep
   - Glob
+  - Bash(cat backlog/*)
   - AskUserQuestion
   - Bash(bun run check-spec *)
 ---

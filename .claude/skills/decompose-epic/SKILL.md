@@ -6,6 +6,7 @@ allowed-tools:
   - Read
   - Grep
   - Glob
+  - Bash(cat backlog/*)
   - Bash(bun test ./tests/repo.test.ts)
 ---
 

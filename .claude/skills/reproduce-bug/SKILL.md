@@ -7,6 +7,7 @@ allowed-tools:
   - Read
   - Grep
   - Glob
+  - Bash(cat backlog/*)
   - Edit
   - Write
   - Bash(bun test *)
