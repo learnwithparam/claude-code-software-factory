@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "4d0449230dbc828f0bb074e2b8a2e8df2cc8f987"
+    "sha": "9ec77bfc0128c23a4205cb195b3b0bdd089c4165"
   },
   "tree": {
     "modules": [
@@ -50,6 +50,33 @@
                 "lab": {
                   "slug": "01-blueprint",
                   "repo_path": "checkpoint/01-blueprint"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m02",
+        "title": "Project Memory with CLAUDE.md",
+        "units": [
+          {
+            "key": "m02-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-02-memory",
+                "kind": "lab",
+                "title": "Project Memory with CLAUDE.md",
+                "minutes": 40,
+                "body_md": "Read [the lesson](docs/learner/02-memory.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/02-memory`.",
+                "lab": {
+                  "slug": "02-memory",
+                  "repo_path": "checkpoint/02-memory"
                 },
                 "proof": {
                   "kind": "check"

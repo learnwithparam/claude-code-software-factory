@@ -1,0 +1,20 @@
+{
+  "measures": {
+    "tokens_before": 22592,
+    "tokens_after": 19248,
+    "tokens_saved": 3344,
+    "root_lines_before": 732,
+    "root_lines_after": 68,
+    "stale_paths_before": 13,
+    "stale_paths_after": 0
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "d7eac658-441f-4015-bf05-1bc2064cc157",
+    "apiKeySource": "none",
+    "num_turns": 1
+  },
+  "commit": "9ec77bfc0128c23a4205cb195b3b0bdd089c4165",
+  "at": "2026-12-06T20:22:23+00:00",
+  "note": "claude -p 'Reply with the single word OK.' on checkpoint/01-blueprint (session 3e7fc806-a313-4a1a-9c9d-d851d65fd2b0) and on the 02 tree; tokens are input plus cache creation plus cache read"
+}

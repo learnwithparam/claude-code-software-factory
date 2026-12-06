@@ -75,7 +75,7 @@ Run bun run factory ILI-101 and bun run risk services/api/src/secrets/index.ts. 
 bun run verify 01
 ```
 
-Every line says `PASS`. The factory no longer stops at the blueprint. It stops at triage, because the triage skill does not exist yet. That is the next lesson's job.
+Every line says `PASS`. The factory no longer stops at the blueprint. It stops at triage, because the triage skill does not exist yet. A later lesson builds it.
 
 ```text
 stopped at triage: no .claude/skills/triage/SKILL.md

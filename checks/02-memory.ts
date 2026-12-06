@@ -51,7 +51,8 @@ function stalePaths(dir: string): string[] {
 
 function rationalizationRows(text: string): number {
   const section = text.split(/^## Rationalizations\s*$/m)[1]?.split(/^## /m)[0] ?? "";
-  const rows = section.split("\n").filter((line) => line.trim().startsWith("|"));
+  const lines = section.split("\n");
+  const rows = lines.filter((line) => line.trim().startsWith("|"));
   // The header row and the --- row are not excuses.
   return Math.max(0, rows.length - 2);
 }
