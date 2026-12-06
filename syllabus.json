@@ -1,0 +1,293 @@
+{
+  "source": {
+    "repo": "learnwithparam/claude-code-software-factory",
+    "ref": "main",
+    "sha": "bd88509408fb3b679fffd77326ad965a874d26b9"
+  },
+  "tree": {
+    "modules": [
+      {
+        "key": "m00",
+        "title": "Pre-work",
+        "units": [
+          {
+            "key": "m00-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-00-setup",
+                "kind": "lab",
+                "title": "Setup: get your machine ready",
+                "minutes": 60,
+                "body_md": "Read [the lesson](docs/learner/00-setup.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/00-start`.",
+                "lab": {
+                  "slug": "00-setup",
+                  "repo_path": "checkpoint/00-start"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m03",
+        "title": "Agent-Readable Specs and Plans",
+        "units": [
+          {
+            "key": "m03-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-105",
+                "kind": "task",
+                "title": "ILI-105: Notification inbox",
+                "body_md": "Read [the ticket](backlog/ILI-105.md). Its hidden test grades it: `bun run holdout ILI-105`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-106",
+                "kind": "task",
+                "title": "ILI-106: Roles and permissions (epic)",
+                "body_md": "Read [the ticket](backlog/ILI-106.md). Its hidden test grades it: `bun run holdout ILI-106`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m04",
+        "title": "Custom Skills and Slash Commands",
+        "units": [
+          {
+            "key": "m04-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-112",
+                "kind": "task",
+                "title": "ILI-112: Stale priority overwrite when two people drag the same card",
+                "body_md": "Read [the ticket](backlog/ILI-112.md). Its hidden test grades it: `bun run holdout ILI-112`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m05",
+        "title": "Tool Boundaries and Safety Hooks",
+        "units": [
+          {
+            "key": "m05-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-101",
+                "kind": "task",
+                "title": "ILI-101: Workspace API leaks the webhook signing secret",
+                "body_md": "Read [the ticket](backlog/ILI-101.md). Its hidden test grades it: `bun run holdout ILI-101`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-103",
+                "kind": "task",
+                "title": "ILI-103: Upgrade the slug library to its next major version",
+                "body_md": "Read [the ticket](backlog/ILI-103.md). Its hidden test grades it: `bun run holdout ILI-103`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-111",
+                "kind": "task",
+                "title": "ILI-111: Session token written to the debug log",
+                "body_md": "Read [the ticket](backlog/ILI-111.md). Its hidden test grades it: `bun run holdout ILI-111`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-113",
+                "kind": "task",
+                "title": "ILI-113: Bump the router types under a file lock",
+                "body_md": "Read [the ticket](backlog/ILI-113.md). Its hidden test grades it: `bun run holdout ILI-113`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m06",
+        "title": "Parallel Sub-Agents with Worktrees",
+        "units": [
+          {
+            "key": "m06-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-104",
+                "kind": "task",
+                "title": "ILI-104: Port the issue filter evaluator from TypeScript to Rust",
+                "body_md": "Read [the ticket](backlog/ILI-104.md). Its hidden test grades it: `bun run holdout ILI-104`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-114",
+                "kind": "task",
+                "title": "ILI-114: Port the webhook HMAC canonicalizer to Rust",
+                "body_md": "Read [the ticket](backlog/ILI-114.md). Its hidden test grades it: `bun run holdout ILI-114`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m07",
+        "title": "Deterministic Verification Gates",
+        "units": [
+          {
+            "key": "m07-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-102",
+                "kind": "task",
+                "title": "ILI-102: Webhook delivered twice when two sync-workers run",
+                "body_md": "Read [the ticket](backlog/ILI-102.md). Its hidden test grades it: `bun run holdout ILI-102`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-115",
+                "kind": "task",
+                "title": "ILI-115: Saved views and a Cmd+K command palette",
+                "body_md": "Read [the ticket](backlog/ILI-115.md). Its hidden test grades it: `bun run holdout ILI-115`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-116",
+                "kind": "task",
+                "title": "ILI-116: Workspace quotas, rate limit and usage page",
+                "body_md": "Read [the ticket](backlog/ILI-116.md). Its hidden test grades it: `bun run holdout ILI-116`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m08",
+        "title": "Capstone Sprint from Issue to PR",
+        "units": [
+          {
+            "key": "m08-tickets",
+            "title": "Tickets",
+            "items": [
+              {
+                "key": "ili-107",
+                "kind": "task",
+                "title": "ILI-107: Export filtered issues to CSV",
+                "body_md": "Read [the ticket](backlog/ILI-107.md). Its hidden test grades it: `bun run holdout ILI-107`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-125",
+                "kind": "task",
+                "title": "ILI-125: Cycle burndown chart",
+                "body_md": "Read [the ticket](backlog/ILI-125.md). This is the fallback ticket. Its hidden test grades it: `bun run holdout ILI-125`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "homework",
+        "title": "Homework",
+        "units": [
+          {
+            "key": "homework-tickets",
+            "title": "Homework",
+            "items": [
+              {
+                "key": "ili-121",
+                "kind": "task",
+                "title": "ILI-121: Issue search returns issues from other workspaces",
+                "body_md": "Read [the ticket](backlog/ILI-121.md). Its hidden test grades it: `bun run holdout ILI-121`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-122",
+                "kind": "task",
+                "title": "ILI-122: Retry backoff grows without limit",
+                "body_md": "Read [the ticket](backlog/ILI-122.md). Its hidden test grades it: `bun run holdout ILI-122`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-123",
+                "kind": "task",
+                "title": "ILI-123: Bump serde_json in the engine crate",
+                "body_md": "Read [the ticket](backlog/ILI-123.md). Its hidden test grades it: `bun run holdout ILI-123`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-124",
+                "kind": "task",
+                "title": "ILI-124: Port cycle velocity to Rust",
+                "body_md": "Read [the ticket](backlog/ILI-124.md). Its hidden test grades it: `bun run holdout ILI-124`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-126",
+                "kind": "task",
+                "title": "ILI-126: Custom fields on issues",
+                "body_md": "Read [the ticket](backlog/ILI-126.md). Its hidden test grades it: `bun run holdout ILI-126`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
