@@ -1,0 +1,35 @@
+diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
+index 0c9ed60..d155b2a 100644
+--- a/services/api/src/issues.ts
++++ b/services/api/src/issues.ts
+@@ -170,14 +170,15 @@ export function addComment(
+   });
+ }
+ 
+-export function searchIssues(db: Database, query: string): Issue[] {
++export function searchIssues(db: Database, workspaceId: string, query: string): Issue[] {
+   const pattern = `%${query.replace(/[%_]/g, "")}%`;
+   const rows = db
+     .query(
+       `SELECT * FROM issues
+-       WHERE title LIKE $pattern OR key LIKE $pattern OR description LIKE $pattern
++       WHERE workspace_id = $workspace
++       AND (title LIKE $pattern OR key LIKE $pattern OR description LIKE $pattern)
+        ORDER BY number LIMIT 50`,
+     )
+-    .all({ pattern }) as IssueRow[];
++    .all({ workspace: workspaceId, pattern }) as IssueRow[];
+   return rows.map(issueFromRow);
+ }
+diff --git a/services/api/src/routes/search.ts b/services/api/src/routes/search.ts
+index b3a440e..81d86c0 100644
+--- a/services/api/src/routes/search.ts
++++ b/services/api/src/routes/search.ts
+@@ -10,5 +10,6 @@ const SearchQuery = z.object({ q: Words.max(200) });
+ 
+ export const searchRoutes = new Hono<AppEnv>().get("/", queryOf(SearchQuery), (context) => {
+   const { q: words } = context.req.valid("query");
+-  return context.json(searchIssues(context.get("db"), words));
++  const workspaceId = context.get("member").workspaceId;
++  return context.json(searchIssues(context.get("db"), workspaceId, words));
+ });

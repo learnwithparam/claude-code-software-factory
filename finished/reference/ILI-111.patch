@@ -1,0 +1,29 @@
+diff --git a/services/api/src/logger.ts b/services/api/src/logger.ts
+index 68efdac..b4a8398 100644
+--- a/services/api/src/logger.ts
++++ b/services/api/src/logger.ts
+@@ -2,12 +2,23 @@
+ // which helps when a browser or proxy sends something unexpected.
+ import type { MiddlewareHandler } from "hono";
+ 
++// Headers that carry a login or session. Their values never reach the log.
++const SECRET_HEADERS = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
++
++function withoutSecrets(headers: Record<string, string>): Record<string, string> {
++  const safe: Record<string, string> = {};
++  for (const [name, value] of Object.entries(headers)) {
++    safe[name] = SECRET_HEADERS.has(name.toLowerCase()) ? "[redacted]" : value;
++  }
++  return safe;
++}
++
+ export function requestLogger(write: (line: string) => void): MiddlewareHandler {
+   return async (context, next) => {
+     const started = performance.now();
+     await next();
+     if (process.env.DEBUG !== "1") return;
+-    const headers = context.req.header();
++    const headers = withoutSecrets(context.req.header());
+     const took = Math.round(performance.now() - started);
+     const summary = `${context.req.method} ${context.req.path} ${context.res.status} ${took}ms`;
+     write(`${summary} headers=${JSON.stringify(headers)}`);

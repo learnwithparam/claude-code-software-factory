@@ -1,0 +1,57 @@
+diff --git a/services/sync-worker/src/outbox.ts b/services/sync-worker/src/outbox.ts
+index b5bcff1..376d9b2 100644
+--- a/services/sync-worker/src/outbox.ts
++++ b/services/sync-worker/src/outbox.ts
+@@ -27,20 +27,22 @@ function outboxFromRow(row: Row): OutboxRow {
+   };
+ }
+ 
+-export function dueRows(db: Database, now: Date): OutboxRow[] {
++// Claims due rows in one statement: only a row still pending can be claimed, so two workers
++// never get the same row.
++export function claimDue(db: Database, now: Date): OutboxRow[] {
+   const rows = db
+     .query(
+-      `SELECT * FROM outbox WHERE status = 'pending' AND next_attempt_at <= ?
+-       ORDER BY next_attempt_at, rowid LIMIT ?`,
++      `UPDATE outbox SET status = 'sending'
++       WHERE status = 'pending' AND id IN (
++         SELECT id FROM outbox WHERE status = 'pending' AND next_attempt_at <= ?
++         ORDER BY next_attempt_at, rowid LIMIT ?
++       )
++       RETURNING *`,
+     )
+     .all(now.toISOString(), BATCH_SIZE) as Row[];
+   return rows.map(outboxFromRow);
+ }
+ 
+-export function markSending(db: Database, id: string): void {
+-  db.query("UPDATE outbox SET status = 'sending' WHERE id = ?").run(id);
+-}
+-
+ export function markSent(db: Database, id: string): void {
+   db.query("UPDATE outbox SET status = 'sent', last_error = NULL WHERE id = ?").run(id);
+ }
+diff --git a/services/sync-worker/src/worker.ts b/services/sync-worker/src/worker.ts
+index 1b1c6a2..6d3fa98 100644
+--- a/services/sync-worker/src/worker.ts
++++ b/services/sync-worker/src/worker.ts
+@@ -2,7 +2,7 @@
+ // A failed send goes back to pending with a later time, so it is tried again.
+ import type { Database } from "bun:sqlite";
+ import type { OutboxRow } from "@ilinear/schema";
+-import { dueRows, markSending, markSent, scheduleRetry } from "./outbox";
++import { claimDue, markSent, scheduleRetry } from "./outbox";
+ 
+ export type Deliver = (row: OutboxRow) => Promise<void>;
+ 
+@@ -18,8 +18,7 @@ export async function drainOnce(
+   now: Date = new Date(),
+ ): Promise<DrainResult> {
+   const result: DrainResult = { sent: 0, failed: 0 };
+-  for (const row of dueRows(db, now)) {
+-    markSending(db, row.id);
++  for (const row of claimDue(db, now)) {
+     try {
+       await deliver(row);
+       markSent(db, row.id);
