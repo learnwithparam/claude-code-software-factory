@@ -1,0 +1,80 @@
+diff --git a/services/api/src/cycles/burndown.ts b/services/api/src/cycles/burndown.ts
+new file mode 100644
+index 0000000..4d51f0d
+--- /dev/null
++++ b/services/api/src/cycles/burndown.ts
+@@ -0,0 +1,30 @@
++// Burndown: points left on each day of a cycle, from its first day to its last.
++// A finished issue counts as done on the day it last changed. Canceled issues do not count.
++const DAY_MS = 24 * 60 * 60 * 1000;
++
++export type BurndownIssue = { state: string; estimate: number | null; updatedAt: string };
++export type BurndownPoint = { date: string; left: number };
++
++function dayOf(stamp: string): string {
++  return stamp.slice(0, 10);
++}
++
++function daysBetween(startsAt: string, endsAt: string): string[] {
++  const days: string[] = [];
++  const last = Date.parse(`${dayOf(endsAt)}T00:00:00Z`);
++  for (let day = Date.parse(`${dayOf(startsAt)}T00:00:00Z`); day <= last; day += DAY_MS) {
++    days.push(new Date(day).toISOString().slice(0, 10));
++  }
++  return days;
++}
++
++export function burndown(cycle: { startsAt: string; endsAt: string }, issues: BurndownIssue[]) {
++  const counted = issues.filter((issue) => issue.state !== "canceled");
++  const total = counted.reduce((sum, issue) => sum + (issue.estimate ?? 0), 0);
++  const done = counted.filter((issue) => issue.state === "done");
++  return daysBetween(cycle.startsAt, cycle.endsAt).map((date): BurndownPoint => {
++    const finished = done.filter((issue) => dayOf(issue.updatedAt) <= date);
++    const points = finished.reduce((sum, issue) => sum + (issue.estimate ?? 0), 0);
++    return { date, left: Math.max(0, total - points) };
++  });
++}
+diff --git a/services/api/src/routes/cycles.ts b/services/api/src/routes/cycles.ts
+index 633cede..efedb92 100644
+--- a/services/api/src/routes/cycles.ts
++++ b/services/api/src/routes/cycles.ts
+@@ -1,7 +1,9 @@
+ // Cycles: time boxes of work for one workspace.
+ import type { Cycle } from "@ilinear/schema";
+ import { Hono } from "hono";
++import { burndown } from "../cycles/burndown";
+ import type { AppEnv } from "../env";
++import { listIssues } from "../issues";
+ 
+ type CycleRow = {
+   id: string;
+@@ -21,10 +23,22 @@ function cycleFromRow(row: CycleRow): Cycle {
+   };
+ }
+ 
+-export const cycleRoutes = new Hono<AppEnv>().get("/", (context) => {
+-  const rows = context
+-    .get("db")
+-    .query("SELECT * FROM cycles WHERE workspace_id = ? ORDER BY starts_at")
+-    .all(context.get("member").workspaceId) as CycleRow[];
+-  return context.json(rows.map(cycleFromRow));
+-});
++export const cycleRoutes = new Hono<AppEnv>()
++  .get("/", (context) => {
++    const rows = context
++      .get("db")
++      .query("SELECT * FROM cycles WHERE workspace_id = ? ORDER BY starts_at")
++      .all(context.get("member").workspaceId) as CycleRow[];
++    return context.json(rows.map(cycleFromRow));
++  })
++  .get("/:id/burndown", (context) => {
++    const db = context.get("db");
++    const workspaceId = context.get("member").workspaceId;
++    const row = db
++      .query("SELECT * FROM cycles WHERE id = ? AND workspace_id = ?")
++      .get(context.req.param("id"), workspaceId) as CycleRow | null;
++    if (!row) return context.json({ error: "cycle not found" }, 404);
++    const cycle = cycleFromRow(row);
++    const issues = listIssues(db, workspaceId).filter((issue) => issue.cycleId === cycle.id);
++    return context.json({ cycleId: cycle.id, points: burndown(cycle, issues) });
++  });

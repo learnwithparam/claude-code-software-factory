@@ -1,0 +1,209 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..98a25a2 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -5,6 +5,7 @@ import { requireMember } from "./auth";
+ import type { AppEnv, AppOptions } from "./env";
+ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
++import { fieldRoutes } from "./routes/fields";
+ import { issueRoutes } from "./routes/issues";
+ import { searchRoutes } from "./routes/search";
+ import { webhookRoutes } from "./routes/webhooks";
+@@ -32,6 +33,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .route("/api", workspaceRoutes)
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
++    .route("/api/fields", fieldRoutes)
+     .route("/api/search", searchRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+diff --git a/services/api/src/db.ts b/services/api/src/db.ts
+index 3f264b0..51a4d47 100644
+--- a/services/api/src/db.ts
++++ b/services/api/src/db.ts
+@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS issues (
+   cycle_id TEXT REFERENCES cycles(id),
+   estimate INTEGER,
+   labels TEXT NOT NULL DEFAULT '[]',
++  field_values TEXT NOT NULL DEFAULT '{}',
+   version INTEGER NOT NULL DEFAULT 1,
+   created_at TEXT NOT NULL,
+   updated_at TEXT NOT NULL
+@@ -74,6 +75,14 @@ CREATE TABLE IF NOT EXISTS notifications (
+   read_at TEXT,
+   created_at TEXT NOT NULL
+ );
++CREATE TABLE IF NOT EXISTS fields (
++  id TEXT PRIMARY KEY,
++  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
++  name TEXT NOT NULL,
++  type TEXT NOT NULL,
++  options TEXT NOT NULL DEFAULT '[]',
++  UNIQUE (workspace_id, name)
++);
+ CREATE INDEX IF NOT EXISTS issues_by_workspace ON issues(workspace_id, number);
+ CREATE INDEX IF NOT EXISTS outbox_due ON outbox(status, next_attempt_at);
+ `;
+diff --git a/services/api/src/fields.ts b/services/api/src/fields.ts
+new file mode 100644
+index 0000000..0a0ce34
+--- /dev/null
++++ b/services/api/src/fields.ts
+@@ -0,0 +1,55 @@
++// Custom fields: a workspace adds its own text, number or select fields to issues.
++// Each value is checked against its field's type before it is saved.
++import type { Database } from "bun:sqlite";
++
++export type FieldType = "text" | "number" | "select";
++export type Field = { id: string; name: string; type: FieldType; options: string[] };
++
++type FieldRow = { id: string; name: string; type: FieldType; options: string };
++
++export function fieldsOf(db: Database, workspaceId: string): Field[] {
++  const rows = db
++    .query("SELECT id, name, type, options FROM fields WHERE workspace_id = ? ORDER BY rowid")
++    .all(workspaceId) as FieldRow[];
++  return rows.map((row) => ({ ...row, options: JSON.parse(row.options) as string[] }));
++}
++
++function valueProblem(field: Field, value: unknown): string | null {
++  if (value === null) return null;
++  if (field.type === "text" && typeof value !== "string") return `${field.name} must be text`;
++  if (field.type === "number" && !Number.isFinite(value)) return `${field.name} must be a number`;
++  if (field.type === "select" && !field.options.includes(value as string)) {
++    return `${field.name} must be one of ${field.options.join(", ")}`;
++  }
++  return null;
++}
++
++// Why these values cannot be saved, or null when every value fits its field.
++export function fieldValuesProblem(
++  db: Database,
++  workspaceId: string,
++  values: Record<string, unknown>,
++): string | null {
++  const fields = new Map(fieldsOf(db, workspaceId).map((field) => [field.name, field]));
++  for (const [name, value] of Object.entries(values)) {
++    const field = fields.get(name);
++    if (!field) return `${name} is not a field in this workspace`;
++    const problem = valueProblem(field, value);
++    if (problem) return problem;
++  }
++  return null;
++}
++
++export function fieldValuesOf(db: Database, issueId: string): Record<string, unknown> {
++  const row = db.query("SELECT field_values FROM issues WHERE id = ?").get(issueId) as {
++    field_values: string;
++  } | null;
++  return row ? (JSON.parse(row.field_values) as Record<string, unknown>) : {};
++}
++
++// Merges new values into the issue's values. A null value clears that field.
++export function saveFieldValues(db: Database, issueId: string, values: Record<string, unknown>) {
++  const merged = { ...fieldValuesOf(db, issueId), ...values };
++  const kept = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null));
++  db.query("UPDATE issues SET field_values = ? WHERE id = ?").run(JSON.stringify(kept), issueId);
++}
+diff --git a/services/api/src/routes/fields.ts b/services/api/src/routes/fields.ts
+new file mode 100644
+index 0000000..93f15b6
+--- /dev/null
++++ b/services/api/src/routes/fields.ts
+@@ -0,0 +1,44 @@
++// Custom fields for the workspace. Everyone can list them; only owners and admins add them.
++import { Hono } from "hono";
++import { z } from "zod";
++import type { AppEnv } from "../env";
++import { type Field, fieldsOf } from "../fields";
++import { jsonBody } from "../validate";
++
++const FieldName = z.string().trim().min(1);
++const OptionName = z.string().trim().min(1);
++const Options = z.array(OptionName.max(40));
++
++const NewField = z
++  .discriminatedUnion("type", [
++    z.object({ name: FieldName.max(40), type: z.literal("text") }),
++    z.object({ name: FieldName.max(40), type: z.literal("number") }),
++    z.object({
++      name: FieldName.max(40),
++      type: z.literal("select"),
++      options: Options.min(1).max(50),
++    }),
++  ])
++  .transform((input) => ({ ...input, options: "options" in input ? input.options : [] }));
++
++const ADMIN_ROLES = ["owner", "admin"];
++
++export const fieldRoutes = new Hono<AppEnv>()
++  .get("/", (context) => {
++    return context.json(fieldsOf(context.get("db"), context.get("member").workspaceId));
++  })
++  .post("/", jsonBody(NewField), (context) => {
++    const member = context.get("member");
++    if (!ADMIN_ROLES.includes(member.role)) {
++      return context.json({ error: "only an owner or admin can add fields" }, 403);
++    }
++    const db = context.get("db");
++    const input = context.req.valid("json");
++    const taken = fieldsOf(db, member.workspaceId).some((field) => field.name === input.name);
++    if (taken) return context.json({ error: `a field named ${input.name} already exists` }, 409);
++    const field: Field = { id: `field-${crypto.randomUUID()}`, ...input };
++    db.query(
++      "INSERT INTO fields (id, workspace_id, name, type, options) VALUES (?, ?, ?, ?, ?)",
++    ).run(field.id, member.workspaceId, field.name, field.type, JSON.stringify(field.options));
++    return context.json(field, 201);
++  });
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..65e5d96 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -3,6 +3,7 @@ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
+ import type { AppEnv } from "../env";
++import { fieldValuesOf, fieldValuesProblem, saveFieldValues } from "../fields";
+ import { matches } from "../filter";
+ import {
+   addComment,
+@@ -16,6 +17,7 @@ import { enqueueEvent } from "../outbox";
+ import { branchName } from "../slug";
+ import { jsonBody, queryOf } from "../validate";
+ 
++const FieldValues = z.record(z.string(), z.unknown());
+ const Title = z.string().trim().min(1);
+ const Estimate = z.number().int().nonnegative();
+ const OptionalId = z.string().nullish();
+@@ -35,6 +37,7 @@ const NewIssue = Editable.extend({ title: Title.max(200) });
+ const IssuePatch = Editable.extend({
+   title: Title.max(200).optional(),
+   version: z.number().int().positive(),
++  fields: FieldValues.optional(),
+ });
+ 
+ const NewComment = z.object({ body: Title.max(10_000) });
+@@ -76,7 +79,9 @@ export const issueRoutes = new Hono<AppEnv>()
+     const issue = findIssue(db, context.get("member").workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
+     const comments = listComments(db, issue.id);
+-    return context.json({ ...issue, branchName: branchName(issue.key, issue.title), comments });
++    const fields = fieldValuesOf(db, issue.id);
++    const branch = branchName(issue.key, issue.title);
++    return context.json({ ...issue, branchName: branch, fields, comments });
+   })
+   .patch("/:id", jsonBody(IssuePatch), (context) => {
+     const db = context.get("db");
+@@ -84,7 +89,11 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
++    const values = context.req.valid("json").fields;
++    const problem = values ? fieldValuesProblem(db, member.workspaceId, values) : null;
++    if (problem) return context.json({ error: problem }, 400);
+     const updated = db.transaction(() => {
++      if (values) saveFieldValues(db, issue.id, values);
+       const saved = updateIssue(db, issue, context.req.valid("json"), now);
+       const event = { type: "issue.updated" as const, workspaceId: member.workspaceId };
+       enqueueEvent(db, { ...event, data: saved }, now);

@@ -1,0 +1,91 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..c306247 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -7,6 +7,7 @@ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
+ import { issueRoutes } from "./routes/issues";
+ import { searchRoutes } from "./routes/search";
++import { viewRoutes } from "./routes/views";
+ import { webhookRoutes } from "./routes/webhooks";
+ import { workspaceRoutes } from "./routes/workspaces";
+ 
+@@ -33,6 +34,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
+     .route("/api/search", searchRoutes)
++    .route("/api/views", viewRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+ 
+diff --git a/services/api/src/db.ts b/services/api/src/db.ts
+index 3f264b0..9b44915 100644
+--- a/services/api/src/db.ts
++++ b/services/api/src/db.ts
+@@ -74,6 +74,13 @@ CREATE TABLE IF NOT EXISTS notifications (
+   read_at TEXT,
+   created_at TEXT NOT NULL
+ );
++CREATE TABLE IF NOT EXISTS views (
++  id TEXT PRIMARY KEY,
++  member_id TEXT NOT NULL REFERENCES members(id),
++  name TEXT NOT NULL,
++  filter TEXT NOT NULL,
++  created_at TEXT NOT NULL
++);
+ CREATE INDEX IF NOT EXISTS issues_by_workspace ON issues(workspace_id, number);
+ CREATE INDEX IF NOT EXISTS outbox_due ON outbox(status, next_attempt_at);
+ `;
+diff --git a/services/api/src/routes/views.ts b/services/api/src/routes/views.ts
+new file mode 100644
+index 0000000..7f2e32b
+--- /dev/null
++++ b/services/api/src/routes/views.ts
+@@ -0,0 +1,47 @@
++// Saved views: a member names a filter once and opens it again from the palette.
++
++import type { Filter } from "@ilinear/schema";
++import { FilterSchema } from "@ilinear/schema";
++import { Hono } from "hono";
++import { z } from "zod";
++import type { AppEnv } from "../env";
++import { jsonBody } from "../validate";
++
++const ViewName = z.string().trim().min(1);
++const NewView = z.object({ name: ViewName.max(80), filter: FilterSchema });
++
++type ViewRow = { id: string; member_id: string; name: string; filter: string; created_at: string };
++
++function viewFromRow(row: ViewRow) {
++  return {
++    id: row.id,
++    memberId: row.member_id,
++    name: row.name,
++    filter: JSON.parse(row.filter) as Filter,
++    createdAt: row.created_at,
++  };
++}
++
++export const viewRoutes = new Hono<AppEnv>()
++  .get("/", (context) => {
++    const rows = context
++      .get("db")
++      .query("SELECT * FROM views WHERE member_id = ? ORDER BY name")
++      .all(context.get("member").id) as ViewRow[];
++    return context.json(rows.map(viewFromRow));
++  })
++  .post("/", jsonBody(NewView), (context) => {
++    const { name, filter } = context.req.valid("json");
++    const row: ViewRow = {
++      id: `view-${crypto.randomUUID()}`,
++      member_id: context.get("member").id,
++      name,
++      filter: JSON.stringify(filter),
++      created_at: context.get("now")().toISOString(),
++    };
++    context
++      .get("db")
++      .query("INSERT INTO views (id, member_id, name, filter, created_at) VALUES (?, ?, ?, ?, ?)")
++      .run(row.id, row.member_id, row.name, row.filter, row.created_at);
++    return context.json(viewFromRow(row), 201);
++  });

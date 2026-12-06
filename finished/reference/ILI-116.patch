@@ -1,0 +1,160 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..38f096d 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -3,10 +3,12 @@ import type { Database } from "bun:sqlite";
+ import { Hono } from "hono";
+ import { requireMember } from "./auth";
+ import type { AppEnv, AppOptions } from "./env";
++import { createRateLimit } from "./limits";
+ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
+ import { issueRoutes } from "./routes/issues";
+ import { searchRoutes } from "./routes/search";
++import { usageRoutes } from "./routes/usage";
+ import { webhookRoutes } from "./routes/webhooks";
+ import { workspaceRoutes } from "./routes/workspaces";
+ 
+@@ -29,10 +31,12 @@ export function createApp(db: Database, options: AppOptions = {}) {
+   return app
+     .get("/api/health", (context) => context.json({ ok: true }))
+     .use("/api/*", requireMember)
++    .use("/api/*", createRateLimit())
+     .route("/api", workspaceRoutes)
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
+     .route("/api/search", searchRoutes)
++    .route("/api/usage", usageRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+ 
+diff --git a/services/api/src/db.ts b/services/api/src/db.ts
+index 3f264b0..37a6efb 100644
+--- a/services/api/src/db.ts
++++ b/services/api/src/db.ts
+@@ -7,7 +7,8 @@ const SCHEMA = `
+ CREATE TABLE IF NOT EXISTS workspaces (
+   id TEXT PRIMARY KEY,
+   name TEXT NOT NULL,
+-  slug TEXT NOT NULL UNIQUE
++  slug TEXT NOT NULL UNIQUE,
++  plan TEXT NOT NULL DEFAULT 'free'
+ );
+ CREATE TABLE IF NOT EXISTS members (
+   id TEXT PRIMARY KEY,
+diff --git a/services/api/src/env.ts b/services/api/src/env.ts
+index b28afef..f953a9d 100644
+--- a/services/api/src/env.ts
++++ b/services/api/src/env.ts
+@@ -14,5 +14,6 @@ export type AppEnv = {
+     db: Database;
+     member: Member;
+     now: () => Date;
++    callsThisMinute: number;
+   };
+ };
+diff --git a/services/api/src/limits.ts b/services/api/src/limits.ts
+new file mode 100644
+index 0000000..784fc85
+--- /dev/null
++++ b/services/api/src/limits.ts
+@@ -0,0 +1,55 @@
++// Limits for free workspaces: 250 issues, and 60 api calls a minute.
++// Paid workspaces have no limits.
++import type { Database } from "bun:sqlite";
++import { createMiddleware } from "hono/factory";
++import type { AppEnv } from "./env";
++
++export const FREE_ISSUE_LIMIT = 250;
++export const FREE_CALLS_PER_MINUTE = 60;
++const MINUTE_MS = 60_000;
++
++export function isFree(db: Database, workspaceId: string): boolean {
++  const row = db.query("SELECT plan FROM workspaces WHERE id = ?").get(workspaceId) as {
++    plan: string;
++  } | null;
++  return row?.plan === "free";
++}
++
++export function issueCount(db: Database, workspaceId: string): number {
++  const row = db
++    .query("SELECT COUNT(*) AS total FROM issues WHERE workspace_id = ?")
++    .get(workspaceId) as { total: number };
++  return row.total;
++}
++
++// Why one more issue is refused, or null when there is room.
++export function issueQuotaProblem(db: Database, workspaceId: string): string | null {
++  if (!isFree(db, workspaceId)) return null;
++  if (issueCount(db, workspaceId) < FREE_ISSUE_LIMIT) return null;
++  return `free workspaces hold up to ${FREE_ISSUE_LIMIT} issues; upgrade to add more`;
++}
++
++type Window = { minute: number; calls: number };
++
++// Counts calls per workspace in each clock minute. The 61st call in a minute gets 429
++// and a Retry-After header with the seconds until the next minute starts.
++export function createRateLimit() {
++  const windows = new Map<string, Window>();
++  return createMiddleware<AppEnv>(async (context, next) => {
++    const nowMs = context.get("now")().getTime();
++    const minute = Math.floor(nowMs / MINUTE_MS);
++    const workspaceId = context.get("member").workspaceId;
++    const current = windows.get(workspaceId);
++    const window = current?.minute === minute ? current : { minute, calls: 0 };
++    window.calls += 1;
++    windows.set(workspaceId, window);
++    context.set("callsThisMinute", window.calls);
++    const limited = window.calls > FREE_CALLS_PER_MINUTE && isFree(context.get("db"), workspaceId);
++    if (limited) {
++      const wait = Math.max(1, Math.ceil(((minute + 1) * MINUTE_MS - nowMs) / 1000));
++      context.header("retry-after", String(wait));
++      return context.json({ error: "too many calls this minute; try again soon" }, 429);
++    }
++    await next();
++  });
++}
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..c61de9f 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -12,6 +12,7 @@ import {
+   listIssues,
+   updateIssue,
+ } from "../issues";
++import { issueQuotaProblem } from "../limits";
+ import { enqueueEvent } from "../outbox";
+ import { branchName } from "../slug";
+ import { jsonBody, queryOf } from "../validate";
+@@ -63,6 +64,8 @@ export const issueRoutes = new Hono<AppEnv>()
+     const db = context.get("db");
+     const member = context.get("member");
+     const now = context.get("now")();
++    const quotaProblem = issueQuotaProblem(db, member.workspaceId);
++    if (quotaProblem) return context.json({ error: quotaProblem }, 402);
+     const issue = db.transaction(() => {
+       const created = createIssue(db, member.workspaceId, context.req.valid("json"), now);
+       const event = { type: "issue.created" as const, workspaceId: member.workspaceId };
+diff --git a/services/api/src/routes/usage.ts b/services/api/src/routes/usage.ts
+new file mode 100644
+index 0000000..129a285
+--- /dev/null
++++ b/services/api/src/routes/usage.ts
+@@ -0,0 +1,17 @@
++// Usage for the settings page: issues used and api calls this minute, against the limits.
++import { Hono } from "hono";
++import type { AppEnv } from "../env";
++import { FREE_CALLS_PER_MINUTE, FREE_ISSUE_LIMIT, isFree, issueCount } from "../limits";
++
++export const usageRoutes = new Hono<AppEnv>().get("/", (context) => {
++  const db = context.get("db");
++  const workspaceId = context.get("member").workspaceId;
++  const free = isFree(db, workspaceId);
++  return context.json({
++    plan: free ? "free" : "paid",
++    issuesUsed: issueCount(db, workspaceId),
++    issuesLimit: free ? FREE_ISSUE_LIMIT : null,
++    callsThisMinute: context.get("callsThisMinute"),
++    callsLimit: free ? FREE_CALLS_PER_MINUTE : null,
++  });
++});
