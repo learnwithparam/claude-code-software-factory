@@ -1,1 +1,5 @@
-{ "name": "@ilinear/web", "private": true, "type": "module" }
+{
+  "name": "@ilinear/web",
+  "private": true,
+  "type": "module"
+}

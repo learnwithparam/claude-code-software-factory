@@ -1,7 +1,17 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!**/node_modules", "!finished/recordings", "!**/test-results", "!crates/*/target", "!.worktrees", "!apps/web/dist", "!fixtures/lint"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!finished/recordings",
+      "!**/test-results",
+      "!crates/*/target",
+      "!.worktrees",
+      "!apps/web/dist",
+      "!fixtures/lint",
+      "!**/*.md"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all" } },
@@ -9,7 +19,10 @@
     "rules": {
       "preset": "recommended",
       "complexity": {
-        "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 12 } }
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 12 }
+        }
       },
       "suspicious": { "noExplicitAny": "error" }
     }

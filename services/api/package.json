@@ -1,1 +1,5 @@
-{ "name": "@ilinear/api", "private": true, "type": "module" }
+{
+  "name": "@ilinear/api",
+  "private": true,
+  "type": "module"
+}

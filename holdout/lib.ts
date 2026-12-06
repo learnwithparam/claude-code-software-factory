@@ -9,4 +9,4 @@ export function load<T = Record<string, unknown>>(path: string): Promise<T> {
   return import(join(ROOT, path));
 }
 
-export const at = (path: string) => join(ROOT, path);
+export const pathIn = (path: string) => join(ROOT, path);

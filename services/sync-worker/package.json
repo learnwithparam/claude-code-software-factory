@@ -1,1 +1,5 @@
-{ "name": "@ilinear/sync-worker", "private": true, "type": "module" }
+{
+  "name": "@ilinear/sync-worker",
+  "private": true,
+  "type": "module"
+}

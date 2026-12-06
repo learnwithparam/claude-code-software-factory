@@ -2,8 +2,18 @@
 // these shapes from here, so a change to one shape shows up everywhere at once.
 import { z } from "zod";
 
+// Story points: a whole number, zero or more.
+const Points = z.number().int().min(0);
+
 export const Priority = z.enum(["none", "low", "medium", "high", "urgent"]);
-export const IssueState = z.enum(["backlog", "todo", "in_progress", "in_review", "done", "canceled"]);
+export const IssueState = z.enum([
+  "backlog",
+  "todo",
+  "in_progress",
+  "in_review",
+  "done",
+  "canceled",
+]);
 export const Role = z.enum(["owner", "admin", "member", "guest"]);
 
 export const Workspace = z.object({
@@ -30,7 +40,7 @@ export const Issue = z.object({
   priority: Priority,
   assigneeId: z.string().nullable(),
   cycleId: z.string().nullable(),
-  estimate: z.number().int().min(0).nullable(),
+  estimate: Points.nullable(),
   labels: z.array(z.string()),
   version: z.number().int().min(1),
   createdAt: z.string(),

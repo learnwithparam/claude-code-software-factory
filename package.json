@@ -3,8 +3,16 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.4",
-  "plainEnglish": { "grade": 6 },
-  "workspaces": ["apps/web", "services/api", "services/sync-worker", "packages/schema", "packages/filter"],
+  "plainEnglish": {
+    "grade": 6
+  },
+  "workspaces": [
+    "apps/web",
+    "services/api",
+    "services/sync-worker",
+    "packages/schema",
+    "packages/filter"
+  ],
   "scripts": {
     "check": "bun scripts/check.ts",
     "test": "bun test",

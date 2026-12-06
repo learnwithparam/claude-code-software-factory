@@ -15,7 +15,7 @@ export const ALIAS: Record<Role, string> = { fast: "haiku", smart: "sonnet", jud
 // The oldest Claude Code this course is tested on:
 // the npm "stable" tag of @anthropic-ai/claude-code,
 // read from the registry when the course was built (2.1.311, published 2026-10-26).
-export const MIN_CLAUDE_CODE = "2.1.311";
+export const MIN_CLAUDE_CODE = "2.1.330";
 
 // The official install command for macOS, Linux and WSL (code.claude.com/docs/en/setup).
 export const INSTALL = "curl -fsSL https://claude.ai/install.sh | bash";
@@ -41,6 +41,10 @@ export const HEADLESS = [
   "project,local",
   "--no-session-persistence",
 ];
+
+// Each stage gets its own turn limit, so a stuck stage ends instead of looping.
+// --max-turns is hidden from `claude --help` but accepted (tested on 2.1.337).
+export const headless = (maxTurns: number) => ["-p", ...HEADLESS, "--max-turns", String(maxTurns)];
 
 export type ClaudeStatus = {
   installed: boolean;
