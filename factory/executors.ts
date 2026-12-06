@@ -102,8 +102,9 @@ export function skillTools(configRoot: string, file: string): string[] {
   const text = readFileSync(join(configRoot, file), "utf8");
   const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
   const list = front.match(/^allowed-tools:\n((?:\s+- .+\n?)+)/m)?.[1] ?? "";
-  const lines = list.split("\n").map((line) => line.replace(/^\s+- /, "").trim());
-  return lines.filter(Boolean);
+  const lines = list.split("\n");
+  const tools = lines.map((line) => line.replace(/^\s+- /, "").trim());
+  return tools.filter(Boolean);
 }
 
 // dontAsk denies every tool nobody named. An agent stage gets its agent's tools.
