@@ -1,0 +1,2 @@
+await page.route("/api/**", (route) => route.fulfill({ body: "[]" }));
+await page.waitForTimeout(500);
