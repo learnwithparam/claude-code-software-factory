@@ -21,3 +21,4 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, a bug test goes red then green | planned |
 | Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | planned |
 | Bring a Claude plan or an API key | Pre-work | `scripts/doctor.ts`, it checks sign in and warns on a key | built |
+| Pre-wired starter repo | Pre-work | `checks/00-start.ts`, the app runs and the three planted defects fail | built |
