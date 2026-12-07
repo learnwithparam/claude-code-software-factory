@@ -1,10 +1,12 @@
-// bun run verify <NN> [--root <dir>]
+// bun run verify <NN> [--root <dir>]   or   bun run verify <ticket id> [--root <dir>]
 // Checks one checkpoint: runs every rule in checks/NN-*.ts against a tree (this repo by default).
 // Prints PASS or FAIL per rule, with what to try next. Exit 0 when every rule holds.
+// Given a ticket id like ILI-125, it grades that ticket instead: its hidden tests, offline.
 // scripts/test-checkpoints.ts runs these same rules against every tag.
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Rule } from "../checks/lib/rule";
+import { runHoldout } from "./holdout";
 import { ROOT } from "./structure";
 
 export function checkFileFor(number: string): string | null {
@@ -75,6 +77,12 @@ if (import.meta.main) {
   if (!number) {
     console.error(`Name a checkpoint, one of: ${checkNumbers().join(", ")}`);
     process.exit(2);
+  }
+  if (/^ILI-\d+[a-z]?$/.test(number)) {
+    const ticket = runHoldout(number, dir);
+    if (!ticket.pass) console.log(ticket.output.trim());
+    console.log(`HOLDOUT ${number} status=${ticket.pass ? "PASS" : "FAIL"}`);
+    process.exit(ticket.pass ? 0 : 1);
   }
   const result = await verify(number, dir);
   const passed = result.total - result.failed.length;

@@ -179,7 +179,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |
 | ILI-106a, b and c each have their own hidden tests | Homework | `holdout/ILI-106a/`, `holdout/ILI-106b/`, `holdout/ILI-106c/` | planned |
 | Two new security tickets: SSRF and cross-workspace ids | Homework | `holdout/ILI-127/`, `holdout/ILI-128/` | planned |
-| bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | planned |
+| bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
 | bin/factory has seed, triage and verify | Pre-work | `factory/tests/cli.test.ts::seed puts the ILI-103 comment in the database` | planned |
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
 | Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
