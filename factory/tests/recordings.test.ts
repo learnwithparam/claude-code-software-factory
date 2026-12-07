@@ -84,7 +84,16 @@ describe("checkRecording", () => {
     });
   });
 
-  test("a run made inside Claude Code's own session temp folder is refused", () => {
+  test("a run made inside Claude Code's Linux session temp folder is refused", () => {
+    const cwd = "/tmp/claude-0/s/1/scratchpad/runs/ILI-1";
+    record("ILI-1/triage.jsonl", initLine("none", cwd));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
+      ok: false,
+      why: `ILI-1/triage.jsonl: it ran in ${cwd}, where Claude Code loads no project memory`,
+    });
+  });
+
+  test("a run made inside Claude Code's Mac session temp folder is refused", () => {
     const cwd = "/private/tmp/claude-501/s/1/scratchpad/runs/ILI-1";
     record("ILI-1/triage.jsonl", initLine("none", cwd));
     expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
