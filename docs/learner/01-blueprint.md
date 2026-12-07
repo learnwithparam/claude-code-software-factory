@@ -120,8 +120,8 @@ stopped at triage: no .claude/skills/triage/SKILL.md
 
 ## Results
 
-- The plain ask wrote 0 handoff files, in 6 turns. The plan stayed in the chat. <!-- run: 01-naive-triage.json#measures/handoff_files #claude/num_turns -->
-- It called the risk high in its own words. `bun run risk` on the same files also says high, but only the second one is a record a program can check.
+- The plain ask wrote 0 handoff files, in 8 turns. The plan stayed in the chat. <!-- run: 01-naive-triage.json#measures/handoff_files #claude/num_turns -->
+- It called the change medium risk in its own words. `bun run risk` on the same files says high, because one of them is the secrets folder. Only the second answer is a record a program can check.
 - With the blueprint in place, the factory run moves past the blueprint and names triage as the next gap.
 
 ## Where to go next

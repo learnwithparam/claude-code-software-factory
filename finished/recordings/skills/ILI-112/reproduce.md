@@ -2,19 +2,16 @@
 
 ## Cause
 
-`PATCH /api/issues/:id` needed a `version` in the body but never checked it.
-`updateIssue` in `services/api/src/issues.ts` ran `UPDATE ... WHERE id = ?`.
-So a save made from an old copy wrote over the newer change and nobody was told.
+`PATCH /api/issues/:id` required a `version`, but `updateIssue` in `services/api/src/issues.ts`
+never compared it. The UPDATE matched on `id` alone, so a save based on an old copy overwrote the newer one.
 
 ## Failing (step 3, before the fix)
 
 ```
-(fail) two people change one issue (ILI-112) > AC-1: a change with an old version gets 409
-  expect(stale.status).toBe(409)  Expected: 409  Received: 200
-(fail) two people change one issue (ILI-112) > AC-2: the newer change is kept after a stale save
-  expect(issue.body.priority).toBe("urgent")  Expected: "urgent"  Received: "low"
-(fail) two people change one issue (ILI-112) > AC-3: after a 409, a save with the current version still works
-  expect(stale.status).toBe(409)  Expected: 409  Received: 200
+bun test ./tests/api.test.ts   (from services/api)
+(fail) stale changes > AC-1: a change with an old version gets 409   Expected: 409  Received: 200
+(fail) stale changes > AC-2: the newer change is kept                 Expected: "urgent"  Received: "low"
+(fail) stale changes > AC-3: a change with the current version still works after a stale one   Expected: 3  Received: 4
  19 pass
  3 fail
 ```
@@ -22,19 +19,23 @@ So a save made from an old copy wrote over the newer change and nobody was told.
 ## Passing (step 6, after the fix)
 
 ```
-bun test ./services/api/tests/api.test.ts
+bun test ./tests/api.test.ts   (from services/api)
  22 pass
  0 fail
 ```
 
-`bun run check`: 15 of 17 steps pass. The 2 that fail are not caused by this change:
-
-- `31-plain-english`: the sentences it flags are only in `.claude/skills/*/SKILL.md`. This change does not touch those files.
-- `38-holdout-proof`: ILI-112 shows `fails-before=yes passes-after=yes`. The steps fail on ILI-103 and ILI-113 instead. Their patches change `bun.lock`, `services/api/package.json`, `slug.ts` and `routes.ts`. None of those files are changed here.
-
 ## Commits
 
 ```
-0bccfbb fix(ILI-112): PATCH ignored the sent version, so a stale save overwrote newer changes
-dba0e66 test(ILI-112): reproduce stale PATCH overwriting a newer priority change
+402f999 fix(ILI-112): only save a PATCH when its version matches the stored one, else 409
+7ae46f4 test(ILI-112): reproduce stale PATCH overwriting a newer change
 ```
+
+## bun run check
+
+Lint, typecheck, cargo, parity and e2e pass. Three steps fail, and none of them comes from this change:
+
+- 20-tests: two factory tests timed out at 5 s during the full run. Run alone, they pass (16 pass, 0 fail).
+- 31-plain-english: long sentences in four `.claude/skills/*/SKILL.md` files, which this ticket does not touch.
+- 38-holdout-proof: ILI-103 and ILI-113 have passes-after=no. Their reference patches touch `bun.lock`,
+  `package.json`, `slug.ts` and `routes.ts`, not the files this fix changed. ILI-112 itself is proven.

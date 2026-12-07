@@ -1,5 +1,4 @@
-// Workspace settings: each workspace's name and slug.
-// The webhook signing key never reaches the browser, so it is not shown here.
+// Workspace settings: each workspace's name and slug. The webhook signing key stays on the server.
 
 import { fetchWorkspaces } from "../api";
 import { useLoad } from "../hooks";
@@ -21,6 +20,10 @@ export function Settings() {
       </header>
       <section className="settings" aria-labelledby="workspaces-heading">
         <h2 id="workspaces-heading">Workspaces</h2>
+        <p className="muted">
+          The webhook signing key proves a webhook came from iLinear. It is kept on the server and
+          never shown here.
+        </p>
         <ul className="workspace-list">
           {state.data.map((workspace) => (
             <li key={workspace.id} className="workspace-row">

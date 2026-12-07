@@ -21,8 +21,8 @@ export const workspaceRoutes = new Hono<AppEnv>()
   .get("/workspaces", (context) => {
     const workspace = workspaceById(context.get("db"), context.get("member").workspaceId);
     if (!workspace) return context.json([]);
-    // Never send the webhook signing secret: it stays on the server.
-    return context.json([workspace]);
+    // Only public fields. The webhook signing secret never leaves the server.
+    return context.json([{ id: workspace.id, name: workspace.name, slug: workspace.slug }]);
   })
   .get("/members", (context) => {
     const rows = context

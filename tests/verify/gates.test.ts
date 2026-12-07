@@ -1,10 +1,13 @@
 // The verify gates on small fixture repos: a bug fix that edits an old test is refused, one that
 // only adds tests passes, and each way to cross an import wall fails the pull request gate.
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ROOT } from "../../scripts/structure";
+
+// Each case runs real gates (tsc, biome, bun test) on a copy: seconds on a slow machine.
+setDefaultTimeout(120_000);
 
 const OLD_TEST =
   'import { expect, test } from "bun:test";\ntest("one", () => expect(1).toBe(1));\n';

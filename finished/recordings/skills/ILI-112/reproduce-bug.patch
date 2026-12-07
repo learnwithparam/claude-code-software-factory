@@ -1,27 +1,27 @@
-From dba0e66a597e732b4397be00d4e9c9b67ba67048 Mon Sep 17 00:00:00 2001
+From 7ae46f4d0852c6c745bb5f0d6a2e99ef25526bdd Mon Sep 17 00:00:00 2001
 From: Param Harrison <paramanantham@live.com>
-Date: Sun, 6 Dec 2026 23:06:10 +0200
+Date: Mon, 7 Dec 2026 18:05:00 +0200
 Subject: [PATCH 1/2] test(ILI-112): reproduce stale PATCH overwriting a newer
- priority change
+ change
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- services/api/tests/api.test.ts | 40 ++++++++++++++++++++++++++++++++++
- 1 file changed, 40 insertions(+)
+ services/api/tests/api.test.ts | 35 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 35 insertions(+)
 
 diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
-index 56ae17c..32b3c68 100644
+index 56ae17c..fed3143 100644
 --- a/services/api/tests/api.test.ts
 +++ b/services/api/tests/api.test.ts
-@@ -104,6 +104,46 @@ describe("issues", () => {
+@@ -104,6 +104,41 @@ describe("issues", () => {
    });
  });
  
-+describe("two people change one issue (ILI-112)", () => {
++describe("stale changes", () => {
 +  test("AC-1: a change with an old version gets 409", async () => {
 +    const { app } = freshApp();
-+    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-+    const stale = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
++    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    const stale = await call(app, "alice", "PATCH", "/api/issues/ACME-3", {
 +      version: 1,
 +      priority: "low",
 +    });
@@ -29,31 +29,26 @@ index 56ae17c..32b3c68 100644
 +    expect(typeof stale.body.error).toBe("string");
 +  });
 +
-+  test("AC-2: the newer change is kept after a stale save", async () => {
++  test("AC-2: the newer change is kept", async () => {
 +    const { app } = freshApp();
-+    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-+    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
++    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
 +    const issue = await call(app, "alice", "GET", "/api/issues/ACME-3");
 +    expect(issue.body.priority).toBe("urgent");
 +    expect(issue.body.version).toBe(2);
 +  });
 +
-+  test("AC-3: after a 409, a save with the current version still works", async () => {
++  test("AC-3: a change with the current version still works after a stale one", async () => {
 +    const { app } = freshApp();
-+    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-+    const stale = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
-+      version: 1,
-+      priority: "low",
++    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
++    const current = await call(app, "alice", "PATCH", "/api/issues/ACME-3", {
++      version: 2,
++      priority: "high",
 +    });
-+    expect(stale.status).toBe(409);
-+    const fresh = await call(app, "bob", "GET", "/api/issues/ACME-3");
-+    const retry = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
-+      version: fresh.body.version,
-+      priority: "low",
-+    });
-+    expect(retry.status).toBe(200);
-+    expect(retry.body.priority).toBe("low");
-+    expect(retry.body.version).toBe(3);
++    expect(current.status).toBe(200);
++    expect(current.body.priority).toBe("high");
++    expect(current.body.version).toBe(3);
 +  });
 +});
 +
@@ -64,14 +59,14 @@ index 56ae17c..32b3c68 100644
 2.56.1
 
 
-From 0bccfbba47112185d9e850b7e584729ab96a3639 Mon Sep 17 00:00:00 2001
+From 402f9990802af4f26950e3bd03c9c11798b483e9 Mon Sep 17 00:00:00 2001
 From: Param Harrison <paramanantham@live.com>
-Date: Sun, 6 Dec 2026 23:08:57 +0200
-Subject: [PATCH 2/2] fix(ILI-112): PATCH ignored the sent version, so a stale
- save overwrote newer changes
+Date: Mon, 7 Dec 2026 18:13:40 +0200
+Subject: [PATCH 2/2] fix(ILI-112): only save a PATCH when its version matches
+ the stored one, else 409
 
-The UPDATE now matches on id and version together. When no row matches,
-the route returns 409 and writes no outbox event.
+updateIssue ignored the version the client sent, so the UPDATE matched on id
+alone and a save based on an old copy overwrote a newer change.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
@@ -80,7 +75,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 25 insertions(+), 7 deletions(-)
 
 diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
-index 0c9ed60..10593e7 100644
+index 0c9ed60..af9d6a5 100644
 --- a/services/api/src/issues.ts
 +++ b/services/api/src/issues.ts
 @@ -136,17 +136,27 @@ function columnValue(field: keyof IssueChanges, changes: IssueChanges) {
@@ -89,15 +84,15 @@ index 0c9ed60..10593e7 100644
  
 -// Saves the changes and moves the issue to its next version.
 -export function updateIssue(db: Database, issue: Issue, changes: IssueChanges, now: Date) {
-+// Saves the changes and moves the issue to its next version, but only when the
-+// caller's version is still the stored one. Returns null when someone else saved first.
++// Saves the changes and moves the issue to its next version, but only when the stored
++// version is still the one the caller read. Returns null when someone saved first.
 +export function updateIssue(
 +  db: Database,
 +  issue: Issue,
 +  changes: IssueChanges,
-+  version: number,
++  expectedVersion: number,
 +  now: Date,
-+): Issue | null {
++) {
    const fields = (Object.keys(changes) as (keyof IssueChanges)[]).filter(
      (field) => field in COLUMNS && changes[field] !== undefined,
    );
@@ -112,13 +107,13 @@ index 0c9ed60..10593e7 100644
 +      `UPDATE issues SET ${[...sets, "version = version + 1", "updated_at = ?"].join(", ")}
 +       WHERE id = ? AND version = ?`,
 +    )
-+    .run(...values, now.toISOString(), issue.id, version);
++    .run(...values, now.toISOString(), issue.id, expectedVersion);
 +  if (result.changes === 0) return null;
    return findIssue(db, issue.workspaceId, issue.id) as Issue;
  }
  
 diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
-index 13b2218..272d427 100644
+index 13b2218..0186eec 100644
 --- a/services/api/src/routes/issues.ts
 +++ b/services/api/src/routes/issues.ts
 @@ -84,12 +84,20 @@ export const issueRoutes = new Hono<AppEnv>()
@@ -136,7 +131,7 @@ index 13b2218..272d427 100644
      })();
 +    if (!updated) {
 +      return context.json(
-+        { error: "someone else changed this issue first; load it again and retry" },
++        { error: "the issue changed since you loaded it; reload and try again" },
 +        409,
 +      );
 +    }

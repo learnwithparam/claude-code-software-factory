@@ -94,7 +94,7 @@ export const issueRoutes = new Hono<AppEnv>()
     })();
     if (!updated) {
       return context.json(
-        { error: "someone else changed this issue first; load it again and retry" },
+        { error: "the issue changed since you loaded it; reload and try again" },
         409,
       );
     }

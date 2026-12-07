@@ -136,15 +136,15 @@ function columnValue(field: keyof IssueChanges, changes: IssueChanges) {
   return value as string | number | null;
 }
 
-// Saves the changes and moves the issue to its next version, but only when the
-// caller's version is still the stored one. Returns null when someone else saved first.
+// Saves the changes and moves the issue to its next version, but only when the stored
+// version is still the one the caller read. Returns null when someone saved first.
 export function updateIssue(
   db: Database,
   issue: Issue,
   changes: IssueChanges,
-  version: number,
+  expectedVersion: number,
   now: Date,
-): Issue | null {
+) {
   const fields = (Object.keys(changes) as (keyof IssueChanges)[]).filter(
     (field) => field in COLUMNS && changes[field] !== undefined,
   );
@@ -155,7 +155,7 @@ export function updateIssue(
       `UPDATE issues SET ${[...sets, "version = version + 1", "updated_at = ?"].join(", ")}
        WHERE id = ? AND version = ?`,
     )
-    .run(...values, now.toISOString(), issue.id, version);
+    .run(...values, now.toISOString(), issue.id, expectedVersion);
   if (result.changes === 0) return null;
   return findIssue(db, issue.workspaceId, issue.id) as Issue;
 }

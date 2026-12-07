@@ -6,7 +6,6 @@
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Rule } from "../checks/lib/rule";
-import { runHoldout } from "./holdout";
 import { ROOT } from "./structure";
 
 export function checkFileFor(number: string): string | null {
@@ -79,6 +78,8 @@ if (import.meta.main) {
     process.exit(2);
   }
   if (/^ILI-\d+[a-z]?$/.test(number)) {
+    // Loaded here, so the checkpoint path works where verify.ts is copied without holdout.ts.
+    const { runHoldout } = await import("./holdout");
     const ticket = runHoldout(number, dir);
     if (!ticket.pass) console.log(ticket.output.trim());
     console.log(`HOLDOUT ${number} status=${ticket.pass ? "PASS" : "FAIL"}`);

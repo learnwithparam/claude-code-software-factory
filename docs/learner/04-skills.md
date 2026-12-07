@@ -95,8 +95,8 @@ You should see the test fail first, for each acceptance line, on an assertion:
 
 <!-- from: finished/recordings/skills/ILI-112/reproduce.md -->
 ```text
-(fail) two people change one issue (ILI-112) > AC-1: a change with an old version gets 409
-  expect(stale.status).toBe(409)  Expected: 409  Received: 200
+(fail) stale changes > AC-1: a change with an old version gets 409   Expected: 409  Received: 200
+(fail) stale changes > AC-2: the newer change is kept                 Expected: "urgent"  Received: "low"
  19 pass
  3 fail
 ```
@@ -106,7 +106,7 @@ Then two commits, the test on its own before the fix:
 <!-- from: finished/recordings/skills/ILI-112/reproduce-bug.patch -->
 ```text
 Subject: [PATCH 1/2] test(ILI-112): reproduce stale PATCH overwriting a newer
-Subject: [PATCH 2/2] fix(ILI-112): PATCH ignored the sent version, so a stale
+Subject: [PATCH 2/2] fix(ILI-112): only save a PATCH when its version matches
 ```
 
 ## Prove it
