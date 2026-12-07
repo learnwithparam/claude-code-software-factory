@@ -88,7 +88,17 @@ bun run risk services/api/src/migrations/001_issues_by_state.sql
 bun run verify 07
 ```
 
-The last line of the first command says `SDLC_GATES status=GREEN type=bug failed=`. On `checkpoint/06-subagents` the same ticket gives `status=RED` with `failed=holdout`. The risk command ends with `high`, because a change to the tables needs the most care. Every line of the verify check says `PASS`.
+The last line of the first command says `SDLC_GATES status=GREEN type=bug failed=`. The risk command ends with `high`, because a change to the tables needs the most care.
+
+Now see the gates catch the old bug. Put the sync worker back to its 06 code, run the bug gates, then put it back:
+
+```bash
+git checkout checkpoint/06-subagents -- services/sync-worker
+VERIFY_BASE=checkpoint/06-subagents verify/bug.sh ILI-102
+git checkout HEAD -- services/sync-worker
+```
+
+The middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. The test the fix added, `two-workers.test.ts`, sends 5 events where 3 were due. The gates stop there, before the hidden tests even run. Every line of the verify check says `PASS`.
 
 ## Stuck points
 

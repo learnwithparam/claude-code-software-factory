@@ -145,7 +145,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Each verify script is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::each change type is RED before and GREEN after its ticket` | planned |
 | Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::with no import rule, project references still stop web importing the api` | built |
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
-| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::bug.sh is RED on the 06 sync worker` | planned |
+| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
 | A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | planned |
 | A stale PR on ILI-115 and ILI-116 is rebased and re-verified | Deterministic Verification Gates | `factory/tests/run.test.ts::ILI-116 goes stale after ILI-115 merges and merges only on the new head` | planned |
 | The open PR limit holds online and offline, and a stale base is refused | Deterministic Verification Gates | `factory/tests/cli.test.ts::offline, three open runs refuse a fourth` | planned |
