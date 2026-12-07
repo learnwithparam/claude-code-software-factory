@@ -1,21 +1,24 @@
-// The factory at this checkpoint: a replay of ILI-107 must stop at a named stage or reach
-// draft_pr. A crash, or any other ending, fails the check. A replay never calls a model.
+// The factory at this checkpoint: a replay of ILI-107 must end the way this checkpoint expects.
+// At 08 it reaches draft_pr; before 08 it stops at the stage the walk doc names. No model runs.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { currentCheckpoint } from "../checkpoint";
+import { endingProblem } from "../factory-ending";
+import { ROOT } from "../structure";
+
 const replay = Bun.spawnSync(["bun", "bin/factory", "run", "ILI-107", "--replay"], {
+  cwd: ROOT,
   stdout: "pipe",
   stderr: "pipe",
   env: { ...process.env, CI: "1" },
 });
 const output = `${replay.stdout.toString()}${replay.stderr.toString()}`.trim();
 const last = output.split("\n").at(-1) ?? "";
-const named = /^stopped at [a-z][a-z0-9-]*: \S/.test(last);
-const finished = /^factory: ILI-107 reached draft_pr/.test(last);
-const expectedCode = finished ? 0 : 1;
-if ((named || finished) && replay.exitCode === expectedCode) {
-  console.log(`factory replay: ${last}`);
-  process.exit(0);
+const walkDoc = readFileSync(join(ROOT, "docs/checkpoint-walk.md"), "utf8");
+const problem = endingProblem(currentCheckpoint(ROOT), last, replay.exitCode, walkDoc);
+if (problem) {
+  console.log(`factory replay: ${problem}`);
+  console.log(output || "(no output)");
+  process.exit(1);
 }
-console.log("factory replay ended without naming a stage:");
-console.log(output || "(no output)");
-process.exit(1);
-
-export {};
+console.log(`factory replay: ${last}`);
