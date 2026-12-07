@@ -44,7 +44,7 @@ flowchart LR
   E[epic] --> X[split into tickets] --> T
 ```
 
-Anthropic calls this plan, validate, execute. Claude writes a plan file. A script checks it and names each error. Claude fixes them and runs the script again. Only then does the build start.
+Claude writes a plan file. A script checks it and names each error. Claude fixes them and runs the script again. Only then does the build start.
 
 Three habits make the spec good.
 
@@ -79,6 +79,24 @@ Now run `/clear` for a fresh session, and ask for the spec with your answers in 
 
 ```prompt
 Write the spec for ticket ILI-105 in .ai-sdlc/runs/ILI-105/spec.md, with ## Acceptance, ## Non-goals, ## Assumptions and a short ## Plan. Under Acceptance, copy each AC and end it with 'Test: <path>.test.ts'. The product owner answered: <paste your answers>. Write down anything else you had to guess under Assumptions. Keep it under 60 lines. Then run bun run check-spec on it and fix every problem it names.
+```
+
+Next, let a fresh pair of eyes read it. Run `/clear`, then ask for a critique that sees only the spec.
+
+```prompt
+Read only .ai-sdlc/runs/ILI-105/spec.md and .ai-sdlc/GLOSSARY.md. List what is vague, what is missing and what you would ask. Do not read code.
+```
+
+Fix what it finds, then run the factory. It stops after the spec and waits for you.
+
+```bash
+bun run factory ILI-105
+```
+
+The last line says `waiting for plan-approval (run again with --approve plan)`. Read the spec and its plan. Only then let the build start.
+
+```bash
+bun run factory ILI-105 --approve plan
 ```
 
 Last, the epic. Try it first, and watch the factory refuse.

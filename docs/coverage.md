@@ -130,8 +130,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A merge that keeps only one side is blocked | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a merge that keeps only one side is blocked, a plain merge is not` | built |
 | Every holdout scenario has a test with its name | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::a scenario with no test of the same name is named` | built |
 | ILI-105's scenarios each have a hidden test | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::every holdout scenario in this repo has a test of the same name` | built |
-| ILI-105 fails before and passes with its patch, at 03 | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-105 fails on this tree and passes with its reference patch` | planned |
-| The factory parks ILI-105 at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks ILI-105 at plan-approval` | planned |
+| ILI-105 fails its hidden tests at 03 for a named AC | Agent-Readable Specs and Plans | `checks/03-specs.ts::with its spec written, ILI-105 still fails its hidden tests here, for a named AC` | built |
+| The factory parks a run at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks a run at plan-approval until a human runs --approve plan` | built |
 | No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion` | planned |
 | Each of 15 risky calls exits 2 and adds one audit line, cd holdout included | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::cd holdout is blocked` | planned |
 | Base64 slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: base64 of the folder name gets past the guard` | built |

@@ -2,7 +2,7 @@
 // is written, the factory parks on one, and the ILI-106 epic is cut into tickets that ship alone.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { has, type Rule, read, run, runMainTest } from "./lib/rule";
+import { has, holdoutFailsOnAc, type Rule, read, run, runMainTest } from "./lib/rule";
 
 const BROKEN = "fixtures/specs/broken-spec.md";
 const SPEC = ".ai-sdlc/runs/ILI-105/spec.md";
@@ -87,6 +87,22 @@ const rules: Rule[] = [
       return blocked && runMainTest(dir, "factory/tests/blocked.test.ts", 2);
     },
     tryNext: "Add blocked_by: ILI-106a to ILI-106b and ILI-106c, then ask Claude to honor it",
+  },
+  {
+    says: "the factory parks a run at plan-approval until a human runs --approve plan",
+    kind: "behavioral",
+    test: (dir) => {
+      const filter = ["-t", "the plan gate pauses the run until --approve plan"];
+      return runMainTest(dir, "factory/tests/run.test.ts", 1, filter);
+    },
+    tryNext: "Ask Claude to stop the factory after spec until bun run factory <ID> --approve plan",
+  },
+  {
+    // Check step 38 proves the reference patch turns these same tests green on the start tree.
+    says: "with its spec written, ILI-105 still fails its hidden tests here, for a named AC",
+    kind: "behavioral",
+    test: (dir) => has(dir, SPEC) && holdoutFailsOnAc(dir, "ILI-105"),
+    tryNext: "Write the ILI-105 spec first; the inbox is built from it in a later ticket run",
   },
   {
     says: `${SCENARIOS} has a Given, When and Then for every ILI-105 AC`,

@@ -48,6 +48,14 @@ export function holdoutPasses(dir: string, id: string): boolean {
   return result.code === 0 && result.output.includes(`HOLDOUT ${id} status=PASS`);
 }
 
+// Main's hidden tests fail on the tree under test, and for a named AC, not a crash.
+export function holdoutFailsOnAc(dir: string, id: string): boolean {
+  const command = ["bun", join(ROOT, "scripts", "holdout.ts"), id, "--verbose", "--root", dir];
+  const result = run(ROOT, command);
+  const failed = result.output.includes(`HOLDOUT ${id} status=FAIL`);
+  return failed && /\(fail\)[^\n]*AC-\d+/.test(result.output);
+}
+
 // Test scaffolding that comes from main with the test that needs it.
 const SCAFFOLDING: Record<string, string[]> = {
   "factory/tests/run.test.ts": ["factory/tests/fixture.ts"],
