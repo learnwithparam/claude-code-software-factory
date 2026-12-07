@@ -79,6 +79,15 @@ export function listIssues(db: Database, workspaceId: string): Issue[] {
   return rows.map(issueFromRow);
 }
 
+// The names of the people in one workspace, by member id.
+export function memberNames(db: Database, workspaceId: string): Map<string, string> {
+  const rows = db.query("SELECT id, name FROM members WHERE workspace_id = ?").all(workspaceId) as {
+    id: string;
+    name: string;
+  }[];
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 // Finds an issue by its id or its key, such as ACME-1.
 export function findIssue(db: Database, workspaceId: string, idOrKey: string): Issue | null {
   const row = db

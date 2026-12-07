@@ -156,6 +156,57 @@ describe("filter", () => {
   });
 });
 
+async function exportCsv(app: ReturnType<typeof freshApp>["app"], who: string, query = "") {
+  const response = await app.request(`/api/issues/export.csv${query}`, {
+    headers: { authorization: `Bearer demo-${who}` },
+  });
+  return { status: response.status, headers: response.headers, text: await response.text() };
+}
+
+describe("csv export", () => {
+  test("AC-1: the header row is first and the assignee is a name", async () => {
+    const { app } = freshApp();
+    await call(app, "alice", "POST", "/api/issues", {
+      title: "Named",
+      assigneeId: "bob",
+      estimate: 3,
+    });
+    const result = await exportCsv(app, "alice");
+    expect(result.status).toBe(200);
+    expect(result.headers.get("content-type")).toContain("text/csv");
+    const lines = result.text.split("\r\n");
+    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
+    expect(lines).toContain("ACME-25,Named,backlog,none,Bob Diaz,3");
+  });
+
+  test("AC-2: only issues that match the filter are in the file", async () => {
+    const { app } = freshApp();
+    const filter = encodeURIComponent(JSON.stringify({ field: "state", op: "eq", value: "done" }));
+    const listed = (await call(app, "alice", "GET", `/api/issues?filter=${filter}`))
+      .body as Issue[];
+    const result = await exportCsv(app, "alice", `?filter=${filter}`);
+    const rows = result.text.split("\r\n").filter((line) => line !== "");
+    expect(listed.length).toBeGreaterThan(0);
+    expect(rows.length).toBe(listed.length + 1);
+    expect(rows.slice(1).every((row) => row.split(",")[2] === "done")).toBe(true);
+  });
+
+  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
+    const { app } = freshApp();
+    await call(app, "alice", "POST", "/api/issues", { title: 'a, "b"\nc' });
+    const result = await exportCsv(app, "alice");
+    expect(result.text).toContain('"a, ""b""\nc"');
+  });
+
+  test("AC-4: issues from another workspace never appear", async () => {
+    const { app } = freshApp();
+    const result = await exportCsv(app, "carol");
+    const rows = result.text.split("\r\n").filter((line) => line !== "");
+    expect(rows.length).toBe(9);
+    expect(rows.slice(1).every((row) => !row.startsWith("ACME-"))).toBe(true);
+  });
+});
+
 describe("outbox", () => {
   test("a change writes one outbox row per workspace webhook", async () => {
     const { app, db } = freshApp();
