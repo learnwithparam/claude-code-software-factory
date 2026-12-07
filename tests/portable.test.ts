@@ -14,6 +14,7 @@ const MAC_ONLY: { pattern: RegExp; why: string }[] = [
   { pattern: /\bpbcopy\b|\bpbpaste\b/, why: "the clipboard tools exist only on a Mac" },
   { pattern: /\bdate -j\b|\bstat -f\b/, why: "these flags exist only in BSD date and stat" },
   { pattern: /\[\s*["']open["']|^\s*open\s+(-a\b|https?:|\.|\/)/, why: "open starts a Mac app" },
+  { pattern: /\[\s*["']rsync["']/, why: "rsync is missing on many cloud and container images" },
 ];
 
 const CODE = /\.(ts|tsx|js|mjs|sh|json|toml|yml|yaml)$/;
