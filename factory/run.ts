@@ -524,6 +524,11 @@ function refreshBase(run: Run): RunEnd | null {
     };
     return parkRun(run, run.state.stage, park);
   }
+  return verifyAgain(run, "after the rebase");
+}
+
+// The gates run again on the head the approval will name. evidence.json then speaks for that head.
+function verifyAgain(run: Run, when: string): RunEnd | null {
   const verify = run.factory.workflow.stages.find((stage) => stage.kind === "verify");
   const evidence = verifyNow(run);
   if (typeof evidence === "string" || !verify) {
@@ -534,9 +539,9 @@ function refreshBase(run: Run): RunEnd | null {
     });
   }
   writeJson(join(run.runDir, verify.output), evidence);
-  run.log(`  ${evidence.line || `verify ${evidence.status}`} after the rebase`);
+  run.log(`  ${evidence.line || `verify ${evidence.status}`} ${when}`);
   if (evidence.status === "GREEN") return null;
-  const failure = `verify RED after the rebase: gate ${evidence.failed} failed`;
+  const failure = `verify RED ${when}: gate ${evidence.failed} failed`;
   return parkRun(run, verify.id, {
     failure,
     question: "What broke when the base moved?",
@@ -548,6 +553,11 @@ function pinMergeApproval(run: Run): RunEnd {
   const parked = refreshBase(run);
   if (parked) return parked;
   const head = headSha(run.options.workDir);
+  // A human may have rebased by hand since the last verify. Never pin a head the gates never saw.
+  if (readEvidence(run)?.head !== head) {
+    const red = verifyAgain(run, "on the new head");
+    if (red) return red;
+  }
   run.state.approvals = run.state.approvals.filter(
     (approval) => approval.gate !== "merge-approval",
   );
@@ -560,6 +570,25 @@ function pinMergeApproval(run: Run): RunEnd {
     state: run.state,
     code: 0,
   };
+}
+
+// The last word before a merge: the merge approval must name the commit the branch is at now.
+// Any commit after the approval, a rebase included, makes it stale until it is approved again.
+export function checkMerge(options: RunOptions): RunEnd {
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
+  const state = readState(runDir);
+  const approval = state?.approvals.find((given) => given.gate === "merge-approval");
+  const head = headSha(options.workDir);
+  if (!approval?.head) {
+    return { line: `refused: ${options.id} has no merge approval`, state, code: 1 };
+  }
+  if (approval.head !== head) {
+    const approved = approval.head.slice(0, 12);
+    const now = head.slice(0, 12);
+    const line = `stale: rebase and re-verify (approved at ${approved}, branch is at ${now})`;
+    return { line, state, code: 1 };
+  }
+  return { line: `factory: ${options.id} may merge at ${head.slice(0, 12)}`, state, code: 0 };
 }
 
 // steer: leave a hint that the next stage of a parked run reads when it resumes.

@@ -1,7 +1,7 @@
 // bin/factory: the factory's one command.
 //
 //   bin/factory run <ID> [--replay] [--finished] [--approve plan|merge]
-//                        [--open-pr] [--fresh] [--offline]
+//                        [--open-pr] [--fresh] [--offline] [--check-merge]
 //   bin/factory steer <ID> "<hint>"
 //   bin/factory board [--port 4100]
 //   bin/factory risk [paths...] [--base <ref>] [--claimed <tier>]
@@ -14,7 +14,7 @@ import { liveExecutor, replayExecutor } from "./executors";
 import { lineCounts } from "./git";
 import { RECORDINGS } from "./recordings";
 import { raise, rateChange } from "./risk";
-import { approveMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
+import { approveMerge, checkMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
 import { type HumanGate, parseRunState, TIERS, type Tier } from "./schema";
 import { BASE_TAG, makeWorkCopy } from "./workcopy";
 
@@ -152,7 +152,8 @@ async function runCommandLine(): Promise<never> {
   let end: RunEnd;
   try {
     const merging = approvals().includes("merge-approval") && !replay;
-    end = merging ? approveMerge(setup.options) : await runTicket(setup.options);
+    if (has("--check-merge")) end = checkMerge(setup.options);
+    else end = merging ? approveMerge(setup.options) : await runTicket(setup.options);
   } finally {
     setup.cleanup();
   }

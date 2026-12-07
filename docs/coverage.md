@@ -151,7 +151,10 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
 | The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
 | A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | planned |
-| A stale PR on ILI-115 and ILI-116 is rebased and re-verified | Deterministic Verification Gates | `factory/tests/run.test.ts::ILI-116 goes stale after ILI-115 merges and merges only on the new head` | planned |
+| ILI-116 goes stale when ILI-115 merges, and a conflict parks for a human | Deterministic Verification Gates | `factory/tests/stale.test.ts::ILI-116 goes stale when ILI-115 merges, and its conflict parks for a human` | built |
+| A hand rebase is verified again before the merge approval | Deterministic Verification Gates | `factory/tests/stale.test.ts::a hand rebase is verified again before approval, and its lint slip is caught` | built |
+| The merge approval is pinned to the head the gates saw | Deterministic Verification Gates | `factory/tests/stale.test.ts::once the slip is fixed, ILI-116 is approved at the head the gates saw` | built |
+| A merge at an old head is refused | Deterministic Verification Gates | `factory/tests/stale.test.ts::a commit after the merge approval makes it stale: rebase and re-verify` | built |
 | The open PR limit holds online and offline, and a stale base is refused | Deterministic Verification Gates | `factory/tests/cli.test.ts::offline, three open runs refuse a fourth` | planned |
 | The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |
 | The 07 page has the two-minute review drill | Deterministic Verification Gates | `tests/docs/lessons.test.ts::the 07 page has a two-minute review drill` | planned |
