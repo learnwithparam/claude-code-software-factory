@@ -1,6 +1,7 @@
 // The spec check: a machine reads spec.md and names every reason it is too weak to build from.
 // A spec needs Acceptance, Non-goals and Assumptions sections, and each AC the ticket lists needs
-// an acceptance line that names its test as "Test: <path>.test.ts", or <path>.spec.ts for a browser test. Empty means it passes.
+// an acceptance line that names its test as "Test: <path>.test.ts", or <path>.spec.ts for a
+// browser test. Empty means it passes.
 import { sectionLines, testsFromSpec } from "./pr-body";
 
 export const SPEC_SECTIONS = ["Acceptance", "Non-goals", "Assumptions"] as const;
