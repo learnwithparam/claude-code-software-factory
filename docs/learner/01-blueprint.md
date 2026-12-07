@@ -33,6 +33,10 @@ Two files in `.ai-sdlc/`:
 - `workflows.json` lists the stages: triage, spec, build, verify, review, pr. For each stage it names the file it reads, the file it writes, and the human gate where a person signs off.
 - `governance.json` rates every path by risk. For example, a secret file is high. A web page is medium. A doc is low. It also lists the paths no agent may touch, and the imports no layer may make.
 
+The factory board shows each run by stage. Here the recorded ILI-107 run waits for merge-approval.
+
+![The factory board with ILI-107 in the Done column](../images/factory-board.png)
+
 ## How it works
 
 ```mermaid

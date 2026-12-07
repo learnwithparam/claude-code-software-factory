@@ -27,6 +27,10 @@ A **boundary** is a rule the tools enforce, whatever the prompt says. Without on
 - `scripts/git/pre-commit`: refuses a commit with a key in it. `bun run hooks:install` turns it on.
 - A real guarded run saved in `finished/recordings/boundaries/ILI-102/`, with its audit line.
 
+ILI-101 is a ticket for this lesson. The board asks for the workspace, and the reply holds the signing secret.
+
+![The GET /api/workspaces reply with signingSecret marked](../images/fault-ili-101-secret.png)
+
 ## How it works
 
 ```mermaid

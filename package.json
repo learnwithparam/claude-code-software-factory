@@ -33,6 +33,7 @@
     "save-session": "bun scripts/save-session.ts",
     "plain-english": "bun scripts/plain-english.ts",
     "readable": "bun scripts/readable.ts",
+    "shots": "bun scripts/shots.ts",
     "api": "bun services/api/src/server.ts",
     "web": "bun run --cwd apps/web dev",
     "e2e": "playwright test -c e2e/playwright.config.ts"

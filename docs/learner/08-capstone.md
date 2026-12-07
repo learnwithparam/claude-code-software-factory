@@ -30,6 +30,10 @@ A **draft PR** is a pull request marked as not ready to merge. A trusted draft P
 - A run folder, `.ai-sdlc/runs/ILI-107/`, with every handoff file, every transcript, the gate result and the PR body.
 - A saved copy in `finished/recordings/ILI-107/`, so anyone can replay the run with no model.
 
+The factory board shows the recorded ILI-107 run. It is done and waits for a human at merge-approval.
+
+![The factory board with ILI-107 in the Done column](../images/factory-board.png)
+
 ## How it works
 
 ```mermaid

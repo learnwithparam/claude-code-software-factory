@@ -30,6 +30,10 @@ A **sub-agent** is a helper Claude starts with its own fresh context, its own to
 - `.claude/agents/reviewer.md`: reads one diff with fresh context and ends with `VERDICT: clean` or `VERDICT: blocking`. It also only reads.
 - In `.claude/settings.json`: `worktree.baseRef` set to `head`, so builders start from your commit, and `permissions.allow` for the few commands a builder runs.
 
+ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue, and it saves.
+
+![Gina, a guest, sees Saved. after she changes a priority](../images/fault-ili-106-guest-edit.png)
+
 ## How it works
 
 ```mermaid

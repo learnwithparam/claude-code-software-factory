@@ -31,6 +31,10 @@ A **gate** is a check that code runs, not the agent, and that always gives the s
 - The **pull request gate**: the import walls from `governance.json`, checked by Biome on the files the change touched, then lint and types.
 - `.claude/hooks/stop-gate.ts`: a Stop hook. Each time Claude is about to stop, it runs the fast tests. While they fail, Claude keeps working.
 
+ILI-115 is one of the tickets your gates check. After its reference patch, a saved view comes back from the api.
+
+![Alice's GET /api/views reply with the Urgent bugs view](../images/after-ili-115-views.png)
+
 ## How it works
 
 ```mermaid

@@ -35,6 +35,10 @@ Claude still loads the whole file first. Every session pays for it, even a sessi
 - `.ai-sdlc/CODING_STANDARDS.md` with a Rationalizations table: excuses an agent gives to cut a corner, and why each one is wrong.
 - Personal files kept out of git: CLAUDE.local.md for your own notes, and `.claude/settings.local.json` for your own settings.
 
+The rules file for browser tests says to check the board at 1440 and 375 wide. This is the board at 375 wide.
+
+![The iLinear board at 375 wide](../images/board-375.png)
+
 ## How it works
 
 ```mermaid

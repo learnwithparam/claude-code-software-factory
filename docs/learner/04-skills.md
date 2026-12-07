@@ -27,6 +27,10 @@ A **skill** is a `SKILL.md` file in `.claude/skills/<name>/` that holds the step
 - `.claude/skills/reproduce-bug/SKILL.md`: commits a failing test, then the fix, so git shows the order.
 - A real `/reproduce-bug ILI-112` run saved in `finished/recordings/skills/ILI-112/`.
 
+ILI-112 happens on this page. Two people change the priority of one issue, and one change is lost.
+
+![Issue ACME-3 with its priority field and two comments](../images/issue-with-comments.png)
+
 ## How it works
 
 ```mermaid

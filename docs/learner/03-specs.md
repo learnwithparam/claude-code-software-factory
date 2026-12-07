@@ -28,6 +28,10 @@ A **spec** is the contract between the person who wants a change and the agent t
 - The ILI-106 epic cut into three tickets: `backlog/ILI-106a.md`, `backlog/ILI-106b.md` and `backlog/ILI-106c.md`.
 - `holdout/ILI-105/scenarios.md`, written by the product owner. It says in plain words what the hidden tests prove.
 
+For example, this is Bob's inbox after the ILI-105 reference patch. Assigning an issue and naming him in a comment each made a notification.
+
+![Bob's GET /api/inbox reply with an assigned and a mentioned notification](../images/after-ili-105-inbox.png)
+
 ## How it works
 
 ```mermaid
