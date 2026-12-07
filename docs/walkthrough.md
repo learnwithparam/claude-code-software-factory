@@ -1,6 +1,6 @@
 # One ticket from issue to pull request
 
-This page follows one real run of the factory. The ticket is ILI-107: export the board's issues to a CSV file.
+This page follows one real run of the factory. Each board picture is drawn from that run's saved history. The ticket is ILI-107: export the board's issues to a CSV file.
 Every block below is copied from the saved run in `finished/recordings/ILI-107/`. A test checks each line, so the page cannot drift from the run.
 
 ```mermaid
@@ -43,6 +43,10 @@ Triage reads the ticket and the risk rules in `.ai-sdlc/governance.json`. It nam
     "Escaping: a cell that contains a comma, double quote, CR or LF is wrapped in double quotes, and inner double quotes are doubled (RFC 4180). Rows end with CRLF, and the header is the first row.",
 ```
 
+On the factory board, the run sits in Triage while the spec is written next.
+
+![The factory board after triage: ILI-107 in the Triage column](images/factory-step-triage.png)
+
 ## Spec writes spec.md
 
 The spec ties each check to the test that will prove it. Then the factory stops. A human in the loop reads the plan and runs `--approve plan` before any code is written.
@@ -54,6 +58,10 @@ The spec ties each check to the test that will prove it. Then the factory stops.
 - The cell text is not guarded against spreadsheet formulas (a title that starts with `=`). This is an open choice for a later ticket.
 ```
 
+The board moves the run to Needs you. It waits there until a person approves the plan.
+
+![The factory board after the spec: ILI-107 waits for plan approval in Needs you](images/factory-step-plan.png)
+
 ## Build writes build.md
 
 The builder works in its own branch. It writes the tests first and watches them fail. Then it writes the code. It also says where the code did not match the spec, and what it did about it.
@@ -63,6 +71,10 @@ The builder works in its own branch. It writes the tests first and watches them 
 Added `GET /api/issues/export.csv`. One test per AC in `services/api/tests/issues-export.test.ts`; each failed on an assertion (404) first, and all 4 pass now.
 - `parseFilter` lives in `routes/issues.ts`, not `src/filter.ts` as the spec says, so the export reuses it from there. `src/filter.ts` is unchanged.
 ```
+
+When the build is done, the run moves to Verifying. No person has to push it there.
+
+![The factory board after the build: ILI-107 in the Verifying column](images/factory-step-build.png)
 
 ## Verify writes evidence.json
 
@@ -99,7 +111,7 @@ verify GREEN on 8ff5d90e3313: fast-tests, pr-gate, holdout
 
 The factory stops here. Only a human merges.
 
-![The factory board after the run](images/factory-board.png)
+![The factory board at the end: ILI-107 in Done, waiting for a human to merge](images/factory-board.png)
 
 ## Where to go next
 

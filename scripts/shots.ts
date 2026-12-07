@@ -1,18 +1,22 @@
 // bun run shots: take the pictures in docs/images from the real app.
 // It is a tool for whoever keeps the course, not a step of bun run check.
 // It builds the board, starts the real api on a free port, and drives a headless browser.
-// The inbox and saved views pictures come from a scratch copy with the reference patches applied.
+// Every picture comes from a scratch copy of the start tree, where the planted faults still live.
+// The inbox and saved views pictures add the reference patches, which are cut against that tree.
 // SHOTS_PORT picks the api port. Without it, the system picks a free one.
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, type Page } from "@playwright/test";
-import { createBoard } from "../factory/board";
+import { createBoard, stateAfter } from "../factory/board";
+import type { RunState } from "../factory/schema";
 import { ROOT } from "./structure";
 import { exportTree } from "./tree-copy";
+import { BOARD_STEPS } from "./walkthrough-steps";
 
 const IMAGES = join(ROOT, "docs", "images");
+const START = "checkpoint/00-start";
 const WIDE = { width: 1440, height: 900 };
 const NARROW = { width: 375, height: 812 };
 // Flags that let Chromium start on a Linux box or in a container with no display.
@@ -258,12 +262,14 @@ async function viewsShot(browser: Browser, baseURL: string): Promise<void> {
 type Shot = (browser: Browser, baseURL: string) => Promise<void>;
 
 // The reference patches touch the same files, so each one gets its own scratch copy.
-async function patchedShot(browser: Browser, port: number, ticket: string, shot: Shot) {
-  const scratch = mkdtempSync(join(tmpdir(), `ilinear-${ticket}-`));
+async function treeShots(browser: Browser, port: number, ticket: string | null, shot: Shot) {
+  const scratch = mkdtempSync(join(tmpdir(), `ilinear-${ticket ?? "start"}-`));
   try {
-    exportTree("HEAD", scratch);
-    const patch = join(ROOT, "finished", "reference", `${ticket}.patch`);
-    mustRun(["git", "apply", patch], scratch);
+    exportTree(START, scratch);
+    if (ticket) {
+      const patch = join(ROOT, "finished", "reference", `${ticket}.patch`);
+      mustRun(["git", "apply", patch], scratch);
+    }
     const patched = await startApp(scratch, port);
     try {
       await shot(browser, patched.baseURL);
@@ -275,20 +281,23 @@ async function patchedShot(browser: Browser, port: number, ticket: string, shot:
   }
 }
 
-// The factory board, reading the recorded ILI-107 run from finished/recordings.
-async function factoryBoardShot(browser: Browser): Promise<void> {
+// The factory board at each step of the recorded ILI-107 run, drawn from that run's history.
+async function factoryBoardShots(browser: Browser): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "factory-board-"));
   const runFolder = join(root, ".ai-sdlc", "runs", "ILI-107");
   mkdirSync(runFolder, { recursive: true });
   const recorded = join(ROOT, "finished", "recordings", "ILI-107", "state.json");
-  copyFileSync(recorded, join(runFolder, "state.json"));
+  const final = JSON.parse(readFileSync(recorded, "utf8")) as RunState;
   const server = Bun.serve({ port: 0, fetch: createBoard(root).fetch });
   try {
     const page = await browser.newPage({ viewport: WIDE });
-    await page.goto(`http://127.0.0.1:${server.port}/`);
-    await page.getByText("ILI-107").waitFor();
-    // The board is one row of columns, so the picture keeps only that row.
-    await save(page, "factory-board.png", { x: 0, y: 0, width: WIDE.width, height: 230 });
+    for (const { step, image } of BOARD_STEPS) {
+      writeFileSync(join(runFolder, "state.json"), JSON.stringify(stateAfter(final, step)));
+      await page.goto(`http://127.0.0.1:${server.port}/`);
+      await page.getByText("ILI-107").waitFor();
+      // The board is one row of columns, so the picture keeps only that row.
+      await save(page, image, { x: 0, y: 0, width: WIDE.width, height: 230 });
+    }
     await page.close();
   } finally {
     server.stop(true);
@@ -301,19 +310,16 @@ async function main(): Promise<void> {
   const port = Number(process.env.SHOTS_PORT ?? (await freePort()));
   const browser = await chromium.launch({ headless: true, args: LAUNCH_FLAGS });
   try {
-    const app = await startApp(ROOT, port);
-    try {
-      await boardShots(browser, app.baseURL);
-      await issueShot(browser, app.baseURL);
-      await leakedSecretShot(browser, app.baseURL);
-      await guestEditShot(browser, app.baseURL);
-      await searchLeakShot(browser, app.baseURL);
-    } finally {
-      app.stop();
-    }
-    await patchedShot(browser, port, "ILI-105", inboxShot);
-    await patchedShot(browser, port, "ILI-115", viewsShot);
-    await factoryBoardShot(browser);
+    await treeShots(browser, port, null, async (shotBrowser, baseURL) => {
+      await boardShots(shotBrowser, baseURL);
+      await issueShot(shotBrowser, baseURL);
+      await leakedSecretShot(shotBrowser, baseURL);
+      await guestEditShot(shotBrowser, baseURL);
+      await searchLeakShot(shotBrowser, baseURL);
+    });
+    await treeShots(browser, port, "ILI-105", inboxShot);
+    await treeShots(browser, port, "ILI-115", viewsShot);
+    await factoryBoardShots(browser);
   } finally {
     await browser.close();
   }

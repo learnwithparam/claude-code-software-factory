@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { RUNS } from "./config";
 import { readState } from "./run";
-import type { RunState } from "./schema";
+import type { HumanGate, RunState } from "./schema";
 
 export const COLUMNS = ["Queued", "Triage", "Building", "Verifying", "Needs you", "Done"] as const;
 export type Column = (typeof COLUMNS)[number];
@@ -29,6 +29,25 @@ export function columnOf(state: RunState): Column {
   if (/verify|review|check|test/.test(state.stage)) return "Verifying";
   if (/build|fix|code|implement/.test(state.stage)) return "Building";
   return "Triage";
+}
+
+// A saved run as the board showed it right after one stage finished. The walkthrough draws each
+// step from the run's own history, so no state is typed by hand.
+export type Step = { after: string; next?: string; gate?: HumanGate };
+
+export function stateAfter(final: RunState, step: Step): RunState {
+  const index = final.history.findIndex((record) => record.stage === step.after);
+  if (index < 0) throw new Error(`${final.id} never finished ${step.after}`);
+  if (!step.next) return final;
+  const history = final.history.slice(0, index + 1);
+  const finishedAt = history[index].at;
+  const approvals = final.approvals.filter((approval) => approval.at <= finishedAt);
+  const base = { ...final, history, approvals, question: null, updatedAt: finishedAt };
+  if (step.gate) {
+    const reason = `waiting for ${step.gate}`;
+    return { ...base, state: "needs_human", stage: step.after, reason, resumeAt: step.next };
+  }
+  return { ...base, state: "running", stage: step.next, reason: "", resumeAt: null };
 }
 
 export function listRuns(runsRoot: string): BoardRun[] {

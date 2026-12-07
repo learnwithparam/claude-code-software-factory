@@ -1,9 +1,9 @@
 // The board reads run folders and puts each run in one column.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createBoard } from "../board";
+import { columnOf, createBoard, stateAfter } from "../board";
 import type { RunState } from "../schema";
 import { write } from "./fixture";
 
@@ -66,5 +66,33 @@ describe("board", () => {
   test("the page has the six columns", async () => {
     const page = await (await createBoard(root).request("/")).text();
     expect(page).toContain('["Queued","Triage","Building","Verifying","Needs you","Done"]');
+  });
+});
+
+describe("stateAfter draws a saved run one step at a time", () => {
+  const recorded = JSON.parse(
+    readFileSync(join(import.meta.dir, "../../finished/recordings/ILI-107/state.json"), "utf8"),
+  ) as RunState;
+
+  test("after triage the run is in the Triage column, working on the spec", () => {
+    const step = stateAfter(recorded, { after: "triage", next: "spec" });
+    expect(columnOf(step)).toBe("Triage");
+    expect(step.history.map((record) => record.stage)).toEqual(["triage"]);
+  });
+
+  test("after the spec it waits for plan approval, which is not yet given", () => {
+    const step = stateAfter(recorded, { after: "spec", next: "build", gate: "plan-approval" });
+    expect(columnOf(step)).toBe("Needs you");
+    expect(step.reason).toBe("waiting for plan-approval");
+    expect(step.approvals).toEqual([]);
+  });
+
+  test("after the build it is verifying, and the end is the saved run itself", () => {
+    expect(columnOf(stateAfter(recorded, { after: "build", next: "verify" }))).toBe("Verifying");
+    expect(stateAfter(recorded, { after: "pr" })).toBe(recorded);
+  });
+
+  test("a stage the run never finished is an error", () => {
+    expect(() => stateAfter(recorded, { after: "deploy" })).toThrow("never finished deploy");
   });
 });
