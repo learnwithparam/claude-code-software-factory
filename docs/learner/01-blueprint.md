@@ -71,6 +71,21 @@ Set up the factory blueprint for this repo. Read factory/schema.ts and the files
 Do not write gates.json yet.
 ```
 
+To see where this ends, run the finished factory in a second folder. It replays a saved run, so no model is called.
+
+```bash
+git worktree add ../factory-08 checkpoint/08-capstone
+cd ../factory-08 && bun install && bun run factory ILI-107 --replay
+```
+
+The last line it prints is the end state you build toward:
+
+```text
+factory: ILI-107 reached draft_pr (.ai-sdlc/replays/ILI-107)
+```
+
+Go back to your own folder for the rest of this lesson.
+
 Then ask where the factory stops now.
 
 ```prompt

@@ -123,6 +123,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The graph's end state for a failure is needs_human | Factory Blueprint | `factory/tests/schema.test.ts::the end state must be needs_human` | built |
 | Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns leaders fill in` | built |
 | The factory's work copy is a full tree with the checkpoint tags | Factory Blueprint | `factory/tests/workcopy.test.ts::the copy keeps recordings folders and the checkpoint tags, like a learner's clone` | built |
+| The 01 page shows the end state: the replay at 08 reaches draft_pr | Factory Blueprint | `tests/docs/replay-end-state.test.ts::the 01 page quotes the replay line that step 25 accepts at 08` | built |
 | The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions: spec, failing output, decisions` | built |
 | The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
 | Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |
