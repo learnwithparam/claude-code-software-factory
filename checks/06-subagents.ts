@@ -1,11 +1,15 @@
 // Checkpoint 06, Parallel Sub-Agents with Worktrees: a read-only planner and reviewer, builders
 // that each run in their own worktree from HEAD, and a real run that started builders at once.
 import { join } from "node:path";
-import { checkRecording } from "../factory/recordings";
-import { type Rule, read, readJson } from "./lib/rule";
+import { checkRecording, hashListed, readManifest } from "../factory/recordings";
+import { ROOT } from "../scripts/structure";
+import { type Rule, read, readJson, run } from "./lib/rule";
 import { events, type ToolCall, taskEnds, toolCalls, toolResults } from "./lib/transcript";
 
 const RUN = "subagents/ILI-106";
+const PORT = "subagents/ILI-104";
+// The only files the adversarial tester may read: what the change should do, and the change.
+const TESTER_INPUTS = ["spec.md", "diff.patch"];
 
 // A builder runs in the background and cannot ask, so these must be allowed before it starts.
 const BUILDER_COMMANDS = [
@@ -112,6 +116,30 @@ export function parallelBuildProblem(stream: string): string {
     reviewProblem(run, ticketOf(call)),
   ]);
   return problems.find(Boolean) ?? "";
+}
+
+// What the saved port run proves about the adversarial tester. Empty when it proves all of it,
+// else the first thing missing: one tester call, every file it read is the spec or the diff,
+// it changed no file with Edit, it wrote at least one test file, and its call ended cleanly.
+export function testerProblem(stream: string): string {
+  const list = events(stream);
+  const calls = toolCalls(list);
+  const tester = calls.find(
+    (call) => call.name === "Agent" && call.input.subagent_type === "adversarial-tester",
+  );
+  if (!tester) return "no adversarial-tester call";
+  const own = calls.filter((call) => call.parentId === tester.id);
+  const pathOf = (call: ToolCall) => String(call.input.file_path ?? "");
+  const reads = own.filter((call) => call.name === "Read").map(pathOf);
+  if (reads.length === 0) return "the tester read nothing";
+  const stray = reads.find((path) => !TESTER_INPUTS.some((name) => path.endsWith(`/${name}`)));
+  if (stray) return `the tester read ${stray}, not only the spec and the diff`;
+  if (own.some((call) => call.name === "Edit")) return "the tester edited a file";
+  const wrote = own.filter((call) => call.name === "Write").map(pathOf);
+  if (!wrote.some((path) => /(^|\/)tests?\/|\.test\.ts$/.test(path)))
+    return "the tester wrote no test";
+  const result = toolResults(list).get(tester.id);
+  return result && !result.isError ? "" : "the tester call has no clean result";
 }
 
 export const rules: Rule[] = [
@@ -222,6 +250,39 @@ export const rules: Rule[] = [
       return parallelBuildProblem(stream) === "";
     },
     tryNext: "Run the guided prompt in a fresh session, then save the run in finished/recordings",
+  },
+  {
+    says: "the engine has filter and parity is 1000/1000",
+    kind: "behavioral",
+    test: (dir) => {
+      const parity = run(dir, [
+        "bun",
+        join(ROOT, "scripts/parity.ts"),
+        "filter",
+        "--count",
+        "1000",
+        "--seed",
+        "20261212",
+        "--root",
+        dir,
+      ]);
+      return parity.code === 0 && parity.output.includes("PARITY filter 1000/1000");
+    },
+    tryNext:
+      "Run the ILI-104 port prompt: a builder ports packages/filter to crates/ilinear-engine",
+  },
+  {
+    says: `the ILI-104 run's adversarial tester read only the spec and the diff, and wrote tests`,
+    kind: "behavioral",
+    test: (dir) => {
+      const folder = join(dir, "finished/recordings");
+      if (!checkRecording(folder, `${PORT}/port-run.jsonl`).ok) return false;
+      const manifest = readManifest(folder);
+      const inputs = TESTER_INPUTS.map((name) => hashListed(folder, `${PORT}/${name}`, manifest));
+      if (inputs.some(Boolean)) return false;
+      return testerProblem(read(dir, `finished/recordings/${PORT}/port-run.jsonl`)) === "";
+    },
+    tryNext: "Run the ILI-104 port prompt with the adversarial tester, then save the run",
   },
 ];
 

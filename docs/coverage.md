@@ -155,7 +155,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | On a bug or security ticket the guard refuses an edit to an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
 | the merge-resolver merges and tests with no Write tool, and settings allow git merge | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the merge-resolver merges and tests with no Write tool, and settings allow git merge` | built |
 | the adversarial tester has no Edit tool and writes only new test files | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the adversarial tester has no Edit tool and writes only new test files` | built |
-| filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
+| filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | built |
+| The adversarial tester saw only the spec and the diff, and wrote tests | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the ILI-104 run's adversarial tester read only the spec and the diff, and wrote tests` | built |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |
 | A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | built |
 | security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |

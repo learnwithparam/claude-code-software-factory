@@ -43,6 +43,45 @@ fn no_command_exits_2_with_usage() {
 }
 
 #[test]
+fn filter_prints_the_matching_ids_in_order() {
+    let input = concat!(
+        r#"{"filter":{"field":"state","op":"eq","value":"done"},"#,
+        r#""issues":[{"id":"a","state":"done"},{"id":"b","state":"todo"},"#,
+        r#"{"id":"c","state":"done"}]}"#
+    );
+    let outcome = engine(&["filter"], input);
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+    assert_eq!(outcome.stdout, "{\"ids\":[\"a\",\"c\"]}\n");
+}
+
+#[test]
+fn filter_without_a_filter_exits_1() {
+    let outcome = engine(&["filter"], r#"{"issues":[]}"#);
+    assert_eq!(outcome.code, 1);
+    assert!(outcome.stderr.starts_with("bad input:"), "{}", outcome.stderr);
+}
+
+#[test]
+fn filter_takes_a_filter_nested_near_the_depth_limit() {
+    let levels = 495;
+    let filter = format!("{}{}", r#"{"and":["#.repeat(levels), "]}".repeat(levels));
+    let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"a"}}]}}"#);
+    let outcome = engine(&["filter"], &input);
+    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
+    assert_eq!(outcome.stdout, "{\"ids\":[\"a\"]}\n");
+}
+
+#[test]
+fn filter_nested_past_the_depth_limit_exits_1() {
+    let levels = 600;
+    let filter = format!("{}{}", r#"{"and":["#.repeat(levels), "]}".repeat(levels));
+    let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"a"}}]}}"#);
+    let outcome = engine(&["filter"], &input);
+    assert_eq!(outcome.code, 1);
+    assert!(outcome.stderr.starts_with("bad input:"), "{}", outcome.stderr);
+}
+
+#[test]
 fn commands_prints_the_table_as_json() {
     let outcome = engine(&["commands"], "");
     assert_eq!(outcome.code, 0);

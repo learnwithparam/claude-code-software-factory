@@ -87,11 +87,25 @@ Now start a fresh session and run the whole flow.
 Use the planner sub-agent to plan ILI-106a, ILI-106b and ILI-106c (see backlog/). Then start one builder sub-agent per ticket, all in the same turn so they run at once. When a builder finishes, save its branch diff to .ai-sdlc/runs/<id>/diff.patch and give the ticket id and that file to the reviewer sub-agent. Merge each branch whose verdict is clean, one at a time, then run bun run check.
 ```
 
+Next, port a package to Rust, and let a second sub-agent try to break the port.
+The adversarial tester never sees the code base. It gets only the spec and the diff.
+
+```prompt
+Port ILI-104 (see backlog/ILI-104.md). Use the builder sub-agent to port packages/filter to a filter command in crates/ilinear-engine. When it finishes, save its branch diff to .ai-sdlc/runs/ILI-104/diff.patch and write the ticket's acceptance lines to .ai-sdlc/runs/ILI-104/spec.md. Then give only those two files to the adversarial-tester sub-agent, and fix anything its tests find. Merge the branch, then run bun scripts/parity.ts filter --count 1000 --seed 20261212 and cargo test --manifest-path crates/ilinear-engine/Cargo.toml, and commit.
+```
+
+For example, in our run the tester found a real bug.
+A filter nested 101 levels deep failed in Rust but worked in TypeScript.
+The Rust parser stops at 128 levels of brackets, and each filter level adds more than one.
+The fix gave the engine its own limit of 1,000 levels.
+The saved run is in `finished/recordings/subagents/ILI-104/`.
+
 ## Prove it
 
 ```bash
 bun run verify 06
 bun run holdout ILI-106
+bun scripts/parity.ts filter --count 1000 --seed 20261212
 ```
 
 Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on the merged work. The saved run shows three builder calls in one turn and one verdict per ticket.
@@ -117,6 +131,7 @@ Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on
 - The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied. <!-- run: 06-subagents-naive.json#measures/agents_in_one_turn #measures/reviewer_calls #measures/permission_denials -->
 - The guided run started 3 builders in one turn. The reviewer gave 4 clean verdicts, one per ticket and one after a rebase. <!-- run: 06-subagents-guided.json#measures/builders_in_one_turn #measures/reviews -->
 - One ticket changes `db.ts`, a high risk file, so Claude held it and asked. After 1 human approval it merged, and all 18 check steps passed. <!-- run: 06-subagents-guided.json#measures/human_approvals #measures/check_steps_passed -->
+- The adversarial tester wrote 28 edge-case tests, and 1 found a real bug. After the fix, all 1000 parity queries matched. <!-- run: 06-subagents-ili104.json#measures/tester_tests #measures/tester_failures_found #measures/parity_matches -->
 - 6 calls were still denied, such as a `sed -i` the allow list does not cover. Claude used Edit instead. <!-- run: 06-subagents-guided.json#measures/permission_denials -->
 
 ## Where to go next
