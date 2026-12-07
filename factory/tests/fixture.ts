@@ -34,6 +34,7 @@ const VERIFY_SCRIPT = `#!/usr/bin/env bash
 if grep -q ready src/feature.txt 2>/dev/null; then
   echo "SDLC_GATES status=GREEN type=feature"
 else
+  echo "GATE fast-tests FAIL: src/feature.txt is not ready"
   echo "SDLC_GATES status=RED type=feature failed=fast-tests"
   exit 1
 fi

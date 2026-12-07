@@ -68,6 +68,9 @@ describe("runTicket", () => {
     ]);
     expect(read("round2/build.md")).toBe("built round 2\n");
     expect(JSON.parse(read("round1/evidence.json")).failed).toBe("fast-tests");
+    // The log says why the gate failed, not only which gate.
+    const why = "GATE fast-tests FAIL: src/feature.txt is not ready";
+    expect(read("round1/verify.log")).toContain(why);
   });
 
   test("a RED verify after two build rounds parks in needs_human with blocker.md", async () => {

@@ -20,7 +20,7 @@ import {
   type Stage,
 } from "./schema";
 import { checkSpec } from "./spec";
-import { type Evidence, runVerify } from "./verify";
+import { type Evidence, runVerify, VERIFY_LOG } from "./verify";
 
 export type RunOptions = {
   id: string;
@@ -264,6 +264,7 @@ function verifyNow(run: Run): Evidence | string {
     ticket: run.factory.ticket,
     gates,
     base: run.options.base,
+    logFile: join(run.runDir, VERIFY_LOG),
   });
 }
 
@@ -274,6 +275,7 @@ function runVerifyStage(run: Run, stage: Stage, round: number): Step {
   const diff = git(run.options.workDir, "diff", run.options.base, "HEAD").output;
   writeFileSync(join(run.runDir, CHANGE_DIFF), diff);
   keepRoundCopy(run, stage, round);
+  copyFileSync(join(run.runDir, VERIFY_LOG), join(run.runDir, `round${round}`, VERIFY_LOG));
   run.log(`  ${evidence.line || `verify ${evidence.status}`}`);
   return { outcome: evidence.status === "GREEN" ? "done" : "red" };
 }
