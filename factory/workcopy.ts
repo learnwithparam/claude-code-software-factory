@@ -14,7 +14,6 @@ const SKIPPED = new Set([
   "dist",
   "test-results",
   "playwright-report",
-  "recordings",
 ]);
 
 export const BASE_TAG = "factory-base";
@@ -46,6 +45,9 @@ export function makeWorkCopy(root: string, id: string, overlay?: string): string
   git(copy, "add", "-A");
   git(copy, "commit", "-q", "--allow-empty", "-m", "The repo before the factory run");
   git(copy, "tag", BASE_TAG);
+  // A learner's clone has the checkpoint tags, and some tests check out an older checkpoint.
+  // Outside git this does nothing.
+  git(copy, "fetch", "-q", "--no-tags", root, "refs/tags/checkpoint/*:refs/tags/checkpoint/*");
   git(copy, "checkout", "-q", "-b", `factory/${id}`);
   return copy;
 }
