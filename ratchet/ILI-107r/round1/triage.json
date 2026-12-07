@@ -1,0 +1,20 @@
+{
+  "id": "ILI-107r",
+  "type": "security",
+  "risk": "medium",
+  "files": [
+    "services/api/src/csv.ts",
+    "services/api/src/routes/issues.ts",
+    "services/api/tests/api.test.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Scope: the fix is a CSV-only change. The ' prefix is added to the title column of GET /api/issues/export.csv, or to every field in escapeField (services/api/src/csv.ts). Either way a title starting with = + - or @ reads as text. Chosen: fix in csv.ts escapeField, because it is the one place that writes CSV cells.",
+    "Other fields: only the title is prefixed (AC-1 names the title). Assignee names and keys are not prefixed, although an assignee name could start with one of the four characters.",
+    "Leading whitespace: a title that starts with a space or tab and then = + - or @ is not prefixed, because AC-1 says the title starts with the character.",
+    "Order with quoting: the ' goes first, then the existing quoting rule runs on the result. A prefixed title that also contains a comma, quote or new line is still quoted as before (AC-3 unchanged).",
+    "Plain titles: AC-2 means no change for any title that does not start with one of the four characters, so no other output bytes move.",
+    "Negative numbers: the estimate column is not a title, so a numeric value that starts with - is not prefixed.",
+    "Holdout: the hidden test in holdout/ILI-107r/ is not read, per repo rules. Its exact expectations are not known, so the assumptions above are the best reading of AC-1 and AC-2."
+  ]
+}

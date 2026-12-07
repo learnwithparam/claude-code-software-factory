@@ -1,0 +1,9 @@
+plan-approval: approved
+build      round 1  done
+  SDLC_GATES status=GREEN type=security failed=
+verify     round 1  done
+review     round 1  done
+  ui judge: advice written to judge.json
+  draft PR not opened (add --open-pr); the command is in pr-command.txt
+pr         round 1  done
+factory: ILI-107r reached draft_pr (.ai-sdlc/runs/ILI-107r)

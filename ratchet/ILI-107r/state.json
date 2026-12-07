@@ -1,0 +1,69 @@
+{
+  "id": "ILI-107r",
+  "state": "draft_pr",
+  "stage": "pr",
+  "reason": "waiting for merge-approval",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 1,
+    "verify": 1,
+    "review": 1,
+    "pr": 1
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "c888f47d-fcfb-4187-8a19-48a6e2f9b9f3",
+      "at": "2026-12-07T22:21:00.536Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "afa2b96c-3257-478f-bf9f-5dfc2fc96646",
+      "at": "2026-12-07T22:21:58.520Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "22fe5558-4f0d-4976-9718-b7d0b44094fb",
+      "at": "2026-12-07T22:23:56.525Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T22:24:44.794Z"
+    },
+    {
+      "stage": "review",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "c05ea840-b058-4e28-bbc7-08986870967f",
+      "at": "2026-12-07T22:25:49.525Z"
+    },
+    {
+      "stage": "pr",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T22:26:51.769Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "3ef9e76b9c759a8fce5fd3d5e8382710530bfcfa",
+      "at": "2026-12-07T22:22:31.734Z"
+    }
+  ],
+  "resumeAt": null,
+  "question": null,
+  "updatedAt": "2026-12-07T22:26:51.769Z"
+}

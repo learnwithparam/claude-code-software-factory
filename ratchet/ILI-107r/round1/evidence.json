@@ -1,0 +1,26 @@
+{
+  "ticket": "ILI-107r",
+  "type": "security",
+  "status": "GREEN",
+  "failed": "",
+  "gates": [
+    "test-lock",
+    "fast-tests",
+    "pr-gate",
+    "holdout"
+  ],
+  "script": "verify/security.sh",
+  "line": "SDLC_GATES status=GREEN type=security failed=",
+  "base": "9c17890a9f65f49e0c805c86fa72f8e2a9ff0b1f",
+  "head": "d505b768cff090b5348f9bf9ab2f670f594338ff",
+  "files": [
+    "apps/web/src/api.ts",
+    "apps/web/src/pages/Board.tsx",
+    "services/api/src/csv.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/routes/issues.ts",
+    "services/api/tests/api.test.ts",
+    "services/api/tests/csv-formula.test.ts"
+  ],
+  "at": "2026-12-07T22:24:44.791Z"
+}

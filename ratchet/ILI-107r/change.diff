@@ -1,0 +1,263 @@
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 99e2cd1..c166d99 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -60,6 +60,27 @@ export async function fetchIssues(): Promise<Issue[]> {
+   return listFrom<Issue>(await call("/issues"), "issues");
+ }
+ 
++// Downloads the issues as a CSV file. The board has no filter yet, so a filter is optional.
++export async function downloadIssuesCsv(filter?: string): Promise<void> {
++  const query = filter ? `?filter=${encodeURIComponent(filter)}` : "";
++  const response = await fetch(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer ${savedToken() ?? ""}` },
++  });
++  if (!response.ok) {
++    const body = await response.json().catch(() => ({}));
++    throw new ApiError(
++      response.status,
++      typeof body?.error === "string" ? body.error : "export failed",
++    );
++  }
++  const url = URL.createObjectURL(await response.blob());
++  const link = document.createElement("a");
++  link.href = url;
++  link.download = "issues.csv";
++  link.click();
++  URL.revokeObjectURL(url);
++}
++
+ export async function fetchIssue(id: string): Promise<IssueWithComments> {
+   const body = await call<Record<string, unknown>>(`/issues/${encodeURIComponent(id)}`);
+   const issue = oneFrom<Issue>(body, "issue");
+diff --git a/apps/web/src/pages/Board.tsx b/apps/web/src/pages/Board.tsx
+index 61bab6f..0feac53 100644
+--- a/apps/web/src/pages/Board.tsx
++++ b/apps/web/src/pages/Board.tsx
+@@ -1,5 +1,5 @@
+ // The board: every issue in the workspace, in one column per state.
+-import { fetchIssues, fetchMembers } from "../api";
++import { downloadIssuesCsv, fetchIssues, fetchMembers } from "../api";
+ import { useLoad } from "../hooks";
+ import { priorityRank, STATES } from "../labels";
+ import { Avatar } from "../parts/Avatar";
+@@ -40,6 +40,9 @@ export function Board() {
+         <p className="count" data-testid="issue-count">
+           {count}
+         </p>
++        <button type="button" className="export" onClick={() => void downloadIssuesCsv()}>
++          Export CSV
++        </button>
+       </header>
+       <div className="columns">
+         {STATES.map((column) => (
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..5f8fe02
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,13 @@
++// Builds CSV text: quotes a field only when it needs it and ends every row with CRLF.
++export function escapeField(value: string): string {
++  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
++}
++
++// Puts a ' in front of text that a spreadsheet would run as a formula.
++export function guardFormula(value: string): string {
++  return /^[=+\-@]/.test(value) ? `'${value}` : value;
++}
++
++export function toCsv(rows: string[][]): string {
++  return rows.map((row) => `${row.map(escapeField).join(",")}\r\n`).join("");
++}
+diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
+index af9d6a5..1ab1776 100644
+--- a/services/api/src/issues.ts
++++ b/services/api/src/issues.ts
+@@ -79,6 +79,15 @@ export function listIssues(db: Database, workspaceId: string): Issue[] {
+   return rows.map(issueFromRow);
+ }
+ 
++// Maps each member id of the workspace to the member's name.
++export function memberNames(db: Database, workspaceId: string): Map<string, string> {
++  const rows = db.query("SELECT id, name FROM members WHERE workspace_id = ?").all(workspaceId) as {
++    id: string;
++    name: string;
++  }[];
++  return new Map(rows.map((row) => [row.id, row.name]));
++}
++
+ // Finds an issue by its id or its key, such as ACME-1.
+ export function findIssue(db: Database, workspaceId: string, idOrKey: string): Issue | null {
+   const row = db
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..1d54b5e 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -2,6 +2,7 @@
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { guardFormula, toCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -10,6 +11,7 @@ import {
+   findIssue,
+   listComments,
+   listIssues,
++  memberNames,
+   updateIssue,
+ } from "../issues";
+ import { enqueueEvent } from "../outbox";
+@@ -59,6 +61,30 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const workspaceId = context.get("member").workspaceId;
++    const filter = parsed.filter;
++    const issues = listIssues(db, workspaceId).filter((issue) => !filter || matches(issue, filter));
++    const names = memberNames(db, workspaceId);
++    const rows = issues.map((issue) => [
++      issue.key,
++      guardFormula(issue.title),
++      issue.state,
++      issue.priority,
++      names.get(issue.assigneeId ?? "") ?? "",
++      issue.estimate === null ? "" : String(issue.estimate),
++    ]);
++    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
++    return new Response(toCsv([header, ...rows]), {
++      headers: {
++        "content-type": "text/csv; charset=utf-8",
++        "content-disposition": 'attachment; filename="issues.csv"',
++      },
++    });
++  })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
+index fed3143..75596fa 100644
+--- a/services/api/tests/api.test.ts
++++ b/services/api/tests/api.test.ts
+@@ -156,6 +156,77 @@ describe("filter", () => {
+   });
+ });
+ 
++async function exportCsv(app: ReturnType<typeof freshApp>["app"], who: string, query = "") {
++  const response = await app.request(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer demo-${who}` },
++  });
++  return { response, text: await response.text() };
++}
++
++function filterQuery(filter: unknown) {
++  return `?filter=${encodeURIComponent(JSON.stringify(filter))}`;
++}
++
++describe("csv export", () => {
++  test("AC-1: the header row and the assignee name", async () => {
++    const { app } = freshApp();
++    const { response, text } = await exportCsv(app, "alice");
++    expect(response.status).toBe(200);
++    expect(response.headers.get("content-type")).toContain("text/csv");
++    expect(response.headers.get("content-disposition")).toBe('attachment; filename="issues.csv"');
++    const lines = text.split("\r\n");
++    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
++    expect(lines.at(-1)).toBe("");
++    const people = ["Alice Park", "Bob Diaz", "Gina Rossi"];
++    expect(lines.slice(1).some((line) => people.some((name) => line.includes(`,${name},`)))).toBe(
++      true,
++    );
++    expect(text).not.toContain("mem-");
++  });
++
++  test("AC-2: only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const filter = { field: "state", op: "eq", value: "done" };
++    const issues = (
++      (await call(app, "alice", "GET", `/api/issues${filterQuery(filter)}`)).body as Issue[]
++    ).map((issue) => issue.key);
++    const { text } = await exportCsv(app, "alice", filterQuery(filter));
++    const keys = text
++      .split("\r\n")
++      .slice(1, -1)
++      .map((line) => line.split(",")[0]);
++    expect(issues.length).toBeGreaterThan(0);
++    expect(keys).toEqual(issues);
++    expect(keys.length).toBeLessThan(24);
++  });
++
++  test("AC-2: a bad filter gets 400", async () => {
++    const { app } = freshApp();
++    const { response } = await exportCsv(app, "alice", "?filter=nope");
++    expect(response.status).toBe(400);
++  });
++
++  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
++    const { app } = freshApp();
++    const title = 'Fix "login", then\nretry';
++    await call(app, "bob", "POST", "/api/issues", { title });
++    const { text } = await exportCsv(app, "alice");
++    expect(text).toContain('"Fix ""login"", then\nretry"');
++  });
++
++  test("AC-4: issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const { text } = await exportCsv(app, "carol");
++    const keys = text
++      .split("\r\n")
++      .slice(1, -1)
++      .map((line) => line.split(",")[0]);
++    expect(keys.length).toBe(8);
++    expect(keys.every((key) => key.startsWith("GLOBEX-") || !key.startsWith("ACME-"))).toBe(true);
++    expect(text).not.toContain("ACME-");
++  });
++});
++
+ describe("outbox", () => {
+   test("a change writes one outbox row per workspace webhook", async () => {
+     const { app, db } = freshApp();
+diff --git a/services/api/tests/csv-formula.test.ts b/services/api/tests/csv-formula.test.ts
+new file mode 100644
+index 0000000..ad15420
+--- /dev/null
++++ b/services/api/tests/csv-formula.test.ts
+@@ -0,0 +1,32 @@
++// ILI-107r: a title that starts like a spreadsheet formula must export as text.
++import { describe, expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++async function exportWithTitle(title: string) {
++  const { app } = freshApp();
++  await call(app, "bob", "POST", "/api/issues", { title });
++  const response = await app.request("/api/issues/export.csv", {
++    headers: { authorization: "Bearer demo-alice" },
++  });
++  return (await response.text()).split("\r\n");
++}
++
++describe("csv formula guard", () => {
++  for (const lead of ["=", "+", "-", "@"]) {
++    test(`AC-1: a title that starts with ${lead} gets a ' in front`, async () => {
++      const lines = await exportWithTitle(`${lead}SUM(1)x`);
++      expect(lines.some((line) => line.includes(`,'${lead}SUM(1)x,`))).toBe(true);
++    });
++  }
++
++  test("AC-1: a prefixed title with a comma is prefixed and then quoted", async () => {
++    const lines = await exportWithTitle("=1,2");
++    expect(lines.some((line) => line.includes(`,"'=1,2",`))).toBe(true);
++  });
++
++  test("AC-2: a plain title is exported as it is", async () => {
++    const lines = await exportWithTitle("Plain title a-b");
++    expect(lines.some((line) => line.includes(",Plain title a-b,"))).toBe(true);
++    expect(lines.some((line) => line.includes("'Plain"))).toBe(false);
++  });
++});
