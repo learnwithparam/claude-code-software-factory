@@ -54,6 +54,10 @@ Three habits make the spec good.
 
 ## Build it
 
+Claude reads the ILI-105 spec, runs the spec check and tests each claim against the code.
+
+![Claude checks a spec](../recordings/03-specs.gif)
+
 First, the interview. Open a session in plan mode with Shift+Tab, so Claude reads but changes nothing.
 
 ```prompt

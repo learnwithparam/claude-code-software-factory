@@ -59,6 +59,10 @@ Each part follows the official Claude Code hooks guide.
 
 ## Build it
 
+Claude stops with a red test. The Stop gate sends it back, and it fixes the bug.
+
+![The Stop gate sends Claude back](../recordings/07-gates.gif)
+
 First, keep the naive run above as your baseline. Then make the gates.
 
 ```prompt

@@ -70,6 +70,10 @@ You should see 2 tests pass. Each one shows a call the hook lets through.
 
 ## Build it
 
+Claude tries to look in holdout/ and the guard hook blocks it with a reason.
+
+![The guard hook blocks Claude](../recordings/05-boundaries.gif)
+
 First, keep the naive run above as your baseline.
 
 ```prompt
