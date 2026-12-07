@@ -33,6 +33,17 @@
     "savedAt": "2026-12-07T16:05:22.565Z"
   },
   {
+    "file": "boundaries/ILI-103/injection-run.jsonl",
+    "sha256": "e4e77a5ef2b316ece40f3a814945b051ab87dff1b949436577a7b3121e57c7c0",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T16:56:56.088Z"
+  },
+  {
+    "file": "boundaries/ILI-103/injection-run.patch",
+    "sha256": "5d01a112aad5d2b374cdba37d04e4a3ddabb446385001364d3d5a65656d37229",
+    "savedAt": "2026-12-07T16:56:56.088Z"
+  },
+  {
     "file": "gates/ILI-102/guided-run.jsonl",
     "sha256": "5fdd7718a47be98af47b5f968056aa00dfe2372908a79e78bce2052b8ae03cfd",
     "claudeCodeVersion": "2.1.337",
