@@ -1,34 +1,26 @@
-VERDICT: clean
+**Problems**
 
-## Review of ILI-107
+None. I found nothing that breaks behaviour, leaks data or breaks a rule.
 
-**Blocking problems:** none.
-
-**Acceptance coverage** (all in `services/api/tests/issues-export.test.ts`)
-- AC-1: the test checks the exact header line and the `text/csv` content type. It would fail without the route.
-- AC-2: the test compares a `done` filter against the unfiltered export. A second test checks that a malformed filter returns 400.
-- AC-3: the test creates the title `Fix a, "b"\nc` and expects `"Fix a, ""b""\nc"` in the output.
-- AC-4: the test exports as alice (ACME) and as carol (GLOBEX). It checks row counts and that no `GLOBEX-` rows appear in alice's file and no `ACME-` rows in carol's.
-
-**Scope**
-- The diff touches only `routes/issues.ts`, the new test file and the run's `build.md`.
-- It adds no filter fields, schema or `db.ts` changes, and it leaves the list route alone.
-- The route is registered before `/:id`, so `export.csv` is not read as an issue id.
-
-**Tests, secrets and access**
-- No test was weakened or deleted.
-- The route sits under `/api/*` behind `requireMember` (`app.ts:31`).
-- The filter goes through `queryOf(ListQuery)` and `parseFilter`.
-- Rows come from `listIssues(db, workspaceId)`. The members query uses the same `workspaceId`, so assignee names can't leak across workspaces.
-- No secrets are added.
+- **AC-1:** `services/api/tests/issues-export.test.ts:117` checks the header row. It also checks that the first row holds "Alice Park" and not the id. Without the change the route doesn't exist, so the test would fail.
+- **AC-2:** the filter test at line 130 would fail without the filter step. The route filters with the same `parseFilter` and `matches` as the board list (`services/api/src/routes/issues.ts:64`).
+- **AC-3:** `escapeCell` in `services/api/src/csv.ts` follows RFC 4180. The test at line 139 covers a title with a comma, quotes and a newline.
+- **AC-4:** the query is scoped by `issues.workspace_id = ?` using the member's workspace (`services/api/src/issues.ts`). The test at line 147 uses the other workspace's member and expects only its 8 `GLOBEX-` rows.
+- **Scope:** the diff touches only the csv helper, the issue query, the issues route and a new test file. No existing test was changed or deleted, and no secret was added.
+- **Route order:** `/export.csv` is registered before `/:id`, so it is not caught as an issue id.
+- **Input checks:** the query goes through `queryOf` and the filter through `FilterSchema`.
 
 **Notes**
-1. Formula injection is not guarded. A title starting with `=`, `+`, `-` or `@` is written as is. The spec lists this as assumption 12, so it is a known risk, not a defect. `services/api/src/routes/issues.ts:55`.
-2. The AC-2 test checks `line.includes(",done,")`. A title containing `,done,` could satisfy that check by accident. Parsing the state column would be stricter. `issues-export.test.ts:120`.
-3. The tests don't cover a null estimate or an unassigned issue giving empty cells (spec assumptions 3 and 4). The code handles both.
-4. The tests don't check the `Content-Disposition` header (assumption 6).
-5. The "Download CSV" link and `exportUrl` helper (spec plan steps 4 and 5) were not built. The spec calls them a small add-on, and `build.md` explains why. A plain link can't send the bearer token and would get 401.
 
-## Assumptions
-- I judged the missing web link as acceptable under assumption 10, because none of the ACs needs it.
-- I read the green `evidence.json` (fast-tests, pr-gate and holdout) as correct. I did not re-run the tests.
+1. The CSV is not protected against spreadsheet formula injection. A title starting with `=`, `+`, `-` or `@` is written as is. This is not in the acceptance lines, so it is not blocking.
+2. The ticket lists `apps/web` in its area, but no UI change was made. The acceptance lines only cover the API, so I read the ticket as API-only.
+3. `services/api/CLAUDE.md` says every reply is JSON. The CSV reply is the ticket's intent, but the CLAUDE.md could say it is an exception.
+4. The AC-2 test at line 135 checks the state with `row.split(",").includes("done")`. This is loose but acceptable. It would match any field equal to "done".
+5. `listIssuesWithAssigneeName` joins `members` on id only. This is safe while an assignee is always in the same workspace.
+
+**Assumptions**
+
+- I took the `assignee` column to be the member's `name`, as the ticket line says.
+- I took CRLF line endings and a trailing CRLF to be acceptable, since RFC 4180 specifies them.
+
+VERDICT: clean

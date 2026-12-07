@@ -130,7 +130,7 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 - The factory run used 4 fresh sessions, one per agent stage, and stopped for a human 1 time, at the plan. <!-- run: 08-capstone-guided.json#measures/agent_stage_sessions #measures/plan_stops_for_a_human -->
 - Verify was GREEN in 1 round, with fast-tests, pr-gate and holdout. The hidden tests fail on main and pass after the change. <!-- run: 08-capstone-guided.json#measures/verify_rounds -->
 - The reviewer read the diff, gave a clean verdict and left 5 notes. The PR body passed its check, with 12 assumptions carried from the spec. <!-- run: 08-capstone-guided.json#measures/review_notes #measures/assumptions_in_spec -->
-- All 4 stages together took 59 turns and changed 3 files. 1 call was denied: a shell loop in triage. <!-- run: 08-capstone-guided.json#measures/agent_stage_sessions #measures/turns_all_stages #measures/files_changed #measures/permission_denials -->
+- All 4 stages together took 68 turns and changed 4 files. 2 calls were denied, both in triage: a chain of shell commands, and a risk command that triage may not run. <!-- run: 08-capstone-guided.json#measures/agent_stage_sessions #measures/turns_all_stages #measures/files_changed #measures/permission_denials -->
 
 ## Where to go next
 

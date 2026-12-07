@@ -25,7 +25,7 @@ A lead wants to paste issue lists into a spreadsheet. The ticket names four chec
 
 <!-- from: finished/recordings/ILI-107/ticket.md -->
 ```text
-- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate
+- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate. The assignee column holds the person's name, not their id
 - AC-2: Only issues that match the filter are in the file
 - AC-3: Commas, quotes and new lines inside a title are escaped
 - AC-4: Issues from another workspace never appear
@@ -33,14 +33,14 @@ A lead wants to paste issue lists into a spreadsheet. The ticket names four chec
 
 ## Triage writes triage.json
 
-Triage reads the ticket and the risk rules in `.ai-sdlc/governance.json`. It names the type, the risk and the files. It also lists what the ticket leaves open. No person can answer during the run, so it writes its best guess for each one.
+Triage reads the ticket and the risk rules in `.ai-sdlc/governance.json`. It names the type, the risk and the files. It also lists what the ticket leaves open. No person can answer during the run, so it writes its best guess for each one, as an assumption. For example, it guessed the assignee column shows a name, not an id.
 
 <!-- from: finished/recordings/ILI-107/triage.json -->
 ```json
   "type": "feature",
   "risk": "medium",
-    "Should the line endings be CRLF (RFC 4180) or LF, and what filename should Content-Disposition give (for example issues.csv)?",
-    "A null estimate gives an empty cell, not 0.",
+    "Assignee: the assignee column is the member's name from the members table, joined by assignee_id. A null assignee gives an empty cell.",
+    "Escaping: a cell that contains a comma, double quote, CR or LF is wrapped in double quotes, and inner double quotes are doubled (RFC 4180). Rows end with CRLF, and the header is the first row.",
 ```
 
 ## Spec writes spec.md
@@ -49,19 +49,19 @@ The spec ties each check to the test that will prove it. Then the factory stops.
 
 <!-- from: finished/recordings/ILI-107/spec.md -->
 ```markdown
-- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate. Test: services/api/tests/issues-export.test.ts
+- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate. The assignee column holds the person's name, not their id. Test: services/api/tests/issues-export.test.ts
 - AC-4: Issues from another workspace never appear. Test: services/api/tests/issues-export.test.ts
-12. Spreadsheet formula injection is not guarded. A title starting with `=` is written as is. It is a risk to flag in review, not part of the ACs.
+- The cell text is not guarded against spreadsheet formulas (a title that starts with `=`). This is an open choice for a later ticket.
 ```
 
 ## Build writes build.md
 
-The builder works in its own branch. It writes the tests first and watches them fail. Then it writes the code. It also says what it chose not to build, and why.
+The builder works in its own branch. It writes the tests first and watches them fail. Then it writes the code. It also says where the code did not match the spec, and what it did about it.
 
 <!-- from: finished/recordings/ILI-107/build.md -->
 ```markdown
-- Added `services/api/tests/issues-export.test.ts` with one test per AC, plus a malformed-filter test. All five failed on assertions before the code, and pass now.
-- Formula injection (a title starting with `=`) is not guarded, as spec assumption 12 says.
+Added `GET /api/issues/export.csv`. One test per AC in `services/api/tests/issues-export.test.ts`; each failed on an assertion (404) first, and all 4 pass now.
+- `parseFilter` lives in `routes/issues.ts`, not `src/filter.ts` as the spec says, so the export reuses it from there. `src/filter.ts` is unchanged.
 ```
 
 ## Verify writes evidence.json
@@ -76,12 +76,12 @@ Claude does not decide if the work passes. A script does. `verify/feature.sh` ru
 
 ## Review writes review.md
 
-A fresh session reads only the spec and the diff. It looks for what the tests miss. Here it passed the change, but it named the formula risk.
+A fresh session reads only the spec and the diff. It looks for what the tests miss. Here it passed the change, but it named the formula risk that the spec had left open.
 
 <!-- from: finished/recordings/ILI-107/review.md -->
 ```markdown
+1. The CSV is not protected against spreadsheet formula injection. A title starting with `=`, `+`, `-` or `@` is written as is. This is not in the acceptance lines, so it is not blocking.
 VERDICT: clean
-1. Formula injection is not guarded. A title starting with `=`, `+`, `-` or `@` is written as is. The spec lists this as assumption 12, so it is a known risk, not a defect. `services/api/src/routes/issues.ts:55`.
 ```
 
 That note becomes a new ticket, ILI-107r, with its own hidden test. The next run must pass both. That is the ratchet: each gap a review finds becomes a check that stays.
@@ -94,7 +94,7 @@ The last stage opens a draft pull request. Its body maps each check to its test,
 ```markdown
 | AC-1 | `services/api/tests/issues-export.test.ts` | pass |
 | AC-4 | `services/api/tests/issues-export.test.ts` | pass |
-verify GREEN on 79297244d590: fast-tests, pr-gate, holdout
+verify GREEN on 8ff5d90e3313: fast-tests, pr-gate, holdout
 ```
 
 The factory stops here. Only a human merges.

@@ -1,17 +1,20 @@
 # ILI-107 build
 
-## Done
+Added `GET /api/issues/export.csv`. One test per AC in `services/api/tests/issues-export.test.ts`; each failed on an assertion (404) first, and all 4 pass now.
 
-- Added `GET /api/issues/export.csv` in `services/api/src/routes/issues.ts`, registered before `/:id`. It reuses `parseFilter`, `listIssues` and `matches`. It adds `csvField` and `toCsv` (RFC 4180, CRLF) in the same file.
-- Added `services/api/tests/issues-export.test.ts` with one test per AC, plus a malformed-filter test. All five failed on assertions before the code, and pass now.
-- `bun run check`: all 18 passed.
+## Changes
+
+- `services/api/src/csv.ts`: `escapeCell` and `buildCsv` (RFC 4180, CRLF rows).
+- `services/api/src/issues.ts`: `listIssuesWithAssigneeName` (left join on members, scoped by workspace id).
+- `services/api/src/routes/issues.ts`: `GET /export.csv` before `/:id`, with the text/csv and attachment headers.
+
+## Checks
+
+- `10-lint` and `11-typecheck` pass.
+- `bun test ./services/api/tests`: 26 pass.
+- The full `bun run check` did not finish. The `20-tests` step ran past 10 minutes with no output, twice, while other builders ran on the same machine. I stopped it. Steps after 11 were not run.
 
 ## Assumptions
 
-- Spec assumptions 1–9 and 12–13 were followed as written.
-- Plan steps 4 and 5 (web `exportUrl` helper and "Download CSV" link) were not built. The spec calls them a small add-on. The Board has no filter state. A plain link also cannot send the bearer token that `api.ts` adds, so it would get 401. A working link needs a fetch-and-download step. That is a separate choice, so I left it out.
-- Assignee names come from a members query in the route for the caller's workspace. No new function was added to `issues.ts`.
-
-## Risks for review
-
-- Formula injection (a title starting with `=`) is not guarded, as spec assumption 12 says.
+- `parseFilter` lives in `routes/issues.ts`, not `src/filter.ts` as the spec says, so the export reuses it from there. `src/filter.ts` is unchanged.
+- The test reads the response with `app.request` because `call` parses JSON only.

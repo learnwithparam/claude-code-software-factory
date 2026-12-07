@@ -10,12 +10,13 @@
   ],
   "script": "verify/feature.sh",
   "line": "SDLC_GATES status=GREEN type=feature failed=",
-  "base": "aad7576f1fea3f3440b3b819dd15c76f0e8de3d6",
-  "head": "79297244d59005007b91b686117cb3e2e0a8bf92",
+  "base": "27e0279eac9e7df708b77f3f6f062cbfc7ecb36b",
+  "head": "8ff5d90e33135a2e0d1fda11dd846c587d8c5846",
   "files": [
-    ".ai-sdlc/runs/ILI-107/build.md",
+    "services/api/src/csv.ts",
+    "services/api/src/issues.ts",
     "services/api/src/routes/issues.ts",
     "services/api/tests/issues-export.test.ts"
   ],
-  "at": "2026-12-06T23:20:56.714Z"
+  "at": "2026-12-07T19:39:10.688Z"
 }

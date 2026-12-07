@@ -66,17 +66,32 @@ type InitEvent = {
 
 export type Checked = { ok: true; sessionId: string; version: string } | { ok: false; why: string };
 
+// Events that a session writes once it has started. One of these before the init event means
+// the stream was cut or stitched together.
+const SESSION_EVENTS = new Set(["assistant", "user", "result", "stream_event"]);
+
+// The init event, found past the state events (such as active_goal) a newer Claude Code writes first.
+function findInit(text: string): InitEvent | string {
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let event: InitEvent;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return "a line before the system init event is not JSON";
+    }
+    if (event.type === "system" && event.subtype === "init") return event;
+    if (SESSION_EVENTS.has(event.type ?? "")) {
+      return `a ${event.type} event comes before the system init event`;
+    }
+  }
+  return "it has no system init event";
+}
+
 export function readInit(text: string): Checked {
-  const firstLine = text.split("\n")[0] ?? "";
-  let event: InitEvent;
-  try {
-    event = JSON.parse(firstLine);
-  } catch {
-    return { ok: false, why: "its first line is not JSON" };
-  }
-  if (event.type !== "system" || event.subtype !== "init") {
-    return { ok: false, why: "its first line is not the system init event" };
-  }
+  const found = findInit(text);
+  if (typeof found === "string") return { ok: false, why: found };
+  const event = found;
   if (!event.claude_code_version || !event.session_id) {
     return { ok: false, why: "the init event has no claude_code_version or session_id" };
   }
