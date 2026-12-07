@@ -13,7 +13,7 @@ Leads paste issue lists into spreadsheets for planning. Add GET /api/issues/expo
 
 ## Acceptance
 
-- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate
+- AC-1: The CSV has a header row: key, title, state, priority, assignee, estimate. The assignee column holds the person's name, not their id
 - AC-2: Only issues that match the filter are in the file
 - AC-3: Commas, quotes and new lines inside a title are escaped
 - AC-4: Issues from another workspace never appear
