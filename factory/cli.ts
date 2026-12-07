@@ -148,12 +148,15 @@ async function runCommandLine(): Promise<never> {
   const replay = has("--replay") || has("--finished");
   const setup = replay ? replaySetup(id, has("--finished")) : liveSetup(id);
   if ("stopped" in setup) finish({ line: setup.stopped, state: null, code: 1 });
+  // finish() exits the process, and an exit skips a finally block. So clean up first, then finish.
+  let end: RunEnd;
   try {
-    if (approvals().includes("merge-approval") && !replay) finish(approveMerge(setup.options));
-    finish(await runTicket(setup.options));
+    const merging = approvals().includes("merge-approval") && !replay;
+    end = merging ? approveMerge(setup.options) : await runTicket(setup.options);
   } finally {
     setup.cleanup();
   }
+  finish(end);
 }
 
 function riskCommandLine(): never {
