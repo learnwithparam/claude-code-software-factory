@@ -44,3 +44,36 @@ How careful a human must be with a change: low, medium, high or protected.
 `.ai-sdlc/governance.json` gives each path a tier and says how many approvals each tier needs.
 `factory/risk.ts` rates a change. It takes the highest file tier, then adds size and missing tests.
 The agent may raise a tier. It may never lower one.
+
+## workspace
+
+One team's space in iLinear. Members, cycles, issues and webhooks all belong to one.
+Every row has a `workspace_id`, and a member never sees another workspace's rows.
+See the tables in `services/api/src/db.ts`.
+
+## issue
+
+One piece of work, with a key like ACME-4, a title, a state and a priority.
+It carries a `version` number, so a save from an old copy can be refused.
+See `packages/schema/src/index.ts`.
+
+## issue state
+
+Where an issue is: backlog, todo, in_progress, in_review, done or canceled.
+The list is `IssueState` in `packages/schema/src/index.ts`. The board has one column per state.
+
+## cycle
+
+A stretch of time, with a start and an end, that a team plans issues into.
+An issue points at at most one cycle with `cycle_id`.
+
+## webhook
+
+A URL a workspace gives us, so we can tell it each time an issue changes.
+The api never calls it directly. It writes to the outbox instead.
+
+## outbox
+
+A table of messages still to send, one row per change and webhook.
+`services/api/src/outbox.ts` writes the rows. `services/sync-worker` sends them and retries with backoff.
+Each row should be sent once, even when two workers run.

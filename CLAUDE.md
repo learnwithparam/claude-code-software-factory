@@ -50,6 +50,11 @@ cargo test --manifest-path crates/ilinear-engine/Cargo.toml
 - `syllabus.json` is made by `bun run syllabus`. Do not edit it by hand.
 - If a CLAUDE.md and the code disagree, the code wins. Then fix the CLAUDE.md.
 
+## Compact instructions
+
+When the chat is compacted, keep the spec path, the failing output and the decisions made.
+Drop file dumps and output that passed.
+
 ## Gotchas
 
 - A `bun test` argument without a leading ./ is a name filter, not a path. It can match other files or none.

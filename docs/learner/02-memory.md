@@ -31,7 +31,7 @@ Claude still loads the whole file first. Every session pays for it, even a sessi
 - No file layout in the root. Claude reads the folders itself.
 - A CLAUDE.md in each area with its own rules: `apps/web`, `services/api`, `services/sync-worker`, `packages/filter` and `crates/ilinear-engine`. Claude loads one only when it reads or edits a file in that folder.
 - Rules files in `.claude/rules/`, one per kind of file: tests, browser tests, learner docs and backlog tickets. Each starts with a `paths:` list, and nothing else. Claude Code reads no other key in a rules file.
-- `.ai-sdlc/GLOSSARY.md` with the six words this course uses: handoff file, human gate, holdout, checkpoint, change type, risk tier.
+- `.ai-sdlc/GLOSSARY.md` with the course words and the app's words. Course words are handoff file, human gate, holdout, checkpoint, change type and risk tier. App words are workspace, issue, issue state, cycle, webhook and outbox.
 - `.ai-sdlc/CODING_STANDARDS.md` with a Rationalizations table: excuses an agent gives to cut a corner, and why each one is wrong.
 - Personal files kept out of git: CLAUDE.local.md for your own notes, and `.claude/settings.local.json` for your own settings.
 
@@ -55,7 +55,7 @@ flowchart TD
 
 The root file loads at launch, so it stays small. An area file loads the first time Claude reads, writes or edits a file in that folder. A rules file loads when Claude touches a file that its `paths:` list matches.
 
-When a long session is summarized, the root file is read again from disk. Area files and path rules are summarized away and load again on demand. So a rule that must hold all session belongs in the root file. To steer what a summary keeps, give it a focus, for example `/compact keep the ILI-105 spec and the failing test`.
+When a long session is summarized, the root file is read again from disk. Area files and path rules are summarized away and load again on demand. So a rule that must hold all session belongs in the root file. To steer what a summary keeps, give it a focus, for example `/compact keep the ILI-105 spec and the failing test`. A Compact instructions section in the root file does the same for every summary.
 
 Memory is guidance, not a lock. Claude usually follows it, but nothing stops it. A rule with no exceptions, such as never reading `holdout/`, needs a hook or a deny rule. That comes in Tool Boundaries and Safety Hooks.
 
@@ -72,9 +72,10 @@ The root CLAUDE.md is 732 lines and Claude loads all of it every session. Restru
 1. Keep the root CLAUDE.md under 70 lines. Keep only what you could not learn by reading the repo: commands, the exact command to run one test file, rules for the whole repo, and gotchas. Leave out the file layout.
 2. Move rules for one area into that area's own CLAUDE.md: apps/web, services/api, services/sync-worker, packages/filter, crates/ilinear-engine.
 3. Move rules for a kind of file into .claude/rules/<name>.md, each with only a paths: list in its frontmatter: tests, browser tests, learner docs, backlog tickets.
-4. Write .ai-sdlc/GLOSSARY.md with one ## heading for each term: handoff file, human gate, holdout, checkpoint, change type, risk tier.
+4. Write .ai-sdlc/GLOSSARY.md with one ## heading for each term: handoff file, human gate, holdout, checkpoint, change type, risk tier, workspace, issue, issue state, cycle, webhook, outbox. Say where each app word lives in the code.
 5. Write .ai-sdlc/CODING_STANDARDS.md with a ## Rationalizations table of excuses an agent gives to skip a test or a check, and why each is wrong.
 6. Add CLAUDE.local.md and .claude/settings.local.json to .gitignore.
+7. Add a ## Compact instructions section to the root CLAUDE.md: when the chat is compacted, keep the spec path, the failing output and the decisions made.
 Check every path you put in backticks against the repo. Where the old file and the code disagree, follow the code.
 ```
 

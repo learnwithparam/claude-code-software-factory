@@ -51,7 +51,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | every path the memory files name really exists | Project Memory with CLAUDE.md | `checks/02-memory.ts::every path the memory files name really exists` | built |
 | the root CLAUDE.md gives the exact command to run one test file | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md gives the exact command to run one test file` | built |
 | personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json | Project Memory with CLAUDE.md | `checks/02-memory.ts::personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json` | built |
-| .ai-sdlc/GLOSSARY.md defines all 6 terms, one ## heading each | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 6 terms, one ## heading each` | built |
+| .ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
 | .ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses` | built |
 | bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test" | Agent-Readable Specs and Plans | `checks/03-specs.ts::bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test"` | built |
 | the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md | Agent-Readable Specs and Plans | `checks/03-specs.ts::the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md` | built |
@@ -121,8 +121,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Every top folder of the repo has a risk tier | Factory Blueprint | `checks/01-blueprint.ts::every top folder has a risk tier in governance.json` | planned |
 | Every loop is bounded and every failure edge ends in needs_human | Factory Blueprint | `factory/tests/config.test.ts::every loop has maxRounds and every failure ends in needs_human` | planned |
 | Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns` | planned |
-| The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions that keep the spec, the failure and the decisions` | planned |
-| The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | planned |
+| The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions: spec, failing output, decisions` | built |
+| The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
 | Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |
 | A child ticket waits for the ticket it is blocked by | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::a ticket blocked by a ticket with no PR yet is refused before any stage` | built |
 | A blocked ticket runs once its blocker reached a draft PR | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::once the blocker reached a draft PR, the blocked ticket runs` | built |

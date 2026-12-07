@@ -7,7 +7,21 @@ import { has, type Rule, read } from "./lib/rule";
 
 const ROOT_LIMIT = 70;
 const AREAS = ["apps/web/CLAUDE.md", "services/api/CLAUDE.md"];
-const TERMS = ["handoff file", "human gate", "holdout", "checkpoint", "change type", "risk tier"];
+// Course terms first, then the app's own words.
+const TERMS = [
+  "handoff file",
+  "human gate",
+  "holdout",
+  "checkpoint",
+  "change type",
+  "risk tier",
+  "workspace",
+  "issue",
+  "issue state",
+  "cycle",
+  "webhook",
+  "outbox",
+];
 const PERSONAL = ["CLAUDE.local.md", ".claude/settings.local.json"];
 const MEMORY_FILES = [
   "CLAUDE.md",
@@ -118,7 +132,17 @@ const rules: Rule[] = [
       const text = read(dir, ".ai-sdlc/GLOSSARY.md").toLowerCase();
       return TERMS.every((term) => text.includes(`## ${term}\n`));
     },
-    tryNext: "Compare the ## headings in GLOSSARY.md with the six terms on the lesson page",
+    tryNext: "Compare the ## headings in GLOSSARY.md with the terms on the lesson page",
+  },
+  {
+    says: "the root CLAUDE.md has Compact instructions: spec, failing output, decisions",
+    kind: "presence",
+    test: (dir) => {
+      const text = read(dir, "CLAUDE.md");
+      const section = text.split(/^## Compact instructions\s*$/m)[1]?.split(/^## /m)[0] ?? "";
+      return ["spec", "failing output", "decisions"].every((part) => section.includes(part));
+    },
+    tryNext: "Ask Claude to add a ## Compact instructions section to the root CLAUDE.md",
   },
   {
     says: ".ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses",
