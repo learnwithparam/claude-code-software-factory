@@ -331,11 +331,25 @@ function runPrStage(run: Run, stage: Stage): Step {
   return { outcome: "done" };
 }
 
+// The stage right after plan approval writes the code. With requireFreshBase it never starts
+// on a base that moved since the branch was made.
+// A stale base means a rebase now, not a conflict later.
+function staleBaseAtBuild(run: Run, stage: Stage): Step | null {
+  const stages = run.factory.workflow.stages;
+  const before = stages[stages.findIndex((each) => each.id === stage.id) - 1];
+  if (before?.gate !== "plan-approval" || !run.factory.governance.requireFreshBase) return null;
+  if (upToDate(run.options.workDir, run.options.base)) return null;
+  const failure = `base is stale: ${run.options.base} moved, run git pull --rebase`;
+  return parkHere(stage, failure, "Rebase onto the new base, then resume?");
+}
+
 async function runOneStage(
   run: Run,
   stage: Stage,
   round: number,
 ): Promise<Step & { sessionId?: string | null }> {
+  const stale = staleBaseAtBuild(run, stage);
+  if (stale) return stale;
   if (stage.kind === "verify") return runVerifyStage(run, stage, round);
   if (stage.kind === "pr") return runPrStage(run, stage);
   return runAgentStage(run, stage, round);

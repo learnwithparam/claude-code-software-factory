@@ -9,13 +9,14 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { canRunLive } from "../config/claude-code";
 import { createBoard } from "./board";
-import { isMissing, loadFactory, loadGovernance, REPLAYS } from "./config";
+import { isMissing, loadFactory, loadGovernance, REPLAYS, RUNS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
 import { lineCounts } from "./git";
 import { RECORDINGS } from "./recordings";
 import { raise, rateChange } from "./risk";
 import { approveMerge, checkMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
 import { type HumanGate, parseRunState, TIERS, type Tier } from "./schema";
+import { wipRefusal } from "./wip";
 import { BASE_TAG, makeWorkCopy } from "./workcopy";
 
 const args = process.argv.slice(2);
@@ -50,32 +51,6 @@ function recordedApprovals(id: string): HumanGate[] {
   const parsed = parseRunState(JSON.parse(readFileSync(path, "utf8")));
   if (!parsed.ok) return [];
   return parsed.value.approvals.map((approval) => approval.gate);
-}
-
-// WIP limit: no new run while the open factory PRs are at maxOpenFactoryPRs.
-function wipRefusal(limit: number): string | null {
-  if (has("--offline")) {
-    console.log("WIP limit not checked: --offline, so gh was not asked for open factory PRs");
-    return null;
-  }
-  const listed = Bun.spawnSync([
-    "gh",
-    "pr",
-    "list",
-    "--label",
-    "factory",
-    "--state",
-    "open",
-    "--json",
-    "number",
-  ]);
-  if (listed.exitCode !== 0) {
-    return "could not count open factory PRs with gh (run gh auth login, or add --offline)";
-  }
-  const open = (JSON.parse(listed.stdout.toString()) as unknown[]).length;
-  if (open >= limit)
-    return `${open} factory PRs are open and the limit is ${limit}: finish one first`;
-  return null;
 }
 
 function finish(end: RunEnd): never {
@@ -120,7 +95,11 @@ function liveSetup(id: string): Setup {
   const first = loaded.value.workflow.stages[0].id;
   if (!status.live)
     return { stopped: `stopped at ${first}: cannot run claude here (${status.why}); add --replay` };
-  const refusal = wipRefusal(loaded.value.governance.maxOpenFactoryPRs);
+  const refusal = wipRefusal({
+    limit: loaded.value.governance.maxOpenFactoryPRs,
+    offline: has("--offline"),
+    runsDir: join(root, RUNS),
+  });
   if (refusal) return { stopped: `stopped at ${first}: ${refusal}` };
   const options: RunOptions = {
     id,

@@ -156,7 +156,9 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The merge approval is pinned to the head the gates saw | Deterministic Verification Gates | `factory/tests/stale.test.ts::once the slip is fixed, ILI-116 is approved at the head the gates saw` | built |
 | The screencast recorder stops on any permission question it does not expect | Pre-work | `tests/record/approve.test.ts::a shell command question always stops the recording` | built |
 | A merge at an old head is refused | Deterministic Verification Gates | `factory/tests/stale.test.ts::a commit after the merge approval makes it stale: rebase and re-verify` | built |
-| The open PR limit holds online and offline, and a stale base is refused | Deterministic Verification Gates | `factory/tests/cli.test.ts::offline, three open runs refuse a fourth` | planned |
+| The open PR limit holds online: three open factory PRs refuse a fourth run | Deterministic Verification Gates | `factory/tests/wip.test.ts::online, three open factory PRs refuse a fourth run` | built |
+| The open PR limit holds offline: three local runs at a draft PR refuse a fourth | Deterministic Verification Gates | `factory/tests/wip.test.ts::offline, three open runs refuse a fourth` | built |
+| The build stage never starts on a stale base | Deterministic Verification Gates | `factory/tests/wip.test.ts::the build stage refuses a stale base and parks with a rebase question` | built |
 | The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |
 | The 07 page has the two-minute review drill | Deterministic Verification Gates | `tests/docs/lessons.test.ts::the 07 page has a two-minute review drill` | planned |
 | The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | planned |
