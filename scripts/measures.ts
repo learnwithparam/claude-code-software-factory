@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./structure";
+import { formatSpread, type Metric, measureSpread, varianceProblem } from "./variance";
 
 export const HEADER = "| Measure | What it counts | Lesson | Value | Run |";
 export const PENDING = "pending";
@@ -42,8 +43,26 @@ function runValue(root: string, cell: string, measure: string): number | string 
   return value;
 }
 
+// "12 / 15 / 20" is min / median / max over a recording and its two variance runs.
+// The Run cell links the recording folder, and the measure ends in .turns or .files_changed.
+function spreadProblem(root: string, row: Row): string {
+  const metric = row.measure.split(".").pop();
+  if (metric !== "turns" && metric !== "files_changed") {
+    return "a min / median / max value needs a measure ending in .turns or .files_changed";
+  }
+  const path = runPath(row.run);
+  const recording = join(root, "docs", path);
+  if (!path || path === "-" || !existsSync(recording))
+    return `recording docs/${path} does not exist`;
+  const problem = varianceProblem(recording);
+  if (problem) return problem;
+  const found = formatSpread(measureSpread(recording, metric as Metric));
+  return found === row.value ? "" : `says ${row.value}, but the runs say ${found}`;
+}
+
 function rowProblem(root: string, row: Row): string | null {
   if (row.value === PENDING) return null;
+  if (row.value.includes(" / ")) return spreadProblem(root, row) || null;
   const claimed = Number(row.value.replace(/,/g, ""));
   if (row.value === "" || Number.isNaN(claimed)) return `value "${row.value}" is not a number`;
   const found = runValue(root, row.run, row.measure);

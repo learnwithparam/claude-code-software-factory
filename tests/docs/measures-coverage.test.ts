@@ -111,3 +111,43 @@ describe("coverage", () => {
 
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 });
+
+describe("variance: min / median / max over three runs", () => {
+  const root = mkdtempSync(join(tmpdir(), "variance-"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "docs"));
+  const recording = join(root, "finished", "job");
+  // One saved run: a stream that took this many turns, and a diff over these files.
+  const saveRun = (folder: string, turns: number, files: string[]) => {
+    mkdirSync(folder, { recursive: true });
+    const result = JSON.stringify({ type: "result", num_turns: turns });
+    writeFileSync(join(folder, "build.jsonl"), `${result}\n`);
+    const headers = files.map((file) => `diff --git a/${file} b/${file}\n`).join("");
+    writeFileSync(join(folder, "change.diff"), headers);
+  };
+  saveRun(recording, 20, ["a.ts", "b.ts"]);
+  saveRun(join(recording, "variance", "run-2"), 12, ["a.ts"]);
+  const row = (value: string) =>
+    table(`| \`job.turns\` | turns per run | Capstone | ${value} | [job](../finished/job) |`);
+
+  test("a recording with only one variance run fails and says it needs 3 runs", () => {
+    expect(checkMeasures(row("12 / 16 / 20"), root)).toEqual([
+      'docs/measures.md "job.turns": needs 3 runs: variance/run-3 missing',
+    ]);
+  });
+
+  test("three runs give min / median / max from the saved streams", () => {
+    saveRun(join(recording, "variance", "run-3"), 16, ["a.ts", "b.ts", "c.ts"]);
+    expect(checkMeasures(row("12 / 16 / 20"), root)).toEqual([]);
+    const files = table(
+      "| `job.files_changed` | files per run | Capstone | 1 / 2 / 3 | [job](../finished/job) |",
+    );
+    expect(checkMeasures(files, root)).toEqual([]);
+  });
+
+  test("a spread that differs from the runs fails", () => {
+    expect(checkMeasures(row("12 / 15 / 20"), root)).toEqual([
+      'docs/measures.md "job.turns": says 12 / 15 / 20, but the runs say 12 / 16 / 20',
+    ]);
+  });
+});
