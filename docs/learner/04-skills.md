@@ -43,7 +43,7 @@ flowchart LR
   R --> W[work with the granted tools]
 ```
 
-At the start of a session, Claude sees only each skill's name and description. It loads the rest of the file when a task matches, or when you type the name. So the description decides when a skill runs. Anthropic's advice is to write it in the third person, say when to use it, and be a little pushy.
+At the start of a session, Claude sees only each skill's name and description. It loads the rest of the file when a task matches, or when you type the name. So the description decides when a skill runs. Write it in the third person, and say when to use it.
 
 The front of a skill file holds a few settings. Here is the reproduce-bug one.
 
@@ -89,6 +89,24 @@ Now start a fresh session and run the skill on the same bug.
 
 ```prompt
 /reproduce-bug ILI-112
+```
+
+You should see the test fail first, for each acceptance line, on an assertion:
+
+<!-- from: finished/recordings/skills/ILI-112/reproduce.md -->
+```text
+(fail) two people change one issue (ILI-112) > AC-1: a change with an old version gets 409
+  expect(stale.status).toBe(409)  Expected: 409  Received: 200
+ 19 pass
+ 3 fail
+```
+
+Then two commits, the test on its own before the fix:
+
+<!-- from: finished/recordings/skills/ILI-112/reproduce-bug.patch -->
+```text
+Subject: [PATCH 1/2] test(ILI-112): reproduce stale PATCH overwriting a newer
+Subject: [PATCH 2/2] fix(ILI-112): PATCH ignored the sent version, so a stale
 ```
 
 ## Prove it

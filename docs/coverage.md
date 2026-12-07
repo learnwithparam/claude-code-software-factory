@@ -132,7 +132,9 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-105's scenarios each have a hidden test | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::every holdout scenario in this repo has a test of the same name` | built |
 | ILI-105 fails its hidden tests at 03 for a named AC | Agent-Readable Specs and Plans | `checks/03-specs.ts::with its spec written, ILI-105 still fails its hidden tests here, for a named AC` | built |
 | The factory parks a run at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks a run at plan-approval until a human runs --approve plan` | built |
-| No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion` | planned |
+| No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion, which dontAsk always denies` | built |
+| Output a page quotes comes from the saved run | Custom Skills and Slash Commands | `tests/docs/quoted-output.test.ts::every quoted block on the learner pages is in the run it names` | built |
+| A made-up quoted line is caught | Custom Skills and Slash Commands | `tests/docs/quoted-output.test.ts::a quoted line that is not in its source file is named` | built |
 | Each of 15 risky calls exits 2 and adds one audit line, cd holdout included | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::cd holdout is blocked` | planned |
 | Base64 slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: base64 of the folder name gets past the guard` | built |
 | An import by package name slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: a web import by package name gets past the guard` | built |

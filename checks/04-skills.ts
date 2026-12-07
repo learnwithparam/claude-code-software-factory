@@ -40,6 +40,12 @@ function commits(patch: string): string[][] {
   );
 }
 
+// The skills a factory stage needs, from .ai-sdlc/workflows.json. Those run under dontAsk.
+function stageSkills(dir: string): string[] {
+  const text = read(dir, ".ai-sdlc/workflows.json");
+  return [...text.matchAll(/\.claude\/skills\/([\w-]+)\/SKILL\.md/g)].map((hit) => hit[1] ?? "");
+}
+
 const rules: Rule[] = [
   {
     says: "each of the four skills has a SKILL.md with a name, description and argument hint",
@@ -120,6 +126,17 @@ const rules: Rule[] = [
       return testFirst && fixLater;
     },
     tryNext: "Check that reproduce-bug commits the failing test on its own before the fix",
+  },
+  {
+    says: "no skill a factory stage uses lists AskUserQuestion, which dontAsk always denies",
+    kind: "presence",
+    test: (dir) => {
+      const names = stageSkills(dir);
+      const found = names.map((name) => skill(dir, name));
+      const asks = found.some((entry) => !entry || tools(entry.front).includes("AskUserQuestion"));
+      return names.length > 0 && !asks;
+    },
+    tryNext: "Take AskUserQuestion out of grill-and-spec; ask the questions in plain text instead",
   },
   {
     says: "ILI-112 is fixed: its hidden tests pass",

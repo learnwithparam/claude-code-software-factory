@@ -8,7 +8,6 @@ allowed-tools:
   - Glob
   - Write
   - Bash(cat backlog/*)
-  - AskUserQuestion
   - Bash(bun run check-spec *)
 ---
 
@@ -20,7 +19,9 @@ The ticket:
 
 ## Grill
 
-Read the ticket and the code it touches. Then ask the person about each choice the ticket leaves open, one question at a time, each with your suggested answer. Never answer a question yourself. Stop when nothing is left that you would have to guess.
+Read the ticket and the code it touches. Then ask the person about each choice the ticket leaves open. Ask in plain text, one question at a time, each with your suggested answer, and wait for the reply. Never answer a question yourself. Stop when nothing is left that you would have to guess.
+
+In a factory run nobody is there to answer. Then write each question and your suggested answer under `## Assumptions` instead.
 
 ## Spec
 
