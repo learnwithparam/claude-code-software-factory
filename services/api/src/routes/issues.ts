@@ -2,7 +2,7 @@
 import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
 import { Hono } from "hono";
 import { z } from "zod";
-import { toCsv } from "../csv";
+import { guardFormula, toCsv } from "../csv";
 import type { AppEnv } from "../env";
 import { matches } from "../filter";
 import {
@@ -71,7 +71,7 @@ export const issueRoutes = new Hono<AppEnv>()
     const names = memberNames(db, workspaceId);
     const rows = issues.map((issue) => [
       issue.key,
-      issue.title,
+      guardFormula(issue.title),
       issue.state,
       issue.priority,
       names.get(issue.assigneeId ?? "") ?? "",
