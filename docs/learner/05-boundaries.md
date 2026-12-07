@@ -49,7 +49,7 @@ flowchart LR
 There are two layers, and each one catches what the other misses.
 
 - **Deny rules** are simple and fast. A Read deny such as `Read(./holdout/**)` also stops `cat holdout/x`. But `grep -r` or a script that opens the file can still read it, and a deny leaves no log. That is why the hook exists.
-- **The hook** is code. It sees each call the deny rules let through. A hook cannot undo a deny. It exits 2 to block, and its error text goes back to Claude as the reason. It reads its paths from `.ai-sdlc/governance.json`, so leads change one file, not the code.
+- **The hook** is code. A hook cannot undo a deny. Claude Code still checks the deny rules, whatever the hook says. It exits 2 to block, and its error text goes back to Claude as the reason. It reads its paths from `.ai-sdlc/governance.json`, so leads change one file, not the code.
 
 The guard fails closed. If it crashes, or cannot read governance.json, it blocks the call.
 

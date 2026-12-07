@@ -52,7 +52,7 @@ flowchart LR
 Each part follows the official Claude Code docs.
 
 - **One fresh session per stage.** Each stage runs `claude -p` with its own flags from `config/claude-code.ts`. A stage starts with only its input file, so it never carries the last stage's guesses.
-- **Tools come from the stage.** With `--permission-mode dontAsk`, any tool nobody named is denied. An agent stage gets the tools in its agent file. A stage with only a skill gets the skill's `allowed-tools`.
+- **Tools come from the stage.** With `--permission-mode dontAsk`, any call that would ask you is denied. Reads inside the repo still run. An agent stage gets the tools in its agent file. A stage with only a skill gets the skill's `allowed-tools`.
 - **The reviewer reads the change itself.** Verify saves the diff as `change.diff`. The reviewer has read-only tools, so the factory saves its last reply as `review.md`. It must end with `VERDICT: clean` or `VERDICT: blocking`. No verdict counts as blocking.
 - **A replay never wipes a live run.** It builds in a scratch copy and keeps its run folder in `.ai-sdlc/replays/`.
 

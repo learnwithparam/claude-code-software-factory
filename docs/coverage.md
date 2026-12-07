@@ -191,7 +191,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
 | Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
 | Every run file names a commit that is in git | Pre-work | `tests/docs/measures-coverage.test.ts::a run file whose commit is not in git fails` | built |
-| Every sentence on how Claude Code behaves links the docs | Pre-work | `tests/docs/claims.test.ts::every Claude Code claim has a docs link` | planned |
+| Every sentence on how Claude Code behaves links the docs | Pre-work | `tests/docs/claims.test.ts::every Claude Code claim has a docs link` | built |
 | The README and every lesson show a real screenshot | Pre-work | `tests/docs/pictures.test.ts::a README with no image fails`, `tests/docs/pictures.test.ts::a lesson page with no image fails, and an image inside a code fence does not count` | built |
 | The README opens with the four promise headings and a lessons table with each verify command | Pre-work | `tests/docs/readme.test.ts::opens with the four promise headings, then Lessons and Start here`, `tests/docs/readme.test.ts::each lesson row names its own verify command` | built |
 | Every lesson embeds a screencast of a real run | Pre-work | `tests/docs/screencasts.test.ts::each bad page and cast is named once, with its reason`, `tests/docs/screencasts.test.ts::a cast that shows a key fails` | built |

@@ -123,7 +123,7 @@ The middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. Th
 
 ## Stuck points
 
-- **The Stop gate never runs.** Claude Code picks up hook changes while it runs. If the gate still does not fire after a few seconds, start a new session. In a run with `claude -p`, project settings must load, so do not pass `--bare`.
+- **The Stop gate never runs.** Claude Code picks up hook changes while it runs. If the gate still does not fire after a few seconds, start a new session. In a run with `claude -p`, do not pass `--bare`. It skips the hooks in settings files.
 - **Claude stops but the gate said no.** It blocked 3 times and let go. Open the `blocker.md` it names and read the failure.
 - **`failed=test-lock` on a fix you like.** The fix changed an old test. Ask Claude to put the old test back and add a new one instead.
 - **`failed=pr-gate` names an import.** A file in `apps/web` or `packages` reaches into `services`. Move the shared part to `packages/schema`.

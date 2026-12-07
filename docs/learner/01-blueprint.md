@@ -116,7 +116,7 @@ stopped at triage: no .claude/skills/triage/SKILL.md
 - A stage whose input is not the output of the stage before it. The factory rejects it, and it should.
 - A loop with no limit. A stuck build would run all night.
 - Governance that only an engineer can read. A lead should be able to read the tiers and say yes.
-- Two things called workflows. Claude Code has its own `.claude/workflows/` folder for scripts that start many sub-agents. Our `.ai-sdlc/workflows.json` is not that. It is a plain map of stages that our factory reads, so it works with any tool.
+- Two things called workflows. Claude Code can save a script that starts many sub-agents in a `.claude/workflows/` folder. Our `.ai-sdlc/workflows.json` is not that. It is a plain map of stages that our factory reads, so it works with any tool.
 
 ## Results
 

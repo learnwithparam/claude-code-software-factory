@@ -59,7 +59,7 @@ The main session is the only one that merges. Each part follows the official Cla
 - **Fresh context makes a fair review.** The reviewer never saw the builder's reasoning. It sees the ticket and the diff, like a person opening a pull request.
 - **Worktrees keep builders apart.** Each builder gets its own branch under `.claude/worktrees/`. By default a worktree starts from the main branch. `"baseRef": "head"` makes it start from the commit you are on.
 - **A tools line takes tool names only.** It cannot say "Bash, but only git merge". So the merge-resolver gets Bash, and `permissions.allow` decides which commands run. For example, `Bash(git merge *)` is allowed and `git push` is not.
-- **A new worktree is a fresh checkout.** It has no `node_modules` and no env file. Claude Code copies only the ignored files that `.worktreeinclude` names. Ours names no secret, so the builder installs packages first. A sub-agent in a worktree also does not load that worktree's own CLAUDE.md, so put its rules in the agent file.
+- **A new worktree is a fresh checkout.** It has no `node_modules` and no env file. Claude Code copies only the ignored files that `.worktreeinclude` names. Ours names no secret, so the builder installs packages first. A sub-agent in a worktree also does not load that worktree's own CLAUDE.md or `.claude/rules/`, so put its rules in the agent file.
 - **A builder in the background cannot ask.** Its permission prompts go to the main session. In a run with no one watching, there is no one to say yes, so the call is denied. List the commands a builder needs in `permissions.allow` before it starts.
 
 ## Build it
