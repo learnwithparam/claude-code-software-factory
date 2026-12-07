@@ -126,7 +126,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The 01 page shows the end state: the replay at 08 reaches draft_pr | Factory Blueprint | `tests/docs/replay-end-state.test.ts::the 01 page quotes the replay line that step 25 accepts at 08` | built |
 | The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions: spec, failing output, decisions` | built |
 | The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
-| Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |
+| Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::for the same api edit, 02 loads no apps/web memory and fewer lines than 01's root` | built |
+| The instructions log writes one line per loaded memory file | Project Memory with CLAUDE.md | `tests/hooks/instructions-log.test.ts::the hook appends one line to the run folder's instructions.jsonl` | built |
 | A child ticket waits for the ticket it is blocked by | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::a ticket blocked by a ticket with no PR yet is refused before any stage` | built |
 | A blocked ticket runs once its blocker reached a draft PR | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::once the blocker reached a draft PR, the blocked ticket runs` | built |
 | ILI-106b and ILI-106c are blocked by ILI-106a | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR` | built |

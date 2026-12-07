@@ -3,7 +3,8 @@
 // Every path the memory names is real. See code.claude.com/docs/en/memory.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { has, type Rule, read } from "./lib/rule";
+import { checkRecording, hashListed, readManifest } from "../factory/recordings";
+import { has, type Rule, read, readJson } from "./lib/rule";
 
 const ROOT_LIMIT = 70;
 const AREAS = ["apps/web/CLAUDE.md", "services/api/CLAUDE.md"];
@@ -81,6 +82,41 @@ function rationalizationRows(text: string): number {
   return Math.max(0, rows.length - 2);
 }
 
+const LOAD_RUN = "docs/runs/02-memory-load.json";
+type Loaded = { file: string; lines: number };
+type LoadCount = { files?: number; lines?: number };
+
+// One saved side of the load pair: its stream and its instructions log are both hashed, and the
+// run file's counts are the log's own.
+function savedLoad(dir: string, checkpoint: "01" | "02"): Loaded[] | null {
+  const recordings = join(dir, "finished/recordings");
+  const folder = `memory/load-${checkpoint}`;
+  if (!checkRecording(recordings, `${folder}/load-run.jsonl`).ok) return null;
+  const log = `${folder}/instructions.jsonl`;
+  if (!has(dir, `finished/recordings/${log}`)) return null;
+  if (hashListed(recordings, log, readManifest(recordings))) return null;
+  const text = read(dir, `finished/recordings/${log}`);
+  const loaded = text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Loaded);
+  const count = readJson<{ load_pair?: Record<string, LoadCount> }>(dir, LOAD_RUN)?.load_pair?.[
+    `at${checkpoint}`
+  ];
+  const lines = loaded.reduce((sum, file) => sum + file.lines, 0);
+  return count?.files === loaded.length && count.lines === lines ? loaded : null;
+}
+
+function loadDrops(dir: string): boolean {
+  const before = savedLoad(dir, "01");
+  const after = savedLoad(dir, "02");
+  if (!before || !after) return false;
+  const lines = (side: Loaded[]) => side.reduce((sum, file) => sum + file.lines, 0);
+  const rootBefore = before.find((file) => file.file === "CLAUDE.md")?.lines ?? 0;
+  const webAfter = after.some((file) => file.file.startsWith("apps/web/"));
+  return rootBefore >= 700 && !webAfter && lines(after) < lines(before);
+}
+
 const rules: Rule[] = [
   {
     says: `the root CLAUDE.md is under ${ROOT_LIMIT} lines`,
@@ -149,6 +185,12 @@ const rules: Rule[] = [
     kind: "presence",
     test: (dir) => rationalizationRows(read(dir, ".ai-sdlc/CODING_STANDARDS.md")) >= 3,
     tryNext: "Ask Claude for three excuses an agent gives to skip a test, and why each is wrong",
+  },
+  {
+    says: "for the same api edit, 02 loads no apps/web memory and fewer lines than 01's root",
+    kind: "behavioral",
+    test: loadDrops,
+    tryNext: "Read finished/recordings/memory/load-01 and load-02: instructions.jsonl in each",
   },
 ];
 

@@ -89,6 +89,14 @@ bun run verify 02
 
 Every line says `PASS`. One line checks that every backticked path in every memory file is real. Another checks that each rules file has only a `paths:` key. For example, a rules file copied from another tool with `globs:` instead fails that line. Claude Code would ignore that key and load the rule in every session.
 
+The repo also logs each memory file as it loads. `.claude/hooks/instructions-log.ts` runs on the `InstructionsLoaded` hook event and adds one line per file to `.ai-sdlc/runs/instructions.jsonl`. Ask for the same api change at both checkpoints, then compare the two logs:
+
+```prompt
+Return a 400 when an issue title is longer than 200 characters in services/api/src/routes/issues.ts
+```
+
+At 01 one file loads, the long root. At 02 three load: the short root, `services/api/CLAUDE.md` and the tests rules file. Nothing from `apps/web` loads. Our two runs are saved in `finished/recordings/memory/`.
+
 Then see what Claude loaded. In a session, run `/memory` to list the memory files, and `/context all` to see what each one costs. Open a test file and run `/context all` again: the tests rules file now shows up.
 
 ## Stuck points
@@ -110,6 +118,7 @@ Then see what Claude loaded. In a session, run `/memory` to list the memory file
 
 - The root CLAUDE.md went from 732 lines to 58. <!-- run: 02-memory-load.json#measures/root_lines_before #measures/root_lines_after -->
 - Paths the old file named that did not exist at the root: 13. After the split: 0. <!-- run: 02-memory-load.json#measures/stale_paths_before #measures/stale_paths_after -->
+- The same api change loaded 1 memory file of 733 lines before the split, and 3 files of 133 lines after it. <!-- run: 02-memory-load.json#load_pair/at01/files #load_pair/at01/lines #load_pair/at02/files #load_pair/at02/lines -->
 - A one word ask loaded 22,592 tokens before and 19,076 after, so every session starts 3,516 tokens lighter. <!-- run: 02-memory-load.json#measures/tokens_before #measures/tokens_after #measures/tokens_saved -->
 
 ## Where to go next

@@ -53,6 +53,16 @@
           }
         ]
       }
+    ],
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/instructions-log.ts\""
+          }
+        ]
+      }
     ]
   },
   "worktree": {

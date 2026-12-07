@@ -148,6 +148,30 @@
     "savedAt": "2026-12-06T23:22:43.079Z"
   },
   {
+    "file": "memory/load-01/instructions.jsonl",
+    "sha256": "3c46b7ce5e2039158884bf724c8e4f147582fe4146503aeb4f512117b73436b1",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T15:19:23.390Z"
+  },
+  {
+    "file": "memory/load-01/load-run.jsonl",
+    "sha256": "1512586b26e9daa19df40cf8812e474b48e93a9e5f9e14fe85f4584e6fa9a8be",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T15:19:23.390Z"
+  },
+  {
+    "file": "memory/load-02/instructions.jsonl",
+    "sha256": "4a0a3fc0dfb457da7bbf168aba2f6db5cd308e6a0ae3af27cd7460526e85091b",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T15:19:23.390Z"
+  },
+  {
+    "file": "memory/load-02/load-run.jsonl",
+    "sha256": "7cf9e804c81302249367d0519d1be3ce47112f3c553d0fc7510c51a22a2393f6",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T15:19:23.390Z"
+  },
+  {
     "file": "skills/ILI-112/reproduce-bug.jsonl",
     "sha256": "ea1764ab2c0e7769b8130445a6a25a063324b4126351dd63b88a5f25c768487b",
     "claudeCodeVersion": "2.1.337",
