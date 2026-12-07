@@ -3,7 +3,7 @@
 // fix is applied. For every finished/reference/<ID>.patch (or the IDs you name):
 // 1. export the base tree with git archive into a temp folder (base: checkpoint/00-start
 //    when that tag exists, else HEAD), and link every node_modules folder into it;
-// 2. run bun scripts/holdout.ts <ID> --root <temp>: it must FAIL;
+// 2. run bun scripts/holdout.ts <ID> --root <temp>: it must FAIL on an AC- test, not a crash;
 // 3. git apply the patch there, run the holdout again: it must PASS.
 // A ticket with a holdout folder but no patch is a miss, and so is a patch with no holdout.
 // Prints PROOF <ID> fails-before=yes|no passes-after=yes|no per ticket, then a summary.
@@ -11,8 +11,9 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { unfairFailure } from "./holdout";
 import { ROOT } from "./structure";
-import { exportTree as copyTree, missingPackage } from "./tree-copy";
+import { exportTree as copyTree } from "./tree-copy";
 
 const START_TAG = "checkpoint/00-start";
 const PATCHES = join(ROOT, "finished", "reference");
@@ -55,16 +56,28 @@ function exportTree(base: string, scratch: string, id: string): string {
   return folder;
 }
 
-const holdoutRun = (id: string, tree: string) =>
-  run(["bun", join(ROOT, "scripts", "holdout.ts"), id, "--verbose", "--root", tree], ROOT);
+let baseRef = "HEAD";
+const holdoutRun = (id: string, tree: string) => {
+  const command = ["bun", join(ROOT, "scripts", "holdout.ts"), id, "--verbose", "--root", tree];
+  const spawned = Bun.spawnSync(command, {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ILINEAR_BASE: baseRef },
+  });
+  const output = `${spawned.stdout.toString()}${spawned.stderr.toString()}`.trim();
+  return { ok: spawned.exitCode === 0, output };
+};
 
 export function proveTicket(id: string, base: string, scratch: string): Proof {
+  baseRef = base;
   const proof: Proof = { id, failsBefore: false, passesAfter: false, note: "" };
   if (!existsSync(join(HOLDOUTS, id))) return { ...proof, note: `no holdout/${id}/ folder` };
   const tree = exportTree(base, scratch, id);
   const before = holdoutRun(id, tree);
-  // Failing on a package that will not load is the wrong reason, so it does not count.
-  if (missingPackage(before.output)) return { ...proof, note: "a package did not load" };
+  // Failing for the wrong reason (a crash, a timeout, no AC test) does not count.
+  const unfair = before.ok ? null : unfairFailure(before.output);
+  if (unfair) return { ...proof, note: unfair };
   proof.failsBefore = !before.ok;
   const patch = join(PATCHES, `${id}.patch`);
   if (!existsSync(patch)) return { ...proof, note: `no finished/reference/${id}.patch` };

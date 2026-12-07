@@ -3,7 +3,7 @@ import { load } from "../lib";
 
 type SumModule = { sum: (left: number, right: number) => number };
 
-test("sum adds two numbers", async () => {
+test("AC-1: sum adds two numbers", async () => {
   const { sum } = await load<SumModule>("src/sum.ts");
   expect(sum(2, 3), "sum subtracts: 2 + 3 gave -1").toBe(5);
 });

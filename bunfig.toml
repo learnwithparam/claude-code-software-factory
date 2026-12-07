@@ -1,4 +1,6 @@
 [test]
 # Holdouts run only through scripts/holdout.ts, outside the agent's test run.
 # finished/ holds recordings and reference patches; scripts/checks/25-factory.ts replays them.
-pathIgnorePatterns = ["holdout/**", "finished/**", "node_modules/**", "**/node_modules/**", ".worktrees/**", "e2e/**", "crates/**"]
+# tests/course/ needs the checkpoint tags and recordings, which a factory work copy lacks.
+# scripts/checks/21-course-tests.ts runs it.
+pathIgnorePatterns = ["holdout/**", "finished/**", "tests/course/**", "node_modules/**", "**/node_modules/**", ".worktrees/**", "e2e/**", "crates/**"]

@@ -1,0 +1,8 @@
+test("AC-1: only the three allowed files change", () => {
+  const base = process.env.ILINEAR_BASE;
+  if (!base) return;
+  const diff = run(["git", "diff", "--name-only", base], ROOT);
+  const changed = diff.output.split("\n").filter(Boolean);
+  const outside = changed.filter((file) => !ALLOWED.includes(file));
+  expect(outside, `files outside the lock changed: ${outside.join(", ")}`).toEqual([]);
+});

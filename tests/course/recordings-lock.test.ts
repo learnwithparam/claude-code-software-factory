@@ -3,9 +3,9 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { LOCK, lockProblem, RECORDINGS } from "../factory/recordings";
+import { LOCK, lockProblem, RECORDINGS } from "../../factory/recordings";
 
-const ROOT = join(import.meta.dir, "..");
+const ROOT = join(import.meta.dir, "..", "..");
 
 test("docs/recordings.lock holds the sha256 of the recordings manifest", () => {
   expect(existsSync(join(ROOT, LOCK))).toBe(true);

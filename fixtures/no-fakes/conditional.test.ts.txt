@@ -1,0 +1,6 @@
+test.if(false)("runs only when told", () => {});
+test.skipIf(process.env.CI)("skipped in CI", () => {});
+test.todoIf(true)("todo here", () => {});
+test.failing("a failure turned green", () => {});
+test("chained on the next line", () => {})
+  .skip("x");

@@ -41,6 +41,23 @@ describe("no fakes", () => {
     ]);
   });
 
+  test("a test that runs only sometimes is named, and so is a skip on the next line", () => {
+    expect(messages("tests/x.test.ts", "conditional.test.ts.txt")).toEqual([
+      "1 a test that runs only sometimes",
+      "2 a test that runs only sometimes",
+      "3 a test that runs only sometimes",
+      "4 a test that runs only sometimes",
+      "6 a skipped, focused or todo test",
+    ]);
+  });
+
+  test("a hidden test that returns before its first expect is named (the old ILI-113 AC-1)", () => {
+    expect(messages("holdout/ILI-113/typed-routes.test.ts", "early-return.test.ts.txt")).toEqual([
+      "3 a hidden test that returns before its first expect passes without testing",
+    ]);
+    expect(messages("tests/x.test.ts", "early-return.test.ts.txt")).toEqual([]);
+  });
+
   test("app code is not a test file, so it is not scanned", () => {
     expect(isTestFile("services/api/src/app.ts")).toBe(false);
     expect(fakesIn("apps/web/src/list.ts", read("skipped.test.ts.txt"))).toEqual([]);

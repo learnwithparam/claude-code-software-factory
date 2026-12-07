@@ -1,11 +1,12 @@
 // The holdout proof harness, run on a tiny fixture repo (fixtures/holdout-proof/repo):
 // FIX-1 has a holdout and a working patch, FIX-2 has no patch,
-// and FIX-3 has a patch that fixes nothing.
+// FIX-3 has a patch that fixes nothing, and FIX-4 fails only because a package will not load.
 // The fixture's holdout tests are stored as .txt so the root bun test never runs them.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { unfairFailure } from "../../scripts/holdout";
 import { ROOT } from "../../scripts/structure";
 
 let repo = "";
@@ -55,7 +56,8 @@ describe("holdout proof", () => {
       "PROOF FIX-1 fails-before=yes passes-after=yes",
       "PROOF FIX-2 fails-before=yes passes-after=no  (no finished/reference/FIX-2.patch)",
       "PROOF FIX-3 fails-before=yes passes-after=no",
-      "holdout-proof: 1/3 tickets proven on HEAD",
+      "PROOF FIX-4 fails-before=no passes-after=no  (a package did not load)",
+      "holdout-proof: 1/4 tickets proven on HEAD",
     ]);
     expect(run.code).toBe(1);
   });
@@ -76,5 +78,21 @@ describe("holdout proof", () => {
     const run = prove(["--base", "HEAD", "FIX-1"]);
     expect(run.lines[0]).toStartWith("PROOF FIX-1 fails-before=no passes-after=no");
     expect(run.code).toBe(1);
+  });
+});
+
+describe("a fair failure", () => {
+  const failed = "(fail) AC-2: a stale save gets 409 [3ms]";
+  test("an acceptance test that ran and failed is fair", () => {
+    expect(unfairFailure(`error: want 409\n${failed}`)).toBeNull();
+  });
+  test("a crash, a timeout or a failure with no AC name is not", () => {
+    expect(unfairFailure(`# Unhandled error between tests\n${failed}`)).toBe(
+      "an error outside any test",
+    );
+    expect(unfairFailure(`${failed}\nerror: Test "x" timed out after 5000ms`)).toBe(
+      "a test timed out",
+    );
+    expect(unfairFailure("(fail) sum adds [1ms]")).toBe("no acceptance test (AC-) failed");
   });
 });

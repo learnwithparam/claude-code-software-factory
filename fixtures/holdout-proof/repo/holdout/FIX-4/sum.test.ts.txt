@@ -1,0 +1,7 @@
+import { expect, test } from "bun:test";
+// This holdout fails before any test runs: the package does not exist.
+import { pad } from "no-such-package-for-holdout-proof";
+
+test("AC-1: sum pads", () => {
+  expect(pad("1")).toBe(" 1");
+});

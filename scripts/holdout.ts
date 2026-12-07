@@ -6,6 +6,31 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT } from "./structure";
 
+// A hidden test counts as failing only for the reason it names: an acceptance test (AC-) that
+// ran and failed. A crash between tests, a timeout or a package that will not load is the wrong
+// reason. Returns null for a fair failure, else why it is not one.
+export function unfairFailure(output: string): string | null {
+  if (/Cannot find (module|package) ['"](?![./])/.test(output)) return "a package did not load";
+  if (/Unhandled error (between|in) tests?/i.test(output)) return "an error outside any test";
+  if (/timed out after \d+ ?ms/i.test(output)) return "a test timed out";
+  if (!/^\(fail\) AC-/m.test(output)) return "no acceptance test (AC-) failed";
+  return null;
+}
+
+// The commit a change started from, for tests that compare against it (ILI-113 AC-1).
+// VERIFY_BASE wins; else checkpoint/00-start, the tree every ticket is written against.
+export function baseCommit(): string {
+  const named = process.env.ILINEAR_BASE ?? process.env.VERIFY_BASE;
+  if (named) return named;
+  const tag = Bun.spawnSync(
+    ["git", "rev-parse", "--verify", "--quiet", "checkpoint/00-start^{commit}"],
+    {
+      cwd: ROOT,
+    },
+  );
+  return tag.exitCode === 0 ? tag.stdout.toString().trim() : "";
+}
+
 export function runHoldout(id: string, root = ROOT): { pass: boolean; output: string } {
   const folder = join(ROOT, "holdout", id);
   if (!existsSync(folder)) return { pass: false, output: `no holdout folder holdout/${id}` };
@@ -13,7 +38,7 @@ export function runHoldout(id: string, root = ROOT): { pass: boolean; output: st
     cwd: join(ROOT, "holdout"),
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, ILINEAR_ROOT: resolve(root), CI: "1" },
+    env: { ...process.env, ILINEAR_ROOT: resolve(root), ILINEAR_BASE: baseCommit(), CI: "1" },
   });
   const output = `${run.stdout.toString()}${run.stderr.toString()}`;
   return { pass: run.exitCode === 0, output };
