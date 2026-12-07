@@ -97,3 +97,8 @@ test("a repo with no checkpoint tags fails the walk", () => {
   expect(result.code).toBe(1);
   expect(result.output).toContain("no checkpoint tags");
 });
+
+test("a walk that differs from its page names each changed line", async () => {
+  const { differentLines } = await import("../../scripts/test-checkpoints");
+  expect(differentLines("a\nb\n", "a\nc\n")).toEqual(["line 2: saved   b", "line 2: walked  c"]);
+});

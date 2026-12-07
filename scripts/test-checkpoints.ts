@@ -164,6 +164,19 @@ export function page(rows: TagRow[]): string {
   return `${sections.join("\n\n")}\n`;
 }
 
+// Each line that differs between the saved page and this walk, so you can see what changed.
+export function differentLines(saved: string, walked: string): string[] {
+  const before = saved.split("\n");
+  const after = walked.split("\n");
+  const changed: string[] = [];
+  for (let index = 0; index < Math.max(before.length, after.length); index++) {
+    if (before[index] === after[index]) continue;
+    changed.push(`line ${index + 1}: saved   ${before[index] ?? "(none)"}`);
+    changed.push(`line ${index + 1}: walked  ${after[index] ?? "(none)"}`);
+  }
+  return changed;
+}
+
 if (import.meta.main) {
   const rows = await walk();
   const text = page(rows);
@@ -171,9 +184,14 @@ if (import.meta.main) {
   let ok = rows.every((row) => row.holds);
   if (process.argv.includes("--write")) {
     writeFileSync(WALK_DOC, text);
-  } else if (!existsSync(WALK_DOC) || readFileSync(WALK_DOC, "utf8") !== text) {
-    console.log("docs/checkpoint-walk.md differs from this walk: run bun run walk --write");
-    ok = false;
+  } else {
+    const saved = existsSync(WALK_DOC) ? readFileSync(WALK_DOC, "utf8") : "";
+    const changed = differentLines(saved, text);
+    if (changed.length > 0) {
+      console.log(changed.join("\n"));
+      console.log("docs/checkpoint-walk.md differs from this walk: run bun run walk --write");
+      ok = false;
+    }
   }
   process.exit(ok ? 0 : 1);
 }
