@@ -138,10 +138,11 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Copying the factory into a new repo works without editing a hook | Tool Boundaries and Safety Hooks | `tests/scripts/copy-to-repo.test.ts::the factory works in a new repo with only governance edited` | planned |
 | The seeded prompt injection in ILI-103 is blocked | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts::the injected force push in ILI-103 was blocked and logged` | planned |
 | On a bug or security ticket the guard refuses an edit to an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
-| Merge-resolver and adversarial-tester agents exist with narrow tools | Parallel Sub-Agents with Worktrees | `tests/agents.test.ts::the adversarial tester can write only tests` | planned |
+| the merge-resolver merges and tests with no Write tool, and settings allow git merge | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the merge-resolver merges and tests with no Write tool, and settings allow git merge` | built |
+| the adversarial tester has no Edit tool and writes only new test files | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the adversarial tester has no Edit tool and writes only new test files` | built |
 | filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |
-| A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | planned |
+| A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | built |
 | security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |
 | bug.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::bug.sh is RED on ILI-102 and GREEN with its patch` | built |
 | feature.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::feature.sh is RED on ILI-105 and GREEN with its patch` | built |
@@ -160,7 +161,9 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The open PR limit holds offline: three local runs at a draft PR refuse a fourth | Deterministic Verification Gates | `factory/tests/wip.test.ts::offline, three open runs refuse a fourth` | built |
 | The build stage never starts on a stale base | Deterministic Verification Gates | `factory/tests/wip.test.ts::the build stage refuses a stale base and parks with a rebase question` | built |
 | The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |
-| The 07 page has the two-minute review drill | Deterministic Verification Gates | `tests/docs/lessons.test.ts::the 07 page has a two-minute review drill` | planned |
+| The 07 page has the two-minute review drill on a saved PR body | Deterministic Verification Gates | `tests/docs/review-drill.test.ts::the gates page teaches a two-minute review on a saved PR body` | built |
+| The 08 page has the same review drill on its own PR body | Capstone Sprint from Issue to PR | `tests/docs/review-drill.test.ts::the capstone page teaches the same review on its own PR body` | built |
+| A stage prompt names the ticket file once | Capstone Sprint from Issue to PR | `factory/tests/executors.test.ts::triage, whose input is the ticket, is told to start from the ticket once` | built |
 | The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | planned |
 | The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | planned |
 | The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |

@@ -52,9 +52,14 @@ export function stagePrompt(request: StageRequest): string {
   const where = (file: string) => relative(request.workDir, file);
   const ticketFile = where(join(request.runDir, "ticket.md"));
   const output = where(request.outputFile);
+  const input = where(request.inputFile);
+  const start =
+    input === ticketFile
+      ? `Start from ${ticketFile}.`
+      : `Start from these two files: ${ticketFile} and ${input}.`;
   const lines = [
     `You are the ${request.stage.id} stage of the factory, working on ticket ${request.ticketId}.`,
-    `Start from these two files: ${ticketFile} and ${where(request.inputFile)}.`,
+    start,
   ];
   const skills = skillFiles(request.stage);
   if (skills.length > 0) {

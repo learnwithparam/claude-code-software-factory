@@ -57,6 +57,11 @@ test("the builder can write, so it is told to write the file", () => {
   expect(stagePrompt(asked)).toContain("Write your result to build.md");
 });
 
+test("triage, whose input is the ticket, is told to start from the ticket once", () => {
+  expect(stagePrompt(request("triage"))).toContain("Start from ticket.md.");
+  expect(stagePrompt(request("spec"))).toContain("Start from these two files: ticket.md and");
+});
+
 test("a stage is pointed at the skill it needs", () => {
   expect(stagePrompt(request("triage"))).toContain(".claude/skills/triage/SKILL.md");
   expect(stagePrompt(request("spec"))).toContain(".claude/skills/grill-and-spec/SKILL.md");

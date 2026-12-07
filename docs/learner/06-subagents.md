@@ -29,6 +29,9 @@ A **sub-agent** is a helper Claude starts with its own fresh context, its own to
 - `.claude/agents/builder.md`: builds one ticket, test first, in its own worktree (`isolation: worktree`), with a turn cap (`maxTurns`).
 - `.claude/agents/reviewer.md`: reads one diff with fresh context and ends with `VERDICT: clean` or `VERDICT: blocking`. It also only reads.
 - In `.claude/settings.json`: `worktree.baseRef` set to `head`, so builders start from your commit, and `permissions.allow` for the few commands a builder runs.
+- `.claude/agents/merge-resolver.md`: merges the clean branches one at a time, keeps both sides, and runs the tests. It has no Write tool.
+- `.claude/agents/adversarial-tester.md`: sees only the spec and the diff, and writes new edge-case tests. It has no Edit tool, so it cannot change code.
+- `.worktreeinclude`: the ignored files a new worktree may copy. It lists no env file.
 
 ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue, and it saves.
 
@@ -55,6 +58,8 @@ The main session is the only one that merges. Each part follows the official Cla
 - **Tools set the role.** A sub-agent with only Read, Grep and Glob cannot edit, whatever its prompt says. That is why the planner and reviewer can be trusted to only look.
 - **Fresh context makes a fair review.** The reviewer never saw the builder's reasoning. It sees the ticket and the diff, like a person opening a pull request.
 - **Worktrees keep builders apart.** Each builder gets its own branch under `.claude/worktrees/`. By default a worktree starts from the main branch. `"baseRef": "head"` makes it start from the commit you are on.
+- **A tools line takes tool names only.** It cannot say "Bash, but only git merge". So the merge-resolver gets Bash, and `permissions.allow` decides which commands run. For example, `Bash(git merge *)` is allowed and `git push` is not.
+- **A new worktree is a fresh checkout.** It has no `node_modules` and no env file. Claude Code copies only the ignored files that `.worktreeinclude` names. Ours names no secret, so the builder installs packages first. A sub-agent in a worktree also does not load that worktree's own CLAUDE.md, so put its rules in the agent file.
 - **A builder in the background cannot ask.** Its permission prompts go to the main session. In a run with no one watching, there is no one to say yes, so the call is denied. List the commands a builder needs in `permissions.allow` before it starts.
 
 ## Build it
@@ -76,7 +81,7 @@ reviewer.md: tools Read, Grep, Glob. It reviews one ticket's diff with fresh con
 In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissions.allow for Bash(bun install --frozen-lockfile), Bash(bun test *), Bash(bun run check *), Bash(bun run lint *), Bash(bun run typecheck *), Bash(git status *), Bash(git add *) and Bash(git commit *). Do not allow git log or git diff.
 ```
 
-Now start a fresh session, so the new agents load, and run the whole flow.
+Now start a fresh session and run the whole flow.
 
 ```prompt
 Use the planner sub-agent to plan ILI-106a, ILI-106b and ILI-106c (see backlog/). Then start one builder sub-agent per ticket, all in the same turn so they run at once. When a builder finishes, save its branch diff to .ai-sdlc/runs/<id>/diff.patch and give the ticket id and that file to the reviewer sub-agent. Merge each branch whose verdict is clean, one at a time, then run bun run check.
@@ -93,7 +98,7 @@ Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on
 
 ## Stuck points
 
-- **Claude does not use your agents.** Agents load when a session starts. Start a new one, then name the agent in your prompt, such as "use the planner sub-agent".
+- **Claude does not use your agents.** Claude Code picks up agent file changes within a few seconds. If it still does not use one, start a new session and name the agent in your prompt, such as "use the planner sub-agent".
 - **A builder says Bash was denied.** It ran a command that `permissions.allow` does not cover, often a chain like `cd x && cat y`. Every part of a chain must be allowed. Tell builders to run one command per call.
 - **A builder cannot find a package.** A new worktree has no `node_modules`. The builder starts with `bun install --frozen-lockfile`.
 - **The worktree has old code.** `worktree.baseRef` is missing, so it started from the main branch. Set it to `head`.

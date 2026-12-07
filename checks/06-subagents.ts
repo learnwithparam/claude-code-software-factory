@@ -170,6 +170,47 @@ export const rules: Rule[] = [
     tryNext: 'Add "worktree": { "baseRef": "head" } to .claude/settings.json',
   },
   {
+    says: "the merge-resolver merges and tests with no Write tool, and settings allow git merge",
+    kind: "presence",
+    test: (dir) => {
+      const resolver = agent(dir, "merge-resolver");
+      const tools = resolver ? toolList(resolver.front) : [];
+      const allow =
+        readJson<{ permissions?: { allow?: string[] } }>(dir, ".claude/settings.json")?.permissions
+          ?.allow ?? [];
+      const merges = allow.some((rule) => allows(rule, "git merge --no-ff x"));
+      const tests = resolver?.body.includes("bun test") ?? false;
+      return tools.includes("Edit") && !tools.includes("Write") && merges && tests;
+    },
+    tryNext: "Ask Claude for .claude/agents/merge-resolver.md and allow Bash(git merge *)",
+  },
+  {
+    says: "the adversarial tester has no Edit tool and writes only new test files",
+    kind: "presence",
+    test: (dir) => {
+      const tester = agent(dir, "adversarial-tester");
+      const tools = tester ? toolList(tester.front) : [];
+      const onlyNew = tester?.body.includes("Write only new test files") ?? false;
+      return tools.includes("Write") && !tools.includes("Edit") && onlyNew;
+    },
+    tryNext: "Ask Claude for .claude/agents/adversarial-tester.md with no Edit tool",
+  },
+  {
+    says: ".worktreeinclude names no env file and the builder installs first",
+    kind: "presence",
+    test: (dir) => {
+      const include = read(dir, ".worktreeinclude");
+      if (include === null) return false;
+      const lines = include.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
+      const safe = lines.every((line) => !line.includes(".env"));
+      const builder = agent(dir, "builder")?.body ?? "";
+      const steps = builder.split(/\n1\. /)[1] ?? "";
+      return safe && steps.startsWith("Run `bun install");
+    },
+    tryNext:
+      "Add a .worktreeinclude with no env file, and make bun install the builder's first step",
+  },
+  {
     says: `a real run in finished/recordings/${RUN} started 3 builders at once and got verdicts`,
     kind: "behavioral",
     test: (dir) => {
