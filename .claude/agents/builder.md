@@ -14,7 +14,7 @@ You run in the background, so you cannot ask for permission. Only the commands i
 1. Run `bun install --frozen-lockfile`. A new worktree has no packages.
 2. Add the tests from the plan. Run them with `bun test ./<path>` and check that each fails on an assertion.
 3. Change only the files the plan names. Make the tests pass.
-4. Run `bun run check`. Fix what it reports.
+4. Run `bun run check lint`, `bun run check typecheck` and `bun test ./<each folder you changed>`. Fix what they report. The verify stage runs the full gates after you, so do not run all of `bun run check`: it also runs the course's own checks and takes minutes.
 5. Commit on your branch with a message that starts with the ticket id.
 
 Reply in three lines: the branch name, the commit hash, and the check result.

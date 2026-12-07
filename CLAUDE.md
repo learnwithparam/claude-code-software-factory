@@ -37,7 +37,8 @@ cargo test --manifest-path crates/ilinear-engine/Cargo.toml
 ## Rules for the whole repo
 
 - Use Bun. Never use npm, yarn or pnpm.
-- Run `bun run check` before you say you are done. Read the first step that fails.
+- Before you say you are done, run `bun run check lint`, `bun run check typecheck` and the tests of the folders you changed. Read the first one that fails.
+- `bun run check` runs every step, including the course's own checks. It takes minutes. Run it before you push.
 - Biome owns format and lint. See `biome.json`. Do not add ESLint or Prettier.
 - Fix the cause of a lint error. If you must turn a rule off, use one `biome-ignore` line with a reason.
 - Do not use `any`. Use `unknown` and narrow it.
