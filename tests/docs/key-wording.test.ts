@@ -1,4 +1,4 @@
-// Any Claude Code login works, a plan or an API key: no learner page or script tells anyone to drop a key.
+// Any Claude Code login works, a plan or an API key: no page or script says to drop a key.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
