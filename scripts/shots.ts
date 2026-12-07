@@ -4,13 +4,13 @@
 // Every picture comes from a scratch copy of the start tree, where the planted faults still live.
 // The inbox and saved views pictures add the reference patches, which are cut against that tree.
 // SHOTS_PORT picks the api port. Without it, the system picks a free one.
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, type Page } from "@playwright/test";
-import { createBoard, stateAfter } from "../factory/board";
-import type { RunState } from "../factory/schema";
+import { createBoard } from "../factory/board";
+import { buildDemoRoot, DEMO_RUNS } from "../factory/board-demo";
 import { ROOT } from "./structure";
 import { exportTree } from "./tree-copy";
 import { BOARD_STEPS } from "./walkthrough-steps";
@@ -282,29 +282,35 @@ async function treeShots(browser: Browser, port: number, ticket: string | null, 
 }
 
 // The factory board at each step of the recorded ILI-107 run, drawn from that run's history.
+// The walkthrough steps show ILI-107 alone on the board. The plan step opens its run page,
+// signed in, so the Approve plan button shows. The last picture is the board with every demo run.
 async function factoryBoardShots(browser: Browser): Promise<void> {
-  const root = mkdtempSync(join(tmpdir(), "factory-board-"));
-  const runFolder = join(root, ".ai-sdlc", "runs", "ILI-107");
-  mkdirSync(runFolder, { recursive: true });
-  mkdirSync(join(root, "backlog"));
-  copyFileSync(join(ROOT, "backlog", "ILI-107.md"), join(root, "backlog", "ILI-107.md"));
-  const recorded = join(ROOT, "finished", "recordings", "ILI-107", "state.json");
-  const final = JSON.parse(readFileSync(recorded, "utf8")) as RunState;
-  const server = Bun.serve({ port: 0, fetch: createBoard(root).fetch });
-  try {
-    const page = await browser.newPage({ viewport: WIDE });
-    for (const { step, image } of BOARD_STEPS) {
-      writeFileSync(join(runFolder, "state.json"), JSON.stringify(stateAfter(final, step)));
-      await page.goto(`http://127.0.0.1:${server.port}/`);
-      await page.locator(".card", { hasText: "ILI-107" }).waitFor();
-      // The picture keeps the stats strip and the row of columns, not the empty page below.
-      await save(page, image, { x: 0, y: 0, width: WIDE.width, height: 470 });
+  const page = await browser.newPage({ viewport: WIDE });
+  for (const { step, image } of BOARD_STEPS) {
+    const last = step.next === undefined;
+    const root = mkdtempSync(join(tmpdir(), "factory-board-"));
+    buildDemoRoot(root, last ? DEMO_RUNS : [{ recording: "ILI-107", step }]);
+    const token = "shots";
+    const board = createBoard(root, { token, approver: "Sam Rivera" });
+    const server = Bun.serve({ port: 0, fetch: board.fetch });
+    const base = `http://127.0.0.1:${server.port}`;
+    try {
+      await page.goto(`${base}/signin?token=${token}`);
+      if (step.gate) {
+        await page.goto(`${base}/runs/ILI-107?tab=spec`);
+        await page.getByRole("button", { name: "Approve plan" }).waitFor();
+      } else {
+        await page.locator(".card", { hasText: "ILI-107" }).waitFor();
+      }
+      // A board picture keeps the columns, not the empty page below them.
+      const clip = step.gate ? undefined : { x: 0, y: 0, width: WIDE.width, height: 420 };
+      await save(page, image, clip);
+    } finally {
+      server.stop(true);
+      rmSync(root, { recursive: true, force: true });
     }
-    await page.close();
-  } finally {
-    server.stop(true);
-    rmSync(root, { recursive: true, force: true });
   }
+  await page.close();
 }
 
 async function main(): Promise<void> {

@@ -60,7 +60,7 @@ The spec ties each check to the test that will prove it. Then the factory stops.
 
 The board moves the run to Plan approval. It waits there until a person reads the spec and approves the plan. Start the board with `bun bin/factory board`. It prints a sign-in link. Open that link, click the run, and press Approve plan. The board saves your name with the approval.
 
-![The factory board after the spec: ILI-107 waits in the Plan approval column](images/factory-step-plan.png)
+![The ILI-107 run page after the spec: the plan waits for approval, with the spec open below](images/factory-step-plan.png)
 
 ## Build writes build.md
 

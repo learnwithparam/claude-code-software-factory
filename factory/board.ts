@@ -3,7 +3,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { boardPage } from "./board-page";
 import { RUNS } from "./config";
@@ -36,7 +36,17 @@ export const RUN_FILES = [
   "hints.md",
 ] as const;
 
-export type Evidence = { status: string; head: string; gates: string[] };
+export type Evidence = {
+  status: string;
+  head: string;
+  base: string;
+  failed: string;
+  gates: string[];
+  files: string[];
+};
+
+// One claude -p stage as its stream's result line tells it.
+export type StageCost = { stage: string; turns: number; seconds: number; spend: number };
 
 export type BoardRun = {
   id: string;
@@ -52,6 +62,7 @@ export type BoardRun = {
   round: number;
   spend: number;
   evidence: Evidence | null;
+  stages: StageCost[];
   history: RunState["history"];
   approvals: RunState["approvals"];
   updatedAt: string;
@@ -126,11 +137,40 @@ export function spendOf(runDir: string): number {
   return Math.round(total * 100) / 100;
 }
 
+const textOf = (value: unknown) => (typeof value === "string" ? value : "");
+const listOf = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+
 function evidenceOf(runDir: string): Evidence | null {
   const saved = readJson(join(runDir, "evidence.json"));
   if (!saved || typeof saved.status !== "string" || typeof saved.head !== "string") return null;
-  const gates = Array.isArray(saved.gates) ? saved.gates.map(String) : [];
-  return { status: saved.status, head: saved.head, gates };
+  const gates = listOf(saved.gates);
+  const files = listOf(saved.files);
+  const base = textOf(saved.base);
+  const failed = textOf(saved.failed);
+  return { status: saved.status, head: saved.head, base, failed, gates, files };
+}
+
+type ResultLine = { num_turns?: number; duration_ms?: number; total_cost_usd?: number };
+
+// Turns, minutes and spend per stage, from the last result line in each <stage>.jsonl.
+export function stagesOf(runDir: string): StageCost[] {
+  if (!existsSync(runDir)) return [];
+  const stages: StageCost[] = [];
+  for (const name of readdirSync(runDir).filter((file) => file.endsWith(".jsonl"))) {
+    const lines = readFileSync(join(runDir, name), "utf8").split("\n");
+    const last = lines.findLast((line) => line.includes('"type":"result"'));
+    if (!last) continue;
+    const result = JSON.parse(last) as ResultLine;
+    const seconds = Math.round((result.duration_ms ?? 0) / 1000);
+    const spend = Math.round((result.total_cost_usd ?? 0) * 100) / 100;
+    stages.push({
+      stage: name.replace(/\.jsonl$/, ""),
+      turns: result.num_turns ?? 0,
+      seconds,
+      spend,
+    });
+  }
+  return stages;
 }
 
 export function boardRunOf(runsRoot: string, runDir: string, state: RunState): BoardRun {
@@ -150,6 +190,7 @@ export function boardRunOf(runsRoot: string, runDir: string, state: RunState): B
     round: Math.max(0, ...rounds),
     spend: spendOf(runDir),
     evidence: evidenceOf(runDir),
+    stages: stagesOf(runDir),
     history: state.history,
     approvals: state.approvals,
     updatedAt: state.updatedAt,
@@ -286,6 +327,10 @@ export function createBoard(runsRoot: string, options: BoardOptions = {}): Hono 
     context.header("Content-Type", "font/woff2");
     return context.body(readFileSync(FONT));
   });
-  app.get("/", (context) => context.html(boardPage(COLUMNS, RUN_FILES)));
+  // The page owns its routes, so a reload or a shared link to a run opens that run.
+  const page = (context: Context) => context.html(boardPage(COLUMNS, RUN_FILES));
+  app.get("/", page);
+  app.get("/inbox", page);
+  app.get("/runs/:id", page);
   return app;
 }

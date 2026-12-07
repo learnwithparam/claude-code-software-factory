@@ -1,9 +1,10 @@
 // The board reads run folders and puts each run in one column.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BoardRun, columnOf, createBoard, stateAfter } from "../board";
+import { buildDemoRoot } from "../board-demo";
 import { readState } from "../run";
 import type { RunState } from "../schema";
 import { write } from "./fixture";
@@ -87,10 +88,11 @@ describe("board", () => {
       "medium",
       0.75,
     ]);
-    expect(run.evidence).toEqual(evidence);
+    expect(run.evidence).toEqual({ ...evidence, base: "", failed: "", files: [] });
+    expect(run.stages).toEqual([{ stage: "build", turns: 0, seconds: 0, spend: 0.5 }]);
   });
 
-  test("the panel serves only the listed run files", async () => {
+  test("a run page serves only the listed run files", async () => {
     saveRun("ILI-1", {});
     write(root, ".ai-sdlc/runs/ILI-1/spec.md", "# Spec");
     const board = createBoard(root);
@@ -98,6 +100,39 @@ describe("board", () => {
     expect(detail.files).toEqual(["spec.md"]);
     expect(await (await board.request("/api/runs/ILI-1/files/spec.md")).text()).toBe("# Spec");
     expect((await board.request("/api/runs/ILI-1/files/state.json")).status).toBe(404);
+  });
+});
+
+describe("the full run page", () => {
+  test("a link to a run, the inbox or the board serves the page itself", async () => {
+    const board = createBoard(root);
+    for (const path of ["/", "/inbox", "/runs/ILI-107"]) {
+      const response = await board.request(path);
+      expect([path, response.status]).toEqual([path, 200]);
+      expect(await response.text()).toContain('id="view-run"');
+    }
+  });
+
+  test("back and forward move between runs through the browser history", async () => {
+    const page = await (await createBoard(root).request("/runs/ILI-107")).text();
+    expect(page).toContain("history.pushState");
+    expect(page).toContain('addEventListener("popstate"');
+  });
+
+  test("the demo freezes ILI-115 at its red verify, with that round's own evidence", async () => {
+    expect(buildDemoRoot(root)).toEqual(["ILI-102", "ILI-115", "ILI-107"]);
+    const runs = (await (await createBoard(root).request("/api/runs")).json()) as BoardRun[];
+    const red = runs.find((run) => run.id === "ILI-115");
+    expect([red?.column, red?.evidence?.status, red?.evidence?.failed]).toEqual([
+      "Building",
+      "RED",
+      "holdout",
+    ]);
+    const plan = runs.find((run) => run.id === "ILI-102");
+    expect(plan?.column).toBe("Plan approval");
+    const runDir = join(root, ".ai-sdlc/runs/ILI-102");
+    expect(existsSync(join(runDir, "spec.md"))).toBe(true);
+    expect(existsSync(join(runDir, "change.diff"))).toBe(false);
   });
 });
 
