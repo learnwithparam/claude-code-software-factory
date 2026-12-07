@@ -32,7 +32,7 @@ A **draft PR** is a pull request marked as not ready to merge. A trusted draft P
 
 The factory board shows the recorded ILI-107 run. It is done and waits for a human at merge-approval.
 
-![The factory board with ILI-107 in the Done column](../images/factory-board.png)
+![The factory board with ILI-107 in the PR open column](../images/factory-board.png)
 
 ## How it works
 

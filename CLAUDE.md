@@ -26,8 +26,8 @@ bun run typecheck           # tsc -b
 bun test                    # unit tests (holdout, e2e, finished and crates are skipped)
 bun test ./services/api/tests/api.test.ts   # one file: the path must start with ./
 bun run e2e                 # browser tests on the real api and page
-bun run api                 # the api on port 3000
-bun run web                 # the board, with /api sent to port 3000
+bun run api                 # the api on port 8820
+bun run web                 # the board on port 8821, with /api sent to 8820
 bun run holdout ILI-102     # the hidden tests for one ticket
 bun run factory ILI-101     # one ticket through the factory
 bun run verify 01           # the rules for one checkpoint

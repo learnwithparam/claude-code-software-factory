@@ -1,31 +1,76 @@
-// bin/factory board: every run on one page, in six columns.
-// GET /api/runs reads each .ai-sdlc/runs/*/state.json. A parked run shows its one question.
-import { existsSync, readdirSync } from "node:fs";
+// bin/factory board: every run on one page, one column per stage, with a panel per run.
+// GET /api/runs reads each .ai-sdlc/runs/*/state.json. A signed-in human approves or steers here.
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
+import { boardPage } from "./board-page";
 import { RUNS } from "./config";
-import { readState } from "./run";
+import { readState, runDirOf, steer } from "./run";
 import type { HumanGate, RunState } from "./schema";
 
-export const COLUMNS = ["Queued", "Triage", "Building", "Verifying", "Needs you", "Done"] as const;
+export const COLUMNS = [
+  "Queued",
+  "Triage",
+  "Plan approval",
+  "Building",
+  "Verifying",
+  "Needs you",
+  "PR open",
+  "Approved",
+] as const;
 export type Column = (typeof COLUMNS)[number];
+
+// The files a run panel can show, in tab order. Nothing else in a run folder is served.
+export const RUN_FILES = [
+  "ticket.md",
+  "triage.json",
+  "spec.md",
+  "change.diff",
+  "verify.log",
+  "review.md",
+  "judge.json",
+  "pr-body.md",
+  "blocker.md",
+  "hints.md",
+] as const;
+
+export type Evidence = { status: string; head: string; gates: string[] };
 
 export type BoardRun = {
   id: string;
+  title: string;
+  type: string;
+  risk: string;
   column: Column;
   state: string;
   stage: string;
   reason: string;
   question: string | null;
+  gate: HumanGate | null;
+  round: number;
+  spend: number;
+  evidence: Evidence | null;
+  history: RunState["history"];
+  approvals: RunState["approvals"];
   updatedAt: string;
 };
+
+// The gate a parked run waits at, read from its reason.
+export function gateOf(state: RunState): HumanGate | null {
+  const match = state.reason.match(/^waiting for (plan-approval|merge-approval)$/);
+  return match ? (match[1] as HumanGate) : null;
+}
 
 // Which column a run sits in. Stage ids come from each repo's workflows.json, so the column is
 // read from the stage's name: anything not yet building is triage, verify and review are checks.
 export function columnOf(state: RunState): Column {
   if (state.state === "queued") return "Queued";
+  if (gateOf(state) === "plan-approval") return "Plan approval";
   if (state.state === "needs_human" || state.state === "stale") return "Needs you";
-  if (state.state === "draft_pr" || state.state === "approved") return "Done";
+  if (state.state === "draft_pr") return "PR open";
+  if (state.state === "approved") return "Approved";
   if (/verify|review|check|test/.test(state.stage)) return "Verifying";
   if (/build|fix|code|implement/.test(state.stage)) return "Building";
   return "Triage";
@@ -50,89 +95,197 @@ export function stateAfter(final: RunState, step: Step): RunState {
   return { ...base, state: "running", stage: step.next, reason: "", resumeAt: null };
 }
 
+function readJson(path: string): Record<string, unknown> | null {
+  if (!existsSync(path)) return null;
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+// The ticket title from the backlog file's frontmatter.
+function titleOf(runsRoot: string, id: string): string {
+  const path = join(runsRoot, "backlog", `${id}.md`);
+  if (!existsSync(path)) return id;
+  const line = readFileSync(path, "utf8").match(/^title:\s*(.+)$/m);
+  return line ? line[1].trim() : id;
+}
+
+// What the stages cost, added up from the result line each claude -p stream ends with.
+export function spendOf(runDir: string): number {
+  if (!existsSync(runDir)) return 0;
+  let total = 0;
+  for (const name of readdirSync(runDir).filter((file) => file.endsWith(".jsonl"))) {
+    for (const line of readFileSync(join(runDir, name), "utf8").split("\n")) {
+      if (!line.includes('"type":"result"')) continue;
+      const cost = (JSON.parse(line) as { total_cost_usd?: number }).total_cost_usd;
+      total += typeof cost === "number" ? cost : 0;
+    }
+  }
+  return Math.round(total * 100) / 100;
+}
+
+function evidenceOf(runDir: string): Evidence | null {
+  const saved = readJson(join(runDir, "evidence.json"));
+  if (!saved || typeof saved.status !== "string" || typeof saved.head !== "string") return null;
+  const gates = Array.isArray(saved.gates) ? saved.gates.map(String) : [];
+  return { status: saved.status, head: saved.head, gates };
+}
+
+export function boardRunOf(runsRoot: string, runDir: string, state: RunState): BoardRun {
+  const triage = readJson(join(runDir, "triage.json"));
+  const rounds = state.history.map((record) => record.round);
+  return {
+    id: state.id,
+    title: titleOf(runsRoot, state.id),
+    type: typeof triage?.type === "string" ? triage.type : "",
+    risk: typeof triage?.risk === "string" ? triage.risk : "",
+    column: columnOf(state),
+    state: state.state,
+    stage: state.stage,
+    reason: state.reason,
+    question: state.question,
+    gate: gateOf(state),
+    round: Math.max(0, ...rounds),
+    spend: spendOf(runDir),
+    evidence: evidenceOf(runDir),
+    history: state.history,
+    approvals: state.approvals,
+    updatedAt: state.updatedAt,
+  };
+}
+
 export function listRuns(runsRoot: string): BoardRun[] {
   const folder = join(runsRoot, RUNS);
   if (!existsSync(folder)) return [];
   const runs: BoardRun[] = [];
   for (const id of readdirSync(folder).sort()) {
     const state = readState(join(folder, id));
-    if (!state) continue;
-    const { stage, reason, question, updatedAt } = state;
-    runs.push({
-      id,
-      column: columnOf(state),
-      state: state.state,
-      stage,
-      reason,
-      question,
-      updatedAt,
-    });
+    if (state) runs.push(boardRunOf(runsRoot, join(folder, id), state));
   }
   return runs;
 }
 
-const PAGE = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Factory board</title>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f6f4; color: #1d1d1b; }
-  h1 { font-size: 1.2rem; margin: 1rem; }
-  main { display: grid; grid-template-columns: repeat(6, minmax(10rem, 1fr)); gap: .75rem; }
-  main { padding: 0 1rem 1rem; }
-  section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: .5rem; }
-  section { min-height: 8rem; }
-  h2 { font-size: .9rem; margin: 0 0 .5rem; }
-  article { border: 1px solid #ccc; border-radius: 6px; padding: .4rem; margin-bottom: .4rem; }
-  article p { margin: .2rem 0; font-size: .85rem; }
-  .ask { color: #8a1c00; }
-</style>
-</head>
-<body>
-<h1>Factory board</h1>
-<main id="board"></main>
-<script>
-const columns = ${JSON.stringify(COLUMNS)};
-function card(run) {
-  const article = document.createElement("article");
-  const title = document.createElement("strong");
-  title.textContent = run.id;
-  const stage = document.createElement("p");
-  stage.textContent = run.stage + ": " + (run.reason || run.state);
-  article.append(title, stage);
-  if (run.question) {
-    const ask = document.createElement("p");
-    ask.className = "ask";
-    ask.textContent = run.question;
-    article.append(ask);
-  }
-  return article;
-}
-async function draw() {
-  const runs = await (await fetch("/api/runs")).json();
-  const board = document.getElementById("board");
-  board.replaceChildren();
-  for (const column of columns) {
-    const section = document.createElement("section");
-    const heading = document.createElement("h2");
-    heading.textContent = column;
-    section.append(heading);
-    for (const run of runs.filter((item) => item.column === column)) section.append(card(run));
-    board.append(section);
-  }
-}
-draw();
-setInterval(draw, 3000);
-</script>
-</body>
-</html>
-`;
+// approve-merge needs the repo's live setup (base, verify script), so bin/factory passes it in.
+export type MergeAction = (id: string) => { line: string; code: number };
 
-export function createBoard(runsRoot: string): Hono {
+export type BoardOptions = {
+  // The one-time sign-in token. Without one the board is read only.
+  token?: string;
+  // The name an approval is saved under, such as git user.name.
+  approver?: string;
+  merge?: MergeAction;
+};
+
+const SESSION_COOKIE = "factory_session";
+
+function saveState(runDir: string, state: RunState): void {
+  writeFileSync(join(runDir, "state.json"), `${JSON.stringify(state, null, 2)}\n`);
+}
+
+// Plan approval: the run waits at the spec, and the next bin/factory run builds.
+export function approvePlan(runsRoot: string, id: string, signer: string): string {
+  const runDir = runDirOf(runsRoot, id);
+  const state = readState(runDir);
+  if (!state) return `no run ${id} yet`;
+  if (gateOf(state) !== "plan-approval") return `${id} is not waiting for plan approval`;
+  const approvedAt = new Date().toISOString();
+  state.approvals.push({ gate: "plan-approval", head: null, at: approvedAt, by: signer });
+  saveState(runDir, state);
+  return `plan approved for ${id}; run bun run factory ${id} to build`;
+}
+
+// Puts the signer's name on the merge approval approveMerge just pinned.
+function signMerge(runsRoot: string, id: string, signer: string): void {
+  const runDir = runDirOf(runsRoot, id);
+  const state = readState(runDir);
+  const last = state?.approvals.findLast((approval) => approval.gate === "merge-approval");
+  if (!state || !last) return;
+  last.by = signer;
+  saveState(runDir, state);
+}
+
+const FONT = join(
+  import.meta.dir,
+  "../apps/web/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+);
+
+// Compares the token in constant time, so its value cannot be guessed from response times.
+function tokenMatches(expected: string | undefined, given: string | undefined): boolean {
+  if (!expected || !given) return false;
+  const want = Buffer.from(expected);
+  const got = Buffer.from(given);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+const BAD_LINK = "That sign-in link is not valid. Use the one bin/factory board printed.";
+
+export function createBoard(runsRoot: string, options: BoardOptions = {}): Hono {
   const app = new Hono();
+  const sessions = new Set<string>();
+  const signedIn = (cookie: string | undefined) => cookie !== undefined && sessions.has(cookie);
+  const approver = options.approver ?? "a signed-in human";
+
   app.get("/api/runs", (context) => context.json(listRuns(runsRoot)));
-  app.get("/", (context) => context.html(PAGE));
+  app.get("/api/runs/:id", (context) => {
+    const runDir = runDirOf(runsRoot, context.req.param("id"));
+    const state = readState(runDir);
+    if (!state) return context.json({ error: "no such run" }, 404);
+    const files = RUN_FILES.filter((name) => existsSync(join(runDir, name)));
+    return context.json({ run: boardRunOf(runsRoot, runDir, state), files });
+  });
+  app.get("/api/runs/:id/files/:name", (context) => {
+    const name = context.req.param("name");
+    if (!(RUN_FILES as readonly string[]).includes(name)) return context.text("not shown", 404);
+    const path = join(runDirOf(runsRoot, context.req.param("id")), name);
+    if (!existsSync(path)) return context.text("not written yet", 404);
+    return context.text(readFileSync(path, "utf8"));
+  });
+
+  app.get("/api/me", (context) => {
+    const yes = signedIn(getCookie(context, SESSION_COOKIE));
+    return context.json({ signedIn: yes, name: yes ? approver : null });
+  });
+  app.get("/signin", (context) => {
+    if (!tokenMatches(options.token, context.req.query("token"))) {
+      return context.text(BAD_LINK, 401);
+    }
+    const session = randomBytes(24).toString("hex");
+    sessions.add(session);
+    setCookie(context, SESSION_COOKIE, session, { httpOnly: true, sameSite: "Strict", path: "/" });
+    return context.redirect("/");
+  });
+
+  // Every action needs the sign-in cookie. The name saved comes from the board, not the request.
+  app.use("/api/runs/:id/:action{approve-plan|approve-merge|steer}", async (context, next) => {
+    if (!signedIn(getCookie(context, SESSION_COOKIE))) {
+      return context.json({ line: "Sign in with the link bin/factory board printed." }, 401);
+    }
+    await next();
+  });
+  app.post("/api/runs/:id/approve-plan", (context) =>
+    context.json({ line: approvePlan(runsRoot, context.req.param("id"), approver) }),
+  );
+  app.post("/api/runs/:id/approve-merge", (context) => {
+    const id = context.req.param("id");
+    if (!options.merge) return context.json({ line: "This board cannot merge." }, 501);
+    const end = options.merge(id);
+    if (end.code === 0) signMerge(runsRoot, id, approver);
+    return context.json({ line: end.line }, end.code === 0 ? 200 : 409);
+  });
+  app.post("/api/runs/:id/steer", async (context) => {
+    const body = (await context.req.json().catch(() => ({}))) as { hint?: unknown };
+    const hint = typeof body.hint === "string" ? body.hint.trim() : "";
+    if (!hint) return context.json({ line: "Write a hint first." }, 400);
+    return context.json({ line: steer(runsRoot, context.req.param("id"), hint) });
+  });
+
+  app.get("/font.woff2", (context) => {
+    if (!existsSync(FONT)) return context.body(null, 404);
+    context.header("Content-Type", "font/woff2");
+    return context.body(readFileSync(FONT));
+  });
+  app.get("/", (context) => context.html(boardPage(COLUMNS, RUN_FILES)));
   return app;
 }

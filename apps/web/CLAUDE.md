@@ -1,7 +1,7 @@
 # The web board
 
 Vite and React. Run `bun run api` and `bun run web` side by side.
-The Vite server sends every /api call to port 3000. See `vite.config.ts`.
+The Vite server runs on port 8821 and sends every /api call to port 8820. See `vite.config.ts`.
 
 ## Map
 

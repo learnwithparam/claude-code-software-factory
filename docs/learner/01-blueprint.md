@@ -35,7 +35,7 @@ Two files in `.ai-sdlc/`:
 
 The factory board shows each run by stage. Here the recorded ILI-107 run waits for merge-approval.
 
-![The factory board with ILI-107 in the Done column](../images/factory-board.png)
+![The factory board with ILI-107 in the PR open column](../images/factory-board.png)
 
 ## How it works
 

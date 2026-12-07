@@ -58,9 +58,9 @@ The spec ties each check to the test that will prove it. Then the factory stops.
 - The cell text is not guarded against spreadsheet formulas (a title that starts with `=`). This is an open choice for a later ticket.
 ```
 
-The board moves the run to Needs you. It waits there until a person approves the plan.
+The board moves the run to Plan approval. It waits there until a person reads the spec and approves the plan. Start the board with `bun bin/factory board`. It prints a sign-in link. Open that link, click the run, and press Approve plan. The board saves your name with the approval.
 
-![The factory board after the spec: ILI-107 waits for plan approval in Needs you](images/factory-step-plan.png)
+![The factory board after the spec: ILI-107 waits in the Plan approval column](images/factory-step-plan.png)
 
 ## Build writes build.md
 
@@ -109,9 +109,9 @@ The last stage opens a draft pull request. Its body maps each check to its test,
 verify GREEN on 8ff5d90e3313: fast-tests, pr-gate, holdout
 ```
 
-The factory stops here. Only a human merges.
+The factory stops here. Only a human merges, with Approve merge on the signed-in board.
 
-![The factory board at the end: ILI-107 in Done, waiting for a human to merge](images/factory-board.png)
+![The factory board at the end: ILI-107 in PR open, waiting for a human to merge](images/factory-board.png)
 
 ## Where to go next
 

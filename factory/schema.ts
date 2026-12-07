@@ -111,6 +111,8 @@ const Approval = z.object({
   gate: z.enum(HUMAN_GATES),
   head: z.string().nullable(),
   at: z.string(),
+  // Who approved, from the board's sign-in. The command line leaves it out.
+  by: z.string().optional(),
 });
 
 export const RunState = z.object({

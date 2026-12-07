@@ -4,7 +4,7 @@
 // Every picture comes from a scratch copy of the start tree, where the planted faults still live.
 // The inbox and saved views pictures add the reference patches, which are cut against that tree.
 // SHOTS_PORT picks the api port. Without it, the system picks a free one.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -286,6 +286,8 @@ async function factoryBoardShots(browser: Browser): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "factory-board-"));
   const runFolder = join(root, ".ai-sdlc", "runs", "ILI-107");
   mkdirSync(runFolder, { recursive: true });
+  mkdirSync(join(root, "backlog"));
+  copyFileSync(join(ROOT, "backlog", "ILI-107.md"), join(root, "backlog", "ILI-107.md"));
   const recorded = join(ROOT, "finished", "recordings", "ILI-107", "state.json");
   const final = JSON.parse(readFileSync(recorded, "utf8")) as RunState;
   const server = Bun.serve({ port: 0, fetch: createBoard(root).fetch });
@@ -294,9 +296,9 @@ async function factoryBoardShots(browser: Browser): Promise<void> {
     for (const { step, image } of BOARD_STEPS) {
       writeFileSync(join(runFolder, "state.json"), JSON.stringify(stateAfter(final, step)));
       await page.goto(`http://127.0.0.1:${server.port}/`);
-      await page.getByText("ILI-107").waitFor();
-      // The board is one row of columns, so the picture keeps only that row.
-      await save(page, image, { x: 0, y: 0, width: WIDE.width, height: 230 });
+      await page.locator(".card", { hasText: "ILI-107" }).waitFor();
+      // The picture keeps the stats strip and the row of columns, not the empty page below.
+      await save(page, image, { x: 0, y: 0, width: WIDE.width, height: 470 });
     }
     await page.close();
   } finally {
