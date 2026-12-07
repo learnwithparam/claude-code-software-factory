@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkSpec } from "../spec";
+import { checkSpec, SPEC_SECTIONS } from "../spec";
 import { SPEC } from "./fixture";
 
 const repo = join(import.meta.dir, "..", "..");
@@ -110,4 +110,12 @@ describe("check-spec command", () => {
       output: 'no ticket file given, and the folder name "specs" is not a ticket id',
     });
   });
+});
+
+// The spec writer cannot run check-spec (the planner has no Bash), so the skill must state
+// every rule checkSpec enforces. A cloud run of ILI-107 parked on a missing title this way.
+test("the grill-and-spec skill names the title line and every section checkSpec wants", () => {
+  const skill = readFileSync(join(repo, ".claude/skills/grill-and-spec/SKILL.md"), "utf8");
+  expect(skill).toContain("Open with one title line: `# $ARGUMENTS: ");
+  for (const heading of SPEC_SECTIONS) expect(skill).toContain(`\`## ${heading}\``);
 });

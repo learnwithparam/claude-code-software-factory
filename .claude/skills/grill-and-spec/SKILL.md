@@ -25,7 +25,7 @@ In a factory run nobody is there to answer. Then write each question and your su
 
 ## Spec
 
-Write `.ai-sdlc/runs/$ARGUMENTS/spec.md`, under 60 lines, with these sections:
+Write `.ai-sdlc/runs/$ARGUMENTS/spec.md`, under 60 lines. Open with one title line: `# $ARGUMENTS: <the ticket's title>`. Then write these sections:
 
 - `## Acceptance`: each AC from the ticket, word for word, ending with `Test: <path>.test.ts`, or `<path>.spec.ts` for a browser test in `e2e/specs`.
 - `## Non-goals`: what this change will not do, so the build does not grow.

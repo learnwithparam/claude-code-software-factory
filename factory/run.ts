@@ -252,7 +252,9 @@ async function runAgentStage(
   keepRoundCopy(run, stage, round);
   const weak = specProblems(run, stage, request.outputFile);
   if (weak) {
-    const question = "Which test proves each acceptance line?";
+    const question = /^spec check: AC-/.test(weak)
+      ? "Which test proves each acceptance line?"
+      : "What should the spec change so check-spec passes?";
     return { ...parkHere(stage, weak, question), sessionId: result.sessionId };
   }
   const needsVerdict = stage.agent === "reviewer";
