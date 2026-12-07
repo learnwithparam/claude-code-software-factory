@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { ROOT } from "../../scripts/structure";
 
 // The copy set the 08 page lists. A test below keeps the page and this list the same.
@@ -28,7 +28,9 @@ function newRepo(): string {
     `${testText}test("a", () => expect(answer).toBe(42));\n`,
   );
   for (const folder of COPY_SET) {
-    const skip = (path: string) => !/[/\\](runs|replays|worktrees)([/\\]|$)/.test(path);
+    // Match below the folder only, so a clone that lives under a "runs" folder still copies.
+    const skip = (path: string) =>
+      !/(^|[/\\])(runs|replays|worktrees)([/\\]|$)/.test(relative(ROOT, path));
     cpSync(join(ROOT, folder), join(repo, folder), { recursive: true, filter: skip });
   }
   // The one edit: this repo's code lives in src/, so the tiers name src/.

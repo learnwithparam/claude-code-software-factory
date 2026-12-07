@@ -128,7 +128,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A blocked ticket runs once its blocker reached a draft PR | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::once the blocker reached a draft PR, the blocked ticket runs` | built |
 | ILI-106b and ILI-106c are blocked by ILI-106a | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR` | built |
 | A merge that keeps only one side is blocked | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a merge that keeps only one side is blocked, a plain merge is not` | built |
-| Every holdout scenario has a test with its name | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::a scenario with no test of the same name is named` | planned |
+| Every holdout scenario has a test with its name | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::a scenario with no test of the same name is named` | built |
+| ILI-105's scenarios each have a hidden test | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::every holdout scenario in this repo has a test of the same name` | built |
 | ILI-105 fails before and passes with its patch, at 03 | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-105 fails on this tree and passes with its reference patch` | planned |
 | The factory parks ILI-105 at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks ILI-105 at plan-approval` | planned |
 | No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion` | planned |
