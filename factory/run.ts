@@ -35,6 +35,8 @@ export type RunOptions = {
   fresh?: boolean;
   // Where run folders go under runsRoot. A replay passes REPLAYS.
   runsFolder?: string;
+  // Stop once this stage is done, as bin/factory triage does. A later run picks up from there.
+  stopAfter?: string;
   log?: (line: string) => void;
 };
 
@@ -466,6 +468,14 @@ async function drive(run: Run): Promise<RunEnd> {
     if (typeof result !== "string") return result;
     current = result;
     run.state.resumeAt = current;
+    if (stage.id === run.options.stopAfter) {
+      saveState(run);
+      return {
+        line: `factory: ${run.options.id} stopped after ${stage.id}`,
+        state: run.state,
+        code: 0,
+      };
+    }
   }
   const park = {
     failure: `${MOST_STEPS} steps without an end`,

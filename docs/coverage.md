@@ -180,7 +180,9 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-106a, b and c each have their own hidden tests | Homework | `holdout/ILI-106a/`, `holdout/ILI-106b/`, `holdout/ILI-106c/` | planned |
 | Two new security tickets: SSRF and cross-workspace ids | Homework | `holdout/ILI-127/`, `holdout/ILI-128/` | planned |
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
-| bin/factory has seed, triage and verify | Pre-work | `factory/tests/cli.test.ts::seed puts the ILI-103 comment in the database` | planned |
+| bin/factory seed makes a fresh demo database | Pre-work | `factory/tests/cli.test.ts::bin/factory seed makes a fresh demo database with its issues` | built |
+| bin/factory triage runs only triage | Pre-work | `factory/tests/run.test.ts::stopAfter triage runs only triage, and a later run picks up at spec` | built |
+| bin/factory verify runs the gates for the ticket's type | Pre-work | `factory/tests/cli.test.ts::bin/factory verify runs the script for the ticket's change type` | built |
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
 | Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
 | Every run file names a commit that is in git | Pre-work | `tests/docs/measures-coverage.test.ts::a run file whose commit is not in git fails` | built |

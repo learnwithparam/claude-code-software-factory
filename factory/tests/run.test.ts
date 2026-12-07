@@ -52,6 +52,18 @@ describe("runTicket", () => {
     expect(read("audit.jsonl")).toBe("");
   });
 
+  test("stopAfter triage runs only triage, and a later run picks up at spec", async () => {
+    const calls: StageRequest[] = [];
+    const executor = scriptedExecutor({ builds: ["ready"] }, calls);
+    const first = await runTicket({ ...approvedPlan(executor), stopAfter: "triage" });
+    expect(first.line).toBe(`factory: ${TICKET} stopped after triage`);
+    expect(first.code).toBe(0);
+    expect(calls.map((call) => call.stage.id)).toEqual(["triage"]);
+    const second = await runTicket(approvedPlan(executor));
+    expect(second.state?.state).toBe("draft_pr");
+    expect(calls.map((call) => call.stage.id)).toEqual(["triage", "spec", "build", "review"]);
+  });
+
   test("a RED verify loops back to build and passes on round 2", async () => {
     const executor = scriptedExecutor({ builds: ["not yet", "ready"] });
     const end = await runTicket(approvedPlan(executor));
