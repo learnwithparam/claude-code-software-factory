@@ -1,9 +1,9 @@
 // Step 41 grades a tree against the rules of every checkpoint it has passed.
 // A copy of this tree, tagged 08, loses its reviewer agent: the step must fail and name the rule.
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ROOT } from "../../scripts/structure";
 
 const shell = (args: string[], cwd: string) =>
@@ -14,11 +14,13 @@ test(
   () => {
     const copy = mkdtempSync(join(tmpdir(), "grade-tree-"));
     try {
-      const files = shell(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT).stdout;
-      const list = join(copy, ".files");
-      Bun.write(list, files);
-      shell(["rsync", "-a", "--from0", `--files-from=${list}`, "./", `${copy}/`], ROOT);
-      rmSync(list);
+      // Copy with node:fs, not rsync: a cloud box or a small VPS may not have rsync.
+      const listed = shell(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT);
+      for (const file of listed.stdout.toString().split("\0").filter(Boolean)) {
+        if (!existsSync(join(ROOT, file))) continue;
+        mkdirSync(dirname(join(copy, file)), { recursive: true });
+        copyFileSync(join(ROOT, file), join(copy, file));
+      }
       shell(["bun", "install", "--frozen-lockfile"], copy);
       shell(["git", "init", "-q"], copy);
       shell(["git", "add", "-A"], copy);

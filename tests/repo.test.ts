@@ -92,3 +92,16 @@ describe("a build session stays fast", () => {
     expect(builder).not.toMatch(/Run `bun run check`\./);
   });
 });
+
+// Learners run this repo on a laptop, a VPS or a cloud box. A tool that a small Linux image
+// lacks, such as rsync, broke a cloud run's Stop gate once.
+test("no tracked script or test spawns rsync", () => {
+  const code = trackedFiles().filter(
+    (file) => file.endsWith(".ts") && !file.includes("node_modules"),
+  );
+  const users = code.filter((file) => {
+    const path = join(ROOT, file);
+    return existsSync(path) && /\[\s*["']rsync["']/.test(readFileSync(path, "utf8"));
+  });
+  expect(users).toEqual([]);
+});
