@@ -63,7 +63,8 @@ function testLock(base: string, files: string[]): Result {
 }
 
 function fastTests(): Result {
-  const ran = runCommand(["bun", "test"], ROOT, { CI: "1" });
+  // A busy machine once held a git-heavy test for 25s past the 5s default and turned a replay RED.
+  const ran = runCommand(["bun", "test", "--timeout", "30000"], ROOT, { CI: "1" });
   return { pass: ran.code === 0, detail: tail(ran.output, ran.code === 0 ? 3 : 30) };
 }
 

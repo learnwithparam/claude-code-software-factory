@@ -95,7 +95,7 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 - **It waits for plan-approval every time.** That is the gate. Run it again with `--approve plan` after you read the spec.
 - **A stage says it was denied a tool.** The stage only gets the tools its agent or skill names. Add the narrow tool there, such as `Bash(bun run risk *)`, never bare `Bash`.
 - **`claude did not start`.** Read the reason after it. The factory puts `--` before the prompt, so a long tool list cannot swallow it.
-- **The replay goes RED where the live run was GREEN.** The recorded patch may no longer fit the code. Or a package may not load in the scratch copy. Read the first failing gate.
+- **The replay goes RED where the live run was GREEN.** The recorded patch may no longer fit the code. Or a package may not load in the scratch copy. Open `verify.log` in the run folder and read the first gate that says `FAIL`.
 - **You are behind.** Run `git checkout checkpoint/08-capstone` and keep going.
 
 ## What to watch for
