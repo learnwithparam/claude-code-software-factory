@@ -64,6 +64,8 @@ describe("README", () => {
   });
 
   test("the checkpoint tags in git, when git has them, are the ones the table lists", () => {
+    // A container may have no git at all, and a copy of the repo may have no tags.
+    if (!Bun.which("git")) return;
     const listed = Bun.spawnSync(["git", "tag", "-l", "checkpoint/*"], { cwd: ROOT });
     const tags = listed.exitCode === 0 ? listed.stdout.toString().trim().split("\n") : [];
     const known = tags.filter((tag) => tag !== "");
