@@ -69,12 +69,23 @@ wait_prompt() {
 # A turn is over when that line changes and the spinner is gone.
 last_turn() { tx capture-pane -p -t "$TARGET" -S -5000 | grep '· done' | tail -1 || true; }
 claude_idle() { ! screen | grep -q 'esc to interrupt'; }
-# The tree is a throwaway copy, so a permission question gets the first answer, "Yes".
+# shellcheck source=scripts/record/approve.sh
+source "$(dirname "${BASH_SOURCE[0]}")/approve.sh"
 approve_questions() {
-  if screen | grep -Eq 'Do you want to (proceed|make this edit|create|allow)'; then
+  local shown
+  shown=$(screen)
+  case $(permission_answer "$shown") in
+  none) ;;
+  yes)
     sleep 1.5
     tx send-keys -t "$TARGET" Enter
-  fi
+    ;;
+  *)
+    echo "Claude asked for something the recording does not allow. Screen:" >&2
+    printf '%s\n' "$shown" >&2
+    exit 4
+    ;;
+  esac
 }
 wait_turn() {
   local limit=${1:-300} before=${2:-} waited=0
