@@ -10,6 +10,7 @@ import { ROOT } from "../scripts/structure";
 const MAC_ONLY: { pattern: RegExp; why: string }[] = [
   { pattern: /\/opt\/homebrew/, why: "a Homebrew path exists only on a Mac" },
   { pattern: /\/Users\/[a-z]/, why: "a home folder path names one person's Mac" },
+  { pattern: /\/private\/tmp\b|\/var\/folders\//, why: "a Mac temp folder; use tmpdir()" },
   { pattern: /sed -i ''/, why: "sed -i '' is the BSD form; GNU sed reads '' as a file" },
   { pattern: /\bpbcopy\b|\bpbpaste\b/, why: "the clipboard tools exist only on a Mac" },
   { pattern: /\bdate -j\b|\bstat -f\b/, why: "these flags exist only in BSD date and stat" },
@@ -19,6 +20,12 @@ const MAC_ONLY: { pattern: RegExp; why: string }[] = [
 
 const CODE = /\.(ts|tsx|js|mjs|sh|json|toml|yml|yaml)$/;
 const DATA = /^(finished|holdout|docs|backlog|node_modules)\/|(^|\/)bun\.lock$/;
+
+// Files that name a Mac path on purpose, to prove the code refuses or handles it.
+const NAMES_MAC_ON_PURPOSE = new Set([
+  "tests/portable.test.ts",
+  "factory/tests/recordings.test.ts",
+]);
 
 export function macOnlyLines(path: string, text: string): string[] {
   const found: string[] = [];
@@ -34,7 +41,7 @@ function shippedCode(): string[] {
   const result = Bun.spawnSync(["git", "ls-files"], { cwd: ROOT });
   const files = result.stdout.toString().split("\n").filter(Boolean);
   return files.filter(
-    (file) => CODE.test(file) && !DATA.test(file) && file !== "tests/portable.test.ts",
+    (file) => CODE.test(file) && !DATA.test(file) && !NAMES_MAC_ON_PURPOSE.has(file),
   );
 }
 
@@ -45,8 +52,10 @@ describe("the repo runs on any machine", () => {
       "sed -i '' 's/a/b/' x",
       "fine()",
       'spawn(["open", url])',
+      'const folder = "/private/tmp/run";',
+      'const cache = "/var/folders/57/T/x";',
     ];
-    expect(macOnlyLines("x.sh", sample.join("\n"))).toHaveLength(3);
+    expect(macOnlyLines("x.sh", sample.join("\n"))).toHaveLength(5);
   });
 
   test("no shipped code file leans on a Mac", () => {
