@@ -2,7 +2,7 @@
 // Runs the hidden tests for one ticket, outside the agent. The agent never reads holdout/:
 // the hooks block it, and this script is the only way they run.
 // Prints one line: HOLDOUT <id> status=PASS|FAIL, and exits 0 on PASS.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ROOT } from "./structure";
 
@@ -31,17 +31,74 @@ export function baseCommit(): string {
   return tag.exitCode === 0 ? tag.stdout.toString().trim() : "";
 }
 
-export function runHoldout(id: string, root = ROOT): { pass: boolean; output: string } {
-  const folder = join(ROOT, "holdout", id);
-  if (!existsSync(folder)) return { pass: false, output: `no holdout folder holdout/${id}` };
-  const run = Bun.spawnSync(["bun", "test", `./${id}/`], {
+type Ran = { pass: boolean; output: string };
+
+// Plain hidden tests run under bun test. Only the *.test.ts files are named, so a browser spec
+// in the same folder is never loaded by bun.
+function runBunTests(id: string, files: string[], env: Record<string, string>): Ran {
+  if (files.length === 0) return { pass: true, output: "" };
+  const run = Bun.spawnSync(["bun", "test", ...files.map((file) => `./${id}/${file}`)], {
     cwd: join(ROOT, "holdout"),
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, ILINEAR_ROOT: resolve(root), ILINEAR_BASE: baseCommit(), CI: "1" },
+    env,
   });
-  const output = `${run.stdout.toString()}${run.stderr.toString()}`;
-  return { pass: run.exitCode === 0, output };
+  return { pass: run.exitCode === 0, output: `${run.stdout.toString()}${run.stderr.toString()}` };
+}
+
+type Spec = { title: string; tests: { projectName: string; status: string }[] };
+type Suite = { specs?: Spec[]; suites?: Suite[] };
+
+function specLines(suite: Suite): string[] {
+  const own = (suite.specs ?? []).flatMap((spec) =>
+    spec.tests.map((one) => {
+      const mark = one.status === "expected" ? "(pass)" : "(fail)";
+      return `${mark} ${spec.title} [${one.projectName}]`;
+    }),
+  );
+  return [...own, ...(suite.suites ?? []).flatMap(specLines)];
+}
+
+// Hidden browser tests (*.spec.ts) run under Playwright on the tree under test. The results
+// are printed in bun's (pass) and (fail) form, so one fairness check reads both kinds.
+function runBrowserSpecs(id: string, env: Record<string, string>): Ran {
+  const config = join(ROOT, "scripts", "holdout-browser.config.ts");
+  const run = Bun.spawnSync(["bunx", "playwright", "test", "-c", config, "--reporter=json"], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...env, HOLDOUT_ID: id },
+  });
+  const printed = run.stdout.toString();
+  let report: Suite & { errors?: { message?: string }[] };
+  try {
+    report = JSON.parse(printed);
+  } catch {
+    return { pass: false, output: `${printed}${run.stderr.toString()}` };
+  }
+  const lines = specLines(report);
+  const errors = (report.errors ?? []).map((error) => `Unhandled error in tests: ${error.message}`);
+  return { pass: run.exitCode === 0, output: [...lines, ...errors].join("\n") };
+}
+
+export function runHoldout(id: string, root = ROOT): Ran {
+  const folder = join(ROOT, "holdout", id);
+  if (!existsSync(folder)) return { pass: false, output: `no holdout folder holdout/${id}` };
+  const env = {
+    ...process.env,
+    ILINEAR_ROOT: resolve(root),
+    ILINEAR_BASE: baseCommit(),
+    CI: "1",
+  } as Record<string, string>;
+  const files = readdirSync(folder);
+  const tests = runBunTests(
+    id,
+    files.filter((file) => file.endsWith(".test.ts")),
+    env,
+  );
+  if (!files.some((file) => file.endsWith(".spec.ts"))) return tests;
+  const browser = runBrowserSpecs(id, env);
+  return { pass: tests.pass && browser.pass, output: `${tests.output}\n${browser.output}` };
 }
 
 if (import.meta.main) {
