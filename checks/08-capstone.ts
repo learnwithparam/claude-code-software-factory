@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
+import { ROOT } from "../scripts/structure";
 import { has, type Rule, read, readJson, run } from "./lib/rule";
 
 const ID = "ILI-107";
@@ -88,7 +89,7 @@ export const rules: Rule[] = [
       const body = run(dir, ["bun", "factory/check-pr-body.ts", runFolder(dir), "--root", dir]);
       return body.code === 0;
     },
-    tryNext: `Run bun factory/check-pr-body.ts .ai-sdlc/runs/${ID} after a replay`,
+    tryNext: `Run bun run factory ${ID} --replay, then bun factory/check-pr-body.ts .ai-sdlc/replays/${ID}`,
   },
   {
     says: "the reviewer read the change itself and ended with a verdict",
@@ -105,7 +106,7 @@ export const rules: Rule[] = [
     kind: "behavioral",
     test: async (dir) => {
       replay(dir);
-      const { runFolderProblem } = await import(join(dir, "assignment/check.ts"));
+      const { runFolderProblem } = await import(join(ROOT, "assignment/check.ts"));
       if (runFolderProblem(runFolder(dir), dir) !== null) return false;
       const tests = run(dir, ["bun", "test", "./assignment/check.test.ts"]);
       const passed = Number(tests.output.match(/(\d+) pass/)?.[1] ?? 0);
