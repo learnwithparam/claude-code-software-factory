@@ -181,3 +181,63 @@ describe("search", () => {
     expect(found.map((issue) => issue.key)).toEqual(["ACME-1"]);
   });
 });
+
+async function exportCsv(
+  who: string,
+  query = "",
+  setup?: (app: ReturnType<typeof freshApp>["app"]) => Promise<void>,
+) {
+  const { app } = freshApp();
+  if (setup) await setup(app);
+  const response = await app.request(`/api/issues/export.csv${query}`, {
+    headers: { authorization: `Bearer demo-${who}` },
+  });
+  return { response, text: await response.text() };
+}
+
+describe("export csv", () => {
+  test("AC-1: the header row and the assignee name", async () => {
+    const { response, text } = await exportCsv("alice");
+    const lines = text.split("\r\n");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/csv");
+    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
+    expect(text).toContain("Alice Park");
+    expect(text).not.toContain("mem-");
+  });
+
+  test("AC-2: only issues that match the filter are in the file", async () => {
+    const filter = encodeURIComponent(JSON.stringify({ field: "state", op: "eq", value: "done" }));
+    const { app } = freshApp();
+    const listed = (await call(app, "alice", "GET", `/api/issues?filter=${filter}`))
+      .body as Issue[];
+    const { text } = await exportCsv("alice", `?filter=${filter}`);
+    const keys = text
+      .split("\r\n")
+      .slice(1)
+      .filter(Boolean)
+      .map((line) => line.split(",")[0]);
+    expect(keys).toEqual(listed.map((issue) => issue.key));
+    expect(keys.length).toBeGreaterThan(0);
+  });
+
+  test("a bad filter gets 400", async () => {
+    const { response } = await exportCsv("alice", "?filter=nope");
+    expect(response.status).toBe(400);
+  });
+
+  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
+    const title = 'Fix "a", b\nc';
+    const { text } = await exportCsv("alice", "", async (app) => {
+      await call(app, "alice", "POST", "/api/issues", { title });
+    });
+    expect(text).toContain('ACME-25,"Fix ""a"", b\nc",');
+  });
+
+  test("AC-4: issues from another workspace never appear", async () => {
+    const { text } = await exportCsv("carol");
+    const keys = text.split("\r\n").slice(1).filter(Boolean);
+    expect(keys.length).toBe(8);
+    expect(text).not.toContain("ACME-");
+  });
+});

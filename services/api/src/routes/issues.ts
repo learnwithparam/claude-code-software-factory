@@ -2,6 +2,7 @@
 import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
 import { Hono } from "hono";
 import { z } from "zod";
+import { buildCsv } from "../csv";
 import type { AppEnv } from "../env";
 import { matches } from "../filter";
 import {
@@ -10,6 +11,7 @@ import {
   findIssue,
   listComments,
   listIssues,
+  memberNames,
   updateIssue,
 } from "../issues";
 import { enqueueEvent } from "../outbox";
@@ -58,6 +60,30 @@ export const issueRoutes = new Hono<AppEnv>()
     const issues = listIssues(context.get("db"), context.get("member").workspaceId);
     const filter = parsed.filter;
     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+  })
+  .get("/export.csv", queryOf(ListQuery), (context) => {
+    const parsed = parseFilter(context.req.valid("query").filter);
+    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
+    const db = context.get("db");
+    const workspaceId = context.get("member").workspaceId;
+    const filter = parsed.filter;
+    const issues = listIssues(db, workspaceId).filter((issue) => !filter || matches(issue, filter));
+    const names = memberNames(db, workspaceId);
+    const rows = issues.map((issue) => [
+      issue.key,
+      issue.title,
+      issue.state,
+      issue.priority,
+      (issue.assigneeId && names.get(issue.assigneeId)) || "",
+      issue.estimate,
+    ]);
+    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
+    return new Response(buildCsv(header, rows), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="issues.csv"',
+      },
+    });
   })
   .post("/", jsonBody(NewIssue), (context) => {
     const db = context.get("db");
