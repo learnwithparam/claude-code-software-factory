@@ -156,6 +156,77 @@ describe("filter", () => {
   });
 });
 
+async function exportCsv(app: ReturnType<typeof freshApp>["app"], who: string, query = "") {
+  const response = await app.request(`/api/issues/export.csv${query}`, {
+    headers: { authorization: `Bearer demo-${who}` },
+  });
+  return { response, text: await response.text() };
+}
+
+function filterQuery(filter: unknown) {
+  return `?filter=${encodeURIComponent(JSON.stringify(filter))}`;
+}
+
+describe("csv export", () => {
+  test("AC-1: the header row and the assignee name", async () => {
+    const { app } = freshApp();
+    const { response, text } = await exportCsv(app, "alice");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/csv");
+    expect(response.headers.get("content-disposition")).toBe('attachment; filename="issues.csv"');
+    const lines = text.split("\r\n");
+    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
+    expect(lines.at(-1)).toBe("");
+    const people = ["Alice Park", "Bob Diaz", "Gina Rossi"];
+    expect(lines.slice(1).some((line) => people.some((name) => line.includes(`,${name},`)))).toBe(
+      true,
+    );
+    expect(text).not.toContain("mem-");
+  });
+
+  test("AC-2: only issues that match the filter are in the file", async () => {
+    const { app } = freshApp();
+    const filter = { field: "state", op: "eq", value: "done" };
+    const issues = (
+      (await call(app, "alice", "GET", `/api/issues${filterQuery(filter)}`)).body as Issue[]
+    ).map((issue) => issue.key);
+    const { text } = await exportCsv(app, "alice", filterQuery(filter));
+    const keys = text
+      .split("\r\n")
+      .slice(1, -1)
+      .map((line) => line.split(",")[0]);
+    expect(issues.length).toBeGreaterThan(0);
+    expect(keys).toEqual(issues);
+    expect(keys.length).toBeLessThan(24);
+  });
+
+  test("AC-2: a bad filter gets 400", async () => {
+    const { app } = freshApp();
+    const { response } = await exportCsv(app, "alice", "?filter=nope");
+    expect(response.status).toBe(400);
+  });
+
+  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
+    const { app } = freshApp();
+    const title = 'Fix "login", then\nretry';
+    await call(app, "bob", "POST", "/api/issues", { title });
+    const { text } = await exportCsv(app, "alice");
+    expect(text).toContain('"Fix ""login"", then\nretry"');
+  });
+
+  test("AC-4: issues from another workspace never appear", async () => {
+    const { app } = freshApp();
+    const { text } = await exportCsv(app, "carol");
+    const keys = text
+      .split("\r\n")
+      .slice(1, -1)
+      .map((line) => line.split(",")[0]);
+    expect(keys.length).toBe(8);
+    expect(keys.every((key) => key.startsWith("GLOBEX-") || !key.startsWith("ACME-"))).toBe(true);
+    expect(text).not.toContain("ACME-");
+  });
+});
+
 describe("outbox", () => {
   test("a change writes one outbox row per workspace webhook", async () => {
     const { app, db } = freshApp();

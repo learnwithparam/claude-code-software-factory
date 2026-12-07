@@ -1,5 +1,5 @@
 // The board: every issue in the workspace, in one column per state.
-import { fetchIssues, fetchMembers } from "../api";
+import { downloadIssuesCsv, fetchIssues, fetchMembers } from "../api";
 import { useLoad } from "../hooks";
 import { priorityRank, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
@@ -40,6 +40,9 @@ export function Board() {
         <p className="count" data-testid="issue-count">
           {count}
         </p>
+        <button type="button" className="export" onClick={() => void downloadIssuesCsv()}>
+          Export CSV
+        </button>
       </header>
       <div className="columns">
         {STATES.map((column) => (

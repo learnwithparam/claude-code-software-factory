@@ -60,6 +60,27 @@ export async function fetchIssues(): Promise<Issue[]> {
   return listFrom<Issue>(await call("/issues"), "issues");
 }
 
+// Downloads the issues as a CSV file. The board has no filter yet, so a filter is optional.
+export async function downloadIssuesCsv(filter?: string): Promise<void> {
+  const query = filter ? `?filter=${encodeURIComponent(filter)}` : "";
+  const response = await fetch(`/api/issues/export.csv${query}`, {
+    headers: { authorization: `Bearer ${savedToken() ?? ""}` },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new ApiError(
+      response.status,
+      typeof body?.error === "string" ? body.error : "export failed",
+    );
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "issues.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function fetchIssue(id: string): Promise<IssueWithComments> {
   const body = await call<Record<string, unknown>>(`/issues/${encodeURIComponent(id)}`);
   const issue = oneFrom<Issue>(body, "issue");
