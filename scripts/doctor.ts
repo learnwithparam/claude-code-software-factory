@@ -60,16 +60,14 @@ const required: Line[] = [
     says: `platform ${process.platform}`,
     fix: "on Windows, work inside WSL2; hooks and paths assume a Unix shell",
   },
-];
-
-// Rust is only for the port tickets. Without it those holdouts say so and the rest still works.
-const optional: Line[] = [
+  // bun run check builds and tests the Rust engine, so Rust is required.
   {
     ok: cargoVersion !== null,
     says: `Rust cargo ${cargoVersion ?? "not found"}`,
-    fix: "install Rust from rustup.rs for the port tickets",
+    fix: "install Rust from rustup.rs, then run cargo fetch --manifest-path crates/ilinear-engine/Cargo.toml",
   },
 ];
+
 
 if (!process.argv.includes("--ci")) {
   const claude = claudeStatus();
@@ -93,16 +91,11 @@ for (const line of required) {
   if (line.ok) console.log(`  ok    ${line.says}`);
   else console.log(`  FAIL  ${line.says}\n        Try next: ${line.fix}`);
 }
-for (const line of optional) {
-  if (line.ok) console.log(`  ok    ${line.says}`);
-  else console.log(`  --    ${line.says}  (${line.fix})`);
-}
 
-// A key in the environment wins over your plan for every headless run. Warn, never fail:
-// some people come with a key on purpose.
-if (process.env.ANTHROPIC_API_KEY && !process.argv.includes("--ci")) {
-  console.log("  warn  ANTHROPIC_API_KEY is set. Headless runs will bill this key, not your plan.");
-  console.log("        Unset it to use your plan.");
+// Any Claude Code login works: a plan or an API key. This line only says which one headless
+// runs will use on this machine.
+if (process.env.ANTHROPIC_API_KEY) {
+  console.log("  info  ANTHROPIC_API_KEY is set: headless runs will use this key.");
 }
 
 const passing = required.filter((line) => line.ok).length;
