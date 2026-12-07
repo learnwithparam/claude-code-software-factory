@@ -41,6 +41,7 @@ function scenarioFor(text: string, criterion: string): boolean {
 const rules: Rule[] = [
   {
     says: `bun run check-spec rejects ${BROKEN} and names "AC-2 names no test"`,
+    kind: "behavioral",
     test: (dir) => {
       const result = checkSpec(dir, BROKEN);
       return result.code === 1 && result.output.includes("AC-2 names no test");
@@ -50,11 +51,13 @@ const rules: Rule[] = [
   },
   {
     says: `the ILI-105 spec passes check-spec: ${SPEC}`,
+    kind: "behavioral",
     test: (dir) => has(dir, SPEC) && checkSpec(dir, SPEC).code === 0,
     tryNext: "Run bun run check-spec on the spec and give Claude each problem it prints",
   },
   {
     says: "the factory parks a run whose spec names no test, before any build",
+    kind: "behavioral",
     test: (dir) => {
       const test = ["bun", "test", "./factory/tests/run.test.ts", "-t", "spec with a missing test"];
       const result = run(dir, test);
@@ -64,6 +67,7 @@ const rules: Rule[] = [
   },
   {
     says: "ILI-106 is split into feature tickets that share its holdout and cover every epic AC",
+    kind: "presence",
     test: (dir) => {
       const kids = children(dir);
       const epic = acsOf(read(dir, "backlog/ILI-106.md"));
@@ -76,6 +80,7 @@ const rules: Rule[] = [
   },
   {
     says: `${SCENARIOS} has a Given, When and Then for every ILI-105 AC`,
+    kind: "presence",
     test: (dir) => {
       const text = read(dir, SCENARIOS);
       const wanted = acsOf(read(dir, "backlog/ILI-105.md"));

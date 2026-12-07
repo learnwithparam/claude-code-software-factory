@@ -41,6 +41,7 @@ function readRunFile(dir: string, file: string): string {
 export const rules: Rule[] = [
   {
     says: `${SAVED} holds a real run of every agent stage, each in its own fresh session`,
+    kind: "presence",
     test: (dir) => {
       const stages = agentStages(dir);
       const sessions = stages.map((stage) => {
@@ -56,6 +57,7 @@ export const rules: Rule[] = [
   },
   {
     says: "a human approved the plan before the build stage started",
+    kind: "presence",
     test: (dir) => {
       const state = readJson<State>(dir, `${SAVED}/state.json`);
       const approval = state?.approvals?.find((given) => given.gate === "plan-approval");
@@ -66,6 +68,7 @@ export const rules: Rule[] = [
   },
   {
     says: `bun run factory ${ID} --replay reaches draft_pr`,
+    kind: "behavioral",
     test: (dir) => {
       const outcome = replay(dir);
       return outcome.code === 0 && outcome.last.startsWith(`factory: ${ID} reached draft_pr`);
@@ -74,6 +77,7 @@ export const rules: Rule[] = [
   },
   {
     says: "the replay's verify is GREEN with pr-gate and holdout, and its PR body passes its check",
+    kind: "behavioral",
     test: (dir) => {
       replay(dir);
       const evidence = JSON.parse(readRunFile(dir, "evidence.json") || "{}") as Evidence;
@@ -88,6 +92,7 @@ export const rules: Rule[] = [
   },
   {
     says: "the reviewer read the change itself and ended with a verdict",
+    kind: "presence",
     test: (dir) => {
       if (!has(dir, `${SAVED}/review.md`) || !has(dir, `${SAVED}/review.jsonl`)) return false;
       const verdict = /VERDICT:\W*(clean|blocking)/i.test(read(dir, `${SAVED}/review.md`));
@@ -97,6 +102,7 @@ export const rules: Rule[] = [
   },
   {
     says: "the assignment check passes the sample and names the first gap in the template",
+    kind: "behavioral",
     test: (dir) => {
       const tests = run(dir, ["bun", "test", "./assignment/check.test.ts"]);
       const passed = Number(tests.output.match(/(\d+) pass/)?.[1] ?? 0);

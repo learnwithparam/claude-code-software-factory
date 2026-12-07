@@ -31,6 +31,7 @@ const ranStopHook = (stream: string) =>
 export const rules: Rule[] = [
   {
     says: "gates.json names a verify script for each change type, and each script exists",
+    kind: "presence",
     test: (dir) => {
       const types = readJson<Gates>(dir, ".ai-sdlc/gates.json")?.types ?? {};
       return TYPES.every((type) => {
@@ -42,6 +43,7 @@ export const rules: Rule[] = [
   },
   {
     says: "a bug or security fix runs the test lock and the hidden tests",
+    kind: "presence",
     test: (dir) => {
       const types = readJson<Gates>(dir, ".ai-sdlc/gates.json")?.types ?? {};
       return ["bug", "security"].every((type) => {
@@ -53,21 +55,25 @@ export const rules: Rule[] = [
   },
   {
     says: "the gates refuse a changed old test, a lint error and four ways across an import wall",
+    kind: "behavioral",
     test: (dir) => testsPass(dir, "tests/verify/gates.test.ts", 10),
     tryNext: "Run bun test ./tests/verify/gates.test.ts and read the first failure",
   },
   {
     says: "settings.json runs the Stop gate, and it blocks 3 times, then hands off",
+    kind: "behavioral",
     test: (dir) => testsPass(dir, "tests/hooks/stop-gate.test.ts", 5),
     tryNext: "Add .claude/hooks/stop-gate.ts under hooks.Stop in .claude/settings.json",
   },
   {
     says: "ILI-102 is fixed: its hidden tests pass",
+    kind: "behavioral",
     test: (dir) => holdoutPasses(dir, "ILI-102"),
     tryNext: "Run the guided prompt for ILI-102, then bash verify/bug.sh ILI-102",
   },
   {
     says: `a real run in finished/recordings/${RUN} ran the Stop gate`,
+    kind: "presence",
     test: (dir) => {
       const file = `${RUN}/guided-run.jsonl`;
       if (!checkRecording(join(dir, "finished/recordings"), file).ok) return false;

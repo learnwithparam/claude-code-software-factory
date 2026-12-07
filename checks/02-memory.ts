@@ -70,16 +70,19 @@ function rationalizationRows(text: string): number {
 const rules: Rule[] = [
   {
     says: `the root CLAUDE.md is under ${ROOT_LIMIT} lines`,
+    kind: "presence",
     test: (dir) => has(dir, "CLAUDE.md") && lineCount(read(dir, "CLAUDE.md")) < ROOT_LIMIT,
     tryNext: "Ask Claude to move rules for one area into that area's own CLAUDE.md",
   },
   {
     says: "apps/web and services/api each have their own CLAUDE.md",
+    kind: "presence",
     test: (dir) => AREAS.every((file) => has(dir, file)),
     tryNext: "Ask Claude which rules in the root file only matter for the web app or the api",
   },
   {
     says: "every .claude/rules file has a paths: list and no other frontmatter key",
+    kind: "presence",
     test: (dir) => {
       const files = rulesFiles(dir);
       return files.length > 0 && files.every((file) => onlyPaths(read(dir, file)));
@@ -89,16 +92,19 @@ const rules: Rule[] = [
   },
   {
     says: "every path the memory files name really exists",
+    kind: "presence",
     test: (dir) => has(dir, "CLAUDE.md") && stalePaths(dir).length === 0,
     tryNext: "Ask Claude to check each backticked path in the CLAUDE.md files against the repo",
   },
   {
     says: "the root CLAUDE.md gives the exact command to run one test file",
+    kind: "presence",
     test: (dir) => /^bun test \.\/\S+\.test\.ts/m.test(read(dir, "CLAUDE.md")),
     tryNext: "Ask Claude how to run a single test file here, and add that line under Commands",
   },
   {
     says: "personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json",
+    kind: "presence",
     test: (dir) => {
       const ignored = read(dir, ".gitignore").split("\n");
       return PERSONAL.every((file) => ignored.includes(file));
@@ -107,6 +113,7 @@ const rules: Rule[] = [
   },
   {
     says: `.ai-sdlc/GLOSSARY.md defines all ${TERMS.length} terms, one ## heading each`,
+    kind: "presence",
     test: (dir) => {
       const text = read(dir, ".ai-sdlc/GLOSSARY.md").toLowerCase();
       return TERMS.every((term) => text.includes(`## ${term}\n`));
@@ -115,6 +122,7 @@ const rules: Rule[] = [
   },
   {
     says: ".ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses",
+    kind: "presence",
     test: (dir) => rationalizationRows(read(dir, ".ai-sdlc/CODING_STANDARDS.md")) >= 3,
     tryNext: "Ask Claude for three excuses an agent gives to skip a test, and why each is wrong",
   },

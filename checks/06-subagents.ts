@@ -76,6 +76,7 @@ function buildersAtOnce(stream: string): number {
 export const rules: Rule[] = [
   {
     says: "planner, builder and reviewer each have a name, a description and a tools line",
+    kind: "presence",
     test: (dir) =>
       ["planner", "builder", "reviewer"].every((name) => {
         const found = agent(dir, name);
@@ -86,6 +87,7 @@ export const rules: Rule[] = [
   },
   {
     says: "the planner and reviewer can only read: their tools are Read, Grep and Glob",
+    kind: "presence",
     test: (dir) => {
       const planner = agent(dir, "planner");
       const reviewer = agent(dir, "reviewer");
@@ -95,6 +97,7 @@ export const rules: Rule[] = [
   },
   {
     says: "the reviewer ends with a verdict, and the builder runs in a worktree with a turn cap",
+    kind: "presence",
     test: (dir) => {
       const reviewer = agent(dir, "reviewer");
       const builder = agent(dir, "builder");
@@ -107,6 +110,7 @@ export const rules: Rule[] = [
   },
   {
     says: "settings.json allows what a background builder runs: install, test, check, commit",
+    kind: "presence",
     test: (dir) => {
       const allow =
         readJson<{ permissions?: { allow?: string[] } }>(dir, ".claude/settings.json")?.permissions
@@ -118,6 +122,7 @@ export const rules: Rule[] = [
   },
   {
     says: 'settings.json sets worktree.baseRef to "head", so builders start from this commit',
+    kind: "presence",
     test: (dir) =>
       readJson<{ worktree?: { baseRef?: string } }>(dir, ".claude/settings.json")?.worktree
         ?.baseRef === "head",
@@ -125,6 +130,7 @@ export const rules: Rule[] = [
   },
   {
     says: `a real run in finished/recordings/${RUN} started 3 builders at once and got verdicts`,
+    kind: "presence",
     test: (dir) => {
       const folder = join(dir, "finished/recordings");
       const files = [`${RUN}/guided-run.jsonl`, `${RUN}/approve.jsonl`];

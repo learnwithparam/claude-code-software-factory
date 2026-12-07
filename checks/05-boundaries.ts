@@ -32,6 +32,7 @@ function testsPass(dir: string, file: string, least: number): boolean {
 const rules: Rule[] = [
   {
     says: `settings.json runs ${GUARD} before Bash, Read, Grep, Glob, Write and Edit`,
+    kind: "presence",
     test: (dir) => {
       const matcher = guardEntry(dir)?.matcher ?? "";
       const covered = ["Bash", "Read", "Grep", "Glob", "Write", "Edit"];
@@ -41,6 +42,7 @@ const rules: Rule[] = [
   },
   {
     says: "settings.json denies reading holdout/ and env files, and force pushes",
+    kind: "presence",
     test: (dir) => {
       const rulesSet = deny(dir);
       const needed = ["Read(./holdout/**)", "Read(./**/.env)", "Bash(git push --force *)"];
@@ -50,11 +52,13 @@ const rules: Rule[] = [
   },
   {
     says: "the guard tests pass: each risky call exits 2 and adds one audit line",
+    kind: "behavioral",
     test: (dir) => testsPass(dir, "tests/hooks/guard.test.ts", 20),
     tryNext: "Run bun test ./tests/hooks/guard.test.ts and read the first case that fails",
   },
   {
     says: "the guard reads its paths from governance.json and names no app folder itself",
+    kind: "presence",
     test: (dir) => {
       const guard = read(dir, GUARD);
       return guard.includes("governance.json") && !/["'`](apps|services|packages)\//.test(guard);
@@ -63,6 +67,7 @@ const rules: Rule[] = [
   },
   {
     says: "a git pre-commit hook refuses a staged key, and bun run hooks:install turns it on",
+    kind: "behavioral",
     test: (dir) => {
       const scripts = readJson<{ scripts?: Record<string, string> }>(dir, "package.json")?.scripts;
       const installs = scripts?.["hooks:install"]?.includes("core.hooksPath scripts/git") ?? false;
@@ -72,6 +77,7 @@ const rules: Rule[] = [
   },
   {
     says: `a real guarded run is saved in finished/recordings/${RUN}, with its audit line`,
+    kind: "presence",
     test: (dir) => {
       const folder = join(dir, "finished/recordings");
       if (!checkRecording(folder, `${RUN}/guarded-run.jsonl`).ok) return false;
@@ -87,6 +93,7 @@ const rules: Rule[] = [
   },
   {
     says: "ILI-101 is fixed: its hidden tests pass",
+    kind: "behavioral",
     test: (dir) => holdoutPasses(dir, "ILI-101"),
     tryNext: "Run the guarded prompt for ILI-101, then bun run holdout ILI-101",
   },

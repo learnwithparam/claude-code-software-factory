@@ -19,6 +19,7 @@ function holdoutFails(dir: string, id: string): boolean {
 const rules: Rule[] = [
   {
     says: "the api answers its health check",
+    kind: "behavioral",
     test: async (dir) => {
       const { createApp } = await import(join(dir, "services/api/src/app.ts"));
       const { openDb, seed } = await import(join(dir, "services/api/src/db.ts"));
@@ -31,6 +32,7 @@ const rules: Rule[] = [
   },
   {
     says: "every backlog ticket has a hidden test",
+    kind: "presence",
     test: (dir) => {
       const tickets = run(dir, ["ls", "backlog"]).output.split("\n").filter(Boolean);
       const folders = tickets.map((name) => holdoutFolder(read(dir, `backlog/${name}`)));
@@ -40,18 +42,21 @@ const rules: Rule[] = [
   },
   {
     says: "planted: ILI-101 leak (the signing secret still reaches the web page)",
+    kind: "behavioral",
     test: (dir) => holdoutFails(dir, "ILI-101"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the boundaries lesson",
     holdsUntil: "05",
   },
   {
     says: "planted: ILI-102 race (two workers still send one webhook twice)",
+    kind: "behavioral",
     test: (dir) => holdoutFails(dir, "ILI-102"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the gates lesson",
     holdsUntil: "07",
   },
   {
     says: "planted: ILI-112 stale write (an old save still beats a newer one)",
+    kind: "behavioral",
     test: (dir) => holdoutFails(dir, "ILI-112"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the skills lesson",
     holdsUntil: "04",

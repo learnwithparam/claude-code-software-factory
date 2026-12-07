@@ -43,6 +43,7 @@ function commits(patch: string): string[][] {
 const rules: Rule[] = [
   {
     says: "each of the four skills has a SKILL.md with a name, description and argument hint",
+    kind: "presence",
     test: (dir) =>
       SKILLS.every((name) => {
         const found = skill(dir, name);
@@ -53,6 +54,7 @@ const rules: Rule[] = [
   },
   {
     says: "each description says what the skill does in the third person and when to use it",
+    kind: "presence",
     test: (dir) =>
       allSkills(dir).every((found) => {
         const description = found?.front.description ?? "";
@@ -65,6 +67,7 @@ const rules: Rule[] = [
   },
   {
     says: "each skill takes its ticket id as $ARGUMENTS and reads the ticket with a ! command",
+    kind: "presence",
     test: (dir) =>
       allSkills(dir).every(
         (found) => !!found && found.body.includes("!`cat backlog/$ARGUMENTS.md`"),
@@ -73,6 +76,7 @@ const rules: Rule[] = [
   },
   {
     says: "each skill grants a short list of tools, and none grants bare Bash or Bash(*)",
+    kind: "presence",
     test: (dir) =>
       allSkills(dir).every((found) => {
         const granted = found ? tools(found.front) : [];
@@ -82,6 +86,7 @@ const rules: Rule[] = [
   },
   {
     says: "a skill that can commit runs only when a person types it",
+    kind: "presence",
     test: (dir) =>
       allSkills(dir).every((found) => {
         if (!found) return false;
@@ -92,6 +97,7 @@ const rules: Rule[] = [
   },
   {
     says: `a real /reproduce-bug ILI-112 run is saved in ${RUN}, and each file matches its hash`,
+    kind: "presence",
     test: (dir) => {
       const folder = join(dir, "finished/recordings");
       if (!has(dir, RUN) || !checkRecording(folder, "skills/ILI-112/reproduce-bug.jsonl").ok) {
@@ -104,6 +110,7 @@ const rules: Rule[] = [
   },
   {
     says: "in that run the commit that adds the test comes before the commit that changes src/",
+    kind: "presence",
     test: (dir) => {
       const order = commits(read(dir, `${RUN}/reproduce-bug.patch`));
       const first = order[0] ?? [];
@@ -116,6 +123,7 @@ const rules: Rule[] = [
   },
   {
     says: "ILI-112 is fixed: its hidden tests pass",
+    kind: "behavioral",
     test: (dir) => holdoutPasses(dir, "ILI-112"),
     tryNext: "Run /reproduce-bug ILI-112, then bun run holdout ILI-112",
   },

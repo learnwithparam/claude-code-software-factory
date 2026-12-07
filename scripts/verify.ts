@@ -19,12 +19,25 @@ export function checkNumbers(): string[] {
     .sort();
 }
 
-async function holds(rule: Rule, dir: string): Promise<boolean> {
+export type Outcome = {
+  says: string;
+  kind: Rule["kind"];
+  result: "pass" | "fail" | "error";
+  error?: string;
+};
+
+// A rule that crashes is an ERROR, kept apart from a FAIL. Verify prints both as FAIL lines,
+// so the learner has one line to act on; the walk tells them apart.
+async function outcomeOf(rule: Rule, dir: string): Promise<Outcome> {
+  const base = { says: rule.says, kind: rule.kind };
   try {
-    return await rule.test(dir);
-  } catch {
-    // A rule that crashes counts as not met, so the learner sees a FAIL line to act on.
-    return false;
+    return { ...base, result: (await rule.test(dir)) ? "pass" : "fail" };
+  } catch (error) {
+    return {
+      ...base,
+      result: "error",
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -43,13 +56,16 @@ export async function verify(number: string, dir: string, print = true, at?: str
   if (!file) throw new Error(`no check file checks/${number}-*.ts`);
   const all: Rule[] = (await import(file)).default;
   const rules = all.filter((rule) => !retired(rule, at));
-  const failed: string[] = [];
+  const outcomes: Outcome[] = [];
   for (const rule of rules) {
-    const ok = await holds(rule, dir);
-    if (!ok) failed.push(rule.says);
-    if (print) report(rule, ok);
+    const outcome = await outcomeOf(rule, dir);
+    outcomes.push(outcome);
+    if (print) report(rule, outcome.result === "pass");
   }
-  return { pass: failed.length === 0, failed, total: rules.length };
+  const failed = outcomes
+    .filter((outcome) => outcome.result !== "pass")
+    .map((outcome) => outcome.says);
+  return { pass: failed.length === 0, failed, total: rules.length, outcomes };
 }
 
 if (import.meta.main) {

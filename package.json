@@ -26,7 +26,7 @@
     "risk": "bun bin/factory risk",
     "check-spec": "bun factory/check-spec.ts",
     "finished": "bun bin/factory run --finished",
-    "walk": "bun scripts/test-checkpoints.ts --write",
+    "walk": "bun scripts/test-checkpoints.ts",
     "nightly": "bun scripts/nightly.ts",
     "syllabus": "bun scripts/syllabus.ts",
     "hooks:install": "git config core.hooksPath scripts/git",

@@ -31,11 +31,13 @@ async function governanceOf(dir: string) {
 const rules: Rule[] = [
   {
     says: ".ai-sdlc/workflows.json is a valid state graph (every handoff lines up, loops end)",
+    kind: "behavioral",
     test: async (dir) => Boolean(await workflowOf(dir)),
     tryNext: "Run bun run factory ILI-101 and fix the first thing it names",
   },
   {
     says: "the stages are triage, spec, build, verify, review, pr, in that order",
+    kind: "presence",
     test: async (dir) => {
       const workflow = await workflowOf(dir);
       return JSON.stringify(workflow?.stages.map((stage) => stage.id)) === JSON.stringify(STAGES);
@@ -44,6 +46,7 @@ const rules: Rule[] = [
   },
   {
     says: "spec stops for plan-approval and pr stops for merge-approval",
+    kind: "presence",
     test: async (dir) => {
       const stages = (await workflowOf(dir))?.stages ?? [];
       const gateOf = (id: string) => stages.find((stage) => stage.id === id)?.gate;
@@ -53,6 +56,7 @@ const rules: Rule[] = [
   },
   {
     says: ".ai-sdlc/governance.json rates the secrets folder high and the web app lower",
+    kind: "behavioral",
     test: async (dir) => {
       const governance = await governanceOf(dir);
       if (!governance) return false;
@@ -65,6 +69,7 @@ const rules: Rule[] = [
   },
   {
     says: "governance.json stops apps/web from importing services/",
+    kind: "presence",
     test: async (dir) => {
       const rules = (await governanceOf(dir))?.boundaryRules ?? [];
       return rules.some(
@@ -75,6 +80,7 @@ const rules: Rule[] = [
   },
   {
     says: "bun run factory gets past the blueprint and names the next missing stage",
+    kind: "behavioral",
     test: (dir) => {
       const factory = run(dir, ["bun", join(ROOT, "bin/factory"), "run", "ILI-101", "--root", dir]);
       return (
