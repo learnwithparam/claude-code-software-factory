@@ -69,6 +69,17 @@ function evidenceProblem(dir: string, runDir: string, id: string): string | null
   return null;
 }
 
+// The parts of a hand-in that need no git: every run file, GREEN evidence, a PR body that passes.
+export function runFolderProblem(runDir: string, repoDir: string): string | null {
+  const missing = RUN_FILES.find((file) => !existsSync(join(runDir, file)));
+  if (missing) return `no ${missing} in ${runDir}`;
+  const evidence = readEvidence(runDir);
+  if (typeof evidence === "string") return evidence;
+  if (evidence.status !== "GREEN") return `evidence.json is ${evidence.status}, not GREEN`;
+  const body = checkRunFolder(runDir, repoDir);
+  return body.length > 0 ? `pr-body.md: ${body[0]}` : null;
+}
+
 export function checkAssignment(repoDir: string, asked?: string): Verdict {
   const dir = resolve(repoDir);
   const blueprint = blueprintProblem(dir);

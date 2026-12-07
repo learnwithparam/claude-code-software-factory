@@ -101,14 +101,17 @@ export const rules: Rule[] = [
     tryNext: "Check that the verify stage writes change.diff and the review prompt names it",
   },
   {
-    says: "the assignment check passes the sample and names the first gap in the template",
+    says: "the replay's run folder passes the assignment check, and so does the sample",
     kind: "behavioral",
-    test: (dir) => {
+    test: async (dir) => {
+      replay(dir);
+      const { runFolderProblem } = await import(join(dir, "assignment/check.ts"));
+      if (runFolderProblem(runFolder(dir), dir) !== null) return false;
       const tests = run(dir, ["bun", "test", "./assignment/check.test.ts"]);
       const passed = Number(tests.output.match(/(\d+) pass/)?.[1] ?? 0);
       return tests.code === 0 && passed >= 6;
     },
-    tryNext: "Run bun test ./assignment/check.test.ts and read the first failure",
+    tryNext: `Run bun run factory ${ID} --replay, then bun test ./assignment/check.test.ts`,
   },
 ];
 
