@@ -1,0 +1,39 @@
+{
+  "id": "ILI-115",
+  "type": "feature",
+  "risk": "high",
+  "files": [
+    "services/api/src/db.ts",
+    "services/api/src/migrations/ILI-115-views.sql",
+    "services/api/src/views.ts",
+    "services/api/src/routes/views.ts",
+    "services/api/src/app.ts",
+    "services/api/src/routes.ts",
+    "packages/schema/src/index.ts",
+    "apps/web/src/api.ts",
+    "apps/web/src/App.tsx",
+    "apps/web/src/parts/CommandPalette.tsx"
+  ],
+  "questions": [
+    "Should a view store the filter as sent (FilterSchema, validated) or as a fixed set of fields?",
+    "What happens when a member saves a second view with a name they already used: 409, a 400, or a silent overwrite?",
+    "Is there a limit on the number of views per member, and on the length of a view name?",
+    "Should POST /api/views with an invalid filter or an empty name get 400? (The api rule says 400 for bad input.)",
+    "Can a member see, rename or delete another member's views, or are views strictly private for now?",
+    "Does the palette search match on substring, prefix or fuzzy text, and does it also match issue keys (like ACME-1) as well as titles?",
+    "How many issues should the palette list at most when the query is empty?",
+    "Should the palette also open from a button, or only from Cmd+K / Ctrl+K?",
+    "Is clicking a view in the palette meant to apply its filter on the board, or to open a separate page?"
+  ],
+  "assumptions": [
+    "Only the ticket's two acceptance lines are in scope: POST and GET /api/views, and the Cmd+K palette. No edit or delete of views, and no sharing between members.",
+    "A view stores the filter exactly as FilterSchema from packages/schema accepts it, validated with zod through jsonBody. Columns are workspace_id, member_id, name, filter (JSON text) and created_at, in a new migration file, because db.ts is high risk and migrations run in name order.",
+    "A duplicate view name for the same member is allowed for now (no unique constraint), since the ticket does not forbid it. A person should confirm this.",
+    "GET /api/views filters by both workspace id and member id from context.get(\"member\"), so another member's views return 404 or are simply not listed. The ticket asks only for the member's own list.",
+    "POST /api/views replies 201 with the new view. Invalid input replies 400 with { \"error\": \"...\" }.",
+    "The palette lists views and issues from the existing GET /api/views and GET /api/issues. It filters them on the client by a case-insensitive substring match on the name or title. No new search endpoint is added.",
+    "The palette is opened with Cmd+K (Ctrl+K on non-Mac) and closed with Escape. Selecting an item navigates to the issue page or applies the view.",
+    "AC-3 (no console errors at 1440 and 375 wide) is checked by the e2e browser test, so the palette must render without console warnings at both widths.",
+    "The holdout at holdout/ILI-115/ is not read. It is run only with bun run holdout ILI-115."
+  ]
+}

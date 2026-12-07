@@ -1,0 +1,8 @@
+plan-approval: approved
+build      round 1  done
+  SDLC_GATES status=RED type=feature failed=holdout
+verify     round 1  red
+build      round 2  done
+  SDLC_GATES status=RED type=feature failed=holdout
+verify     round 2  red
+stopped at verify: needs_human (verify RED: gate holdout failed (SDLC_GATES status=RED type=feature failed=holdout)), see .ai-sdlc/runs/ILI-115/blocker.md
