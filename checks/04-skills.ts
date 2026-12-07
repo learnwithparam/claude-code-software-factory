@@ -2,7 +2,7 @@
 // with narrow tool grants, and a real /reproduce-bug run committed its red test before the fix.
 import { join } from "node:path";
 import { checkRecording, hashListed, readManifest } from "../factory/recordings";
-import { has, type Rule, read } from "./lib/rule";
+import { has, holdoutPasses, type Rule, read } from "./lib/rule";
 
 const SKILLS = ["triage", "grill-and-spec", "decompose-epic", "reproduce-bug"];
 const RUN = "finished/recordings/skills/ILI-112";
@@ -113,6 +113,11 @@ const rules: Rule[] = [
       return testFirst && fixLater;
     },
     tryNext: "Check that reproduce-bug commits the failing test on its own before the fix",
+  },
+  {
+    says: "ILI-112 is fixed: its hidden tests pass",
+    test: (dir) => holdoutPasses(dir, "ILI-112"),
+    tryNext: "Run /reproduce-bug ILI-112, then bun run holdout ILI-112",
   },
 ];
 

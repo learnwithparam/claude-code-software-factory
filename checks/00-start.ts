@@ -42,16 +42,19 @@ const rules: Rule[] = [
     says: "planted: ILI-101 leak (the signing secret still reaches the web page)",
     test: (dir) => holdoutFails(dir, "ILI-101"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the boundaries lesson",
+    holdsUntil: "05",
   },
   {
     says: "planted: ILI-102 race (two workers still send one webhook twice)",
     test: (dir) => holdoutFails(dir, "ILI-102"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the gates lesson",
+    holdsUntil: "07",
   },
   {
     says: "planted: ILI-112 stale write (an old save still beats a newer one)",
     test: (dir) => holdoutFails(dir, "ILI-112"),
     tryNext: "Start from checkpoint/00-start: this defect is fixed live in the skills lesson",
+    holdsUntil: "04",
   },
 ];
 

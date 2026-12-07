@@ -1,0 +1,39 @@
+// Step 41 grades a tree against the rules of every checkpoint it has passed.
+// A copy of this tree, tagged 08, loses its reviewer agent: the step must fail and name the rule.
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROOT } from "../../scripts/structure";
+
+const sh = (args: string[], cwd: string) =>
+  Bun.spawnSync(args, { cwd, stdout: "pipe", stderr: "pipe" });
+
+test(
+  "a tree at 08 with no reviewer agent fails the grade and names the rule",
+  () => {
+    const copy = mkdtempSync(join(tmpdir(), "grade-tree-"));
+    try {
+      const files = sh(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT).stdout;
+      const list = join(copy, ".files");
+      Bun.write(list, files);
+      sh(["rsync", "-a", "--from0", `--files-from=${list}`, "./", `${copy}/`], ROOT);
+      rmSync(list);
+      sh(["bun", "install", "--frozen-lockfile"], copy);
+      sh(["git", "init", "-q"], copy);
+      sh(["git", "add", "-A"], copy);
+      sh(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "tree"], copy);
+      sh(["git", "tag", "checkpoint/08-capstone"], copy);
+      rmSync(join(copy, ".claude/agents/reviewer.md"));
+      const step = sh(["bun", "scripts/checks/41-grade-tree.ts"], copy);
+      const output = step.stdout.toString();
+      expect(step.exitCode).toBe(1);
+      expect(output).toContain(
+        "06: planner, builder and reviewer each have a name, a description and a tools line",
+      );
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  },
+  { timeout: 600_000 },
+);

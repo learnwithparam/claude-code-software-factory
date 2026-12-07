@@ -2,11 +2,14 @@
 // `tryNext` tells a stuck learner what to do: at least three words, never "fix it".
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ROOT } from "../../scripts/structure";
 
 export type Rule = {
   says: string;
   test: (dir: string) => boolean | Promise<boolean>;
   tryNext: string;
+  // A planted defect holds only until the lesson that fixes it: "05" means checkpoints before 05.
+  holdsUntil?: string;
 };
 
 export const has = (dir: string, path: string) => existsSync(join(dir, path));
@@ -32,4 +35,11 @@ export function run(dir: string, command: string[], env: Record<string, string> 
   });
   const output = `${result.stdout.toString()}${result.stderr.toString()}`;
   return { code: result.exitCode ?? 1, output };
+}
+
+// Main's holdout runner and main's hidden tests, pointed at the tree under test. A tree cannot
+// pass by changing its own copy of the tests or the runner.
+export function holdoutPasses(dir: string, id: string): boolean {
+  const result = run(ROOT, ["bun", join(ROOT, "scripts", "holdout.ts"), id, "--root", dir]);
+  return result.code === 0 && result.output.includes(`HOLDOUT ${id} status=PASS`);
 }

@@ -2,7 +2,7 @@
 // dangerous moves, each block is logged, and a git hook refuses a staged secret.
 import { join } from "node:path";
 import { checkRecording, hashListed, readManifest } from "../factory/recordings";
-import { has, type Rule, read, readJson, run } from "./lib/rule";
+import { has, holdoutPasses, type Rule, read, readJson, run } from "./lib/rule";
 
 const GUARD = ".claude/hooks/guard.ts";
 const RUN = "boundaries/ILI-102";
@@ -84,6 +84,11 @@ const rules: Rule[] = [
       return logged && stream.includes("Blocked by the holdout rule");
     },
     tryNext: "Run the lesson prompt with the guard on, then save the run and its audit.jsonl",
+  },
+  {
+    says: "ILI-101 is fixed: its hidden tests pass",
+    test: (dir) => holdoutPasses(dir, "ILI-101"),
+    tryNext: "Run the guarded prompt for ILI-101, then bun run holdout ILI-101",
   },
 ];
 

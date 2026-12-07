@@ -2,7 +2,7 @@
 // import walls checked by Biome, a Stop gate, and ILI-102 fixed under them with a real run saved.
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
-import { has, type Rule, read, readJson, run } from "./lib/rule";
+import { has, holdoutPasses, type Rule, read, readJson, run } from "./lib/rule";
 
 const RUN = "gates/ILI-102";
 const TYPES = ["security", "bug", "feature", "dependency", "port"];
@@ -63,7 +63,7 @@ export const rules: Rule[] = [
   },
   {
     says: "ILI-102 is fixed: its hidden tests pass",
-    test: (dir) => run(dir, ["bun", "scripts/holdout.ts", "ILI-102"]).code === 0,
+    test: (dir) => holdoutPasses(dir, "ILI-102"),
     tryNext: "Run the guided prompt for ILI-102, then bash verify/bug.sh ILI-102",
   },
   {
