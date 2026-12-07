@@ -70,7 +70,7 @@ export type Checked = { ok: true; sessionId: string; version: string } | { ok: f
 // the stream was cut or stitched together.
 const SESSION_EVENTS = new Set(["assistant", "user", "result", "stream_event"]);
 
-// The init event, found past the state events (such as active_goal) a newer Claude Code writes first.
+// The init event, found past the state events (like active_goal) a newer Claude Code writes first.
 function findInit(text: string): InitEvent | string {
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
