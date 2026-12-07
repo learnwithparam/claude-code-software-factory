@@ -14,4 +14,6 @@ Each row is a number the course claims. A number lands here only from a real run
 | `capstone.draft_pr` | capstone replays that end in a draft PR | Capstone Sprint from Issue to PR | 1 | [08-capstone-guided.json](runs/08-capstone-guided.json) |
 | `capstone.turns` | turns one ILI-107 factory run takes, min / median / max over 3 runs | Capstone Sprint from Issue to PR | 55 / 62 / 68 | [ILI-107](../finished/recordings/ILI-107) |
 | `capstone.files_changed` | files one ILI-107 factory run changes, min / median / max over 3 runs | Capstone Sprint from Issue to PR | 4 / 4 / 4 | [ILI-107](../finished/recordings/ILI-107) |
+| `gates.turns` | turns one ILI-102 factory run takes, min / median / max over 3 runs | Deterministic Verification Gates | 80 / 91 / 93 | [ILI-102](../finished/recordings/gates/ILI-102-factory) |
+| `gates.files_changed` | files one ILI-102 factory run changes, min / median / max over 3 runs | Deterministic Verification Gates | 3 / 3 / 4 | [ILI-102](../finished/recordings/gates/ILI-102-factory) |
 | `holdout.proven` | tickets whose hidden test fails before and passes after the reference fix | Capstone Sprint from Issue to PR | 1 | [08-capstone-guided.json](runs/08-capstone-guided.json) |

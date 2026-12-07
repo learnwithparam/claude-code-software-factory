@@ -1,0 +1,83 @@
+diff --git a/services/sync-worker/src/outbox.ts b/services/sync-worker/src/outbox.ts
+index 08da471..b606e34 100644
+--- a/services/sync-worker/src/outbox.ts
++++ b/services/sync-worker/src/outbox.ts
+@@ -37,11 +37,18 @@ export function dueRows(db: Database, now: Date): OutboxRow[] {
+   return rows.map(outboxFromRow);
+ }
+ 
+-// Claims a pending row in one atomic UPDATE. Returns true only for the worker that won it.
+-export function claimRow(db: Database, id: string): boolean {
++// Moves a row from pending to sending in one statement, so only one worker can win it.
++// Returns false when another worker has claimed the row, or tried it and moved it to a later time.
++export function claimRow(db: Database, row: OutboxRow, now: Date): boolean {
+   const outcome = db
+-    .query("UPDATE outbox SET status = 'sending' WHERE id = ? AND status = 'pending'")
+-    .run(id);
++    .query(
++      `UPDATE outbox SET status = 'sending'
++       WHERE id = ?
++         AND status = 'pending'
++         AND attempts = ?
++         AND next_attempt_at <= ?`,
++    )
++    .run(row.id, row.attempts, now.toISOString());
+   return outcome.changes === 1;
+ }
+ 
+diff --git a/services/sync-worker/src/worker.ts b/services/sync-worker/src/worker.ts
+index 83643df..adcdd07 100644
+--- a/services/sync-worker/src/worker.ts
++++ b/services/sync-worker/src/worker.ts
+@@ -19,7 +19,7 @@ export async function drainOnce(
+ ): Promise<DrainResult> {
+   const result: DrainResult = { sent: 0, failed: 0 };
+   for (const row of dueRows(db, now)) {
+-    if (!claimRow(db, row.id)) continue;
++    if (!claimRow(db, row, now)) continue;
+     try {
+       await deliver(row);
+       markSent(db, row.id);
+diff --git a/services/sync-worker/tests/stale-claim.test.ts b/services/sync-worker/tests/stale-claim.test.ts
+new file mode 100644
+index 0000000..3739ff5
+--- /dev/null
++++ b/services/sync-worker/tests/stale-claim.test.ts
+@@ -0,0 +1,37 @@
++// A worker with an old list of due rows must not resend a row that another worker already retried (ILI-102).
++import { afterEach, expect, test } from "bun:test";
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { openDb, seed } from "../../api/src/db";
++import { enqueueEvent } from "../../api/src/outbox";
++import { claimRow, dueRows, scheduleRetry } from "../src/outbox";
++
++const NOW = new Date("2026-12-06T12:00:00.000Z");
++const folders: string[] = [];
++
++afterEach(() => {
++  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
++});
++
++test("a worker with a stale list cannot claim a row that was retried for a later time", () => {
++  const folder = mkdtempSync(join(tmpdir(), "ilinear-stale-claim-"));
++  folders.push(folder);
++  const path = join(folder, "ilinear.sqlite");
++  const first = openDb(path);
++  seed(first, NOW);
++  enqueueEvent(first, { type: "issue.updated", workspaceId: "ws-acme", data: {} }, NOW);
++  const second = openDb(path);
++
++  const staleList = dueRows(second, NOW);
++  expect(staleList.length).toBe(1);
++  const [row] = dueRows(first, NOW);
++  expect(claimRow(first, row, NOW)).toBe(true);
++  scheduleRetry(first, row, NOW, "webhook answered 503");
++
++  expect(claimRow(second, staleList[0], NOW)).toBe(false);
++  expect(first.query("SELECT status, attempts FROM outbox").get()).toEqual({
++    status: "pending",
++    attempts: 1,
++  });
++});
