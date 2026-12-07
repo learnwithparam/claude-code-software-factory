@@ -7,9 +7,9 @@ scene() {
   run "claude"
   wait_for 'shift\+tab|for shortcuts' 60
   pause 1.5
-  type "Fix ILI-112 (see backlog/ILI-112.md). First add a test that fails today, then stop "
-  type "before the fix, so I see the Stop gate. Never change a test that is already there. "
-  type "Run commands in the foreground."
+  type "Fix ILI-112 (see backlog/ILI-112.md). Add a test that fails today and end your turn "
+  type "right after it. The Stop gate will send you back, and then you make the fix. "
+  type "Never change a test that is already there. Run commands in the foreground."
   pause 0.5
   key Enter
   wait_for 'esc to interrupt' 30
