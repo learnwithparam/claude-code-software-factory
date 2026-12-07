@@ -1,9 +1,9 @@
 // The judge is advice. Tests read saved output only; nothing here calls claude.
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { judgeArguments, readVerdict, webDiff } from "../judge";
+import { askJudge, judgeArguments, readVerdict, webDiff } from "../judge";
 import { runTicket } from "../run";
 import { makeRepo, options, removeRepo, runFolder, scriptedExecutor } from "./fixture";
 
@@ -92,4 +92,26 @@ describe("the judge in the pr stage", () => {
       expect(body.includes("## UI judge (advisory)")).toBe(judge !== undefined);
     }
   });
+});
+
+// A live run saved a trust warning after the JSON, and the PR body said "no verdict".
+test("the live judge keeps stdout only, so a warning on stderr cannot spoil the verdict", () => {
+  const bin = mkdtempSync(join(tmpdir(), "judge-bin-"));
+  const result = JSON.stringify({
+    type: "result",
+    structured_output: { score: 8, reasons: ["ok"] },
+  });
+  writeFileSync(join(bin, "claude"), `#!/bin/sh\necho '${result}'\necho 'a warning' >&2\n`);
+  chmodSync(join(bin, "claude"), 0o755);
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    expect(readVerdict(askJudge("spec", "diff", bin))).toEqual({
+      ok: true,
+      verdict: { score: 8, reasons: ["ok"] },
+    });
+  } finally {
+    process.env.PATH = path;
+    rmSync(bin, { recursive: true, force: true });
+  }
 });

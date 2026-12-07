@@ -6,7 +6,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { ALIAS } from "../config/claude-code";
-import { runCommand } from "./git";
 
 const reasonText = z.string().min(1);
 
@@ -66,6 +65,19 @@ export function judgeSection(saved: string): string {
 
 // Reads what Claude Code prints with --output-format json.
 // Its structured_output field holds the verdict.
+// stdout only: Claude Code prints warnings to stderr, and one stray line there would make the
+// saved result unreadable.
+export function askJudge(spec: string, shown: string, cwd: string): string {
+  const finished = Bun.spawnSync(judgeArguments(spec, shown), {
+    cwd,
+    stdout: "pipe",
+    stderr: "ignore",
+    stdin: "ignore",
+    env: process.env,
+  });
+  return finished.stdout.toString();
+}
+
 export function readVerdict(
   text: string,
 ): { ok: true; verdict: Verdict } | { ok: false; why: string } {
@@ -100,9 +112,10 @@ if (import.meta.main) {
     console.error("Give a spec file and a page file, or --replay <saved output>.");
     process.exit(2);
   }
-  const ran = runCommand(
-    judgeArguments(readFileSync(specFile, "utf8"), readFileSync(shownFile, "utf8")),
+  const output = askJudge(
+    readFileSync(specFile, "utf8"),
+    readFileSync(shownFile, "utf8"),
     process.cwd(),
   );
-  process.exit(show(ran.output));
+  process.exit(show(output));
 }

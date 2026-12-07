@@ -15,8 +15,8 @@ import { openDb, seed } from "../services/api/src/db";
 import { createBoard } from "./board";
 import { isMissing, loadFactory, loadGovernance, REPLAYS, RUNS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
-import { lineCounts, runCommand } from "./git";
-import { judgeArguments } from "./judge";
+import { lineCounts } from "./git";
+import { askJudge } from "./judge";
 import { RECORDINGS } from "./recordings";
 import { raise, rateChange } from "./risk";
 import { approveMerge, checkMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
@@ -118,7 +118,7 @@ function liveSetup(id: string): Setup {
     base: loaded.value.governance.baseBranch,
     mode: "live",
     executor: liveExecutor,
-    judge: (spec, shown) => runCommand(judgeArguments(spec, shown), root).output,
+    judge: (spec, shown) => askJudge(spec, shown, root),
     approve: approvals(),
     openPr: has("--open-pr"),
     fresh: has("--fresh"),
