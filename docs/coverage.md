@@ -158,14 +158,14 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The adversarial tester saw only the spec and the diff, and wrote tests | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the ILI-104 run's adversarial tester read only the spec and the diff, and wrote tests` | built |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | built |
 | A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | built |
-| security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |
-| bug.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::bug.sh is RED on ILI-102 and GREEN with its patch` | built |
-| feature.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::feature.sh is RED on ILI-105 and GREEN with its patch` | built |
-| dependency.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::dependency.sh is RED on ILI-103 and GREEN with its patch` | built |
-| port.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::port.sh is RED on ILI-104 and GREEN with its patch` | built |
+| security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |
+| bug.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::bug.sh is RED on ILI-102 and GREEN with its patch` | built |
+| feature.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::feature.sh is RED on ILI-105 and GREEN with its patch` | built |
+| dependency.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::dependency.sh is RED on ILI-103 and GREEN with its patch` | built |
+| port.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::port.sh is RED on ILI-104 and GREEN with its patch` | built |
 | Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::with no import rule, project references still stop web importing the api` | built |
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
-| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
+| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/course/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
 | A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | built |
 | ILI-116 goes stale when ILI-115 merges, and a conflict parks for a human | Deterministic Verification Gates | `factory/tests/stale.test.ts::ILI-116 goes stale when ILI-115 merges, and its conflict parks for a human` | built |
 | A hand rebase is verified again before the merge approval | Deterministic Verification Gates | `factory/tests/stale.test.ts::a hand rebase is verified again before approval, and its lint slip is caught` | built |
