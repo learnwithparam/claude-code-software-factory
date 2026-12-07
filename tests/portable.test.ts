@@ -1,0 +1,63 @@
+// Learners run this repo on any machine: a laptop, a Linux VPS, a cloud box or a container with no
+// screen. Code we ship must not lean on one person's Mac. Recordings and holdouts are data, so the
+// scan reads only the code and config a learner runs.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ROOT } from "../scripts/structure";
+
+// Each pattern names a thing that works on a Mac and breaks elsewhere.
+const MAC_ONLY: { pattern: RegExp; why: string }[] = [
+  { pattern: /\/opt\/homebrew/, why: "a Homebrew path exists only on a Mac" },
+  { pattern: /\/Users\/[a-z]/, why: "a home folder path names one person's Mac" },
+  { pattern: /sed -i ''/, why: "sed -i '' is the BSD form; GNU sed reads '' as a file" },
+  { pattern: /\bpbcopy\b|\bpbpaste\b/, why: "the clipboard tools exist only on a Mac" },
+  { pattern: /\bdate -j\b|\bstat -f\b/, why: "these flags exist only in BSD date and stat" },
+  { pattern: /\[\s*["']open["']|^\s*open\s+(-a\b|https?:|\.|\/)/, why: "open starts a Mac app" },
+];
+
+const CODE = /\.(ts|tsx|js|mjs|sh|json|toml|yml|yaml)$/;
+const DATA = /^(finished|holdout|docs|backlog|node_modules)\/|(^|\/)bun\.lock$/;
+
+export function macOnlyLines(path: string, text: string): string[] {
+  const found: string[] = [];
+  for (const [index, line] of text.split("\n").entries()) {
+    for (const rule of MAC_ONLY) {
+      if (rule.pattern.test(line)) found.push(`${path}:${index + 1}: ${rule.why}`);
+    }
+  }
+  return found;
+}
+
+function shippedCode(): string[] {
+  const result = Bun.spawnSync(["git", "ls-files"], { cwd: ROOT });
+  const files = result.stdout.toString().split("\n").filter(Boolean);
+  return files.filter(
+    (file) => CODE.test(file) && !DATA.test(file) && file !== "tests/portable.test.ts",
+  );
+}
+
+describe("the repo runs on any machine", () => {
+  test("a Mac-only line is found", () => {
+    const sample = [
+      "const bin = '/opt/homebrew/bin/agg';",
+      "sed -i '' 's/a/b/' x",
+      "fine()",
+      'spawn(["open", url])',
+    ];
+    expect(macOnlyLines("x.sh", sample.join("\n"))).toHaveLength(3);
+  });
+
+  test("no shipped code file leans on a Mac", () => {
+    const found = shippedCode().flatMap((file) =>
+      macOnlyLines(file, readFileSync(join(ROOT, file), "utf8")),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test("CI runs the whole check on Linux", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/check.yml"), "utf8");
+    expect(workflow).toMatch(/runs-on: ubuntu-latest/);
+    expect(workflow).toMatch(/run: bun run check$/m);
+  });
+});
