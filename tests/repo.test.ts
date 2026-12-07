@@ -71,3 +71,12 @@ test("the optional label workflow waits for factory:ready", () => {
   expect(optional).toContain("bin/factory run");
   expect(existsSync(join(ROOT, ".github/workflows/factory-triage.yml"))).toBe(false);
 });
+
+// A builder that runs git stash -u to test a clean tree must not take the live run folder with it.
+test("a factory run folder is ignored by git, and the committed ILI-105 spec is not", () => {
+  const ignored = (path: string) =>
+    Bun.spawnSync(["git", "check-ignore", "-q", path], { cwd: ROOT }).exitCode === 0;
+  expect(ignored(".ai-sdlc/runs/ILI-115/state.json")).toBe(true);
+  expect(ignored(".ai-sdlc/runs/audit.jsonl")).toBe(true);
+  expect(ignored(".ai-sdlc/runs/ILI-105/spec.md")).toBe(false);
+});
