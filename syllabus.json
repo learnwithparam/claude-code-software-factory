@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "ab9263b1aa28001f0009a401ffc14e21a2018ca1"
+    "sha": "14d6af55f8056d277c7ac5d47fa083f92e6782d1"
   },
   "tree": {
     "modules": [
@@ -421,6 +421,15 @@
                 "kind": "task",
                 "title": "ILI-107: Export filtered issues to CSV",
                 "body_md": "Read [the ticket](backlog/ILI-107.md). Its hidden test grades it: `bun run holdout ILI-107`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-107r",
+                "kind": "task",
+                "title": "ILI-107r: A CSV title must never run as a spreadsheet formula",
+                "body_md": "Read [the ticket](backlog/ILI-107r.md). Its hidden test grades it: `bun run holdout ILI-107r`.",
                 "proof": {
                   "kind": "holdout"
                 }
