@@ -12,7 +12,11 @@ Do this before the workshop starts. When you are done, one command says your mac
 - **Bun,** which runs the code, the tests and the checks. Get it from bun.sh.
 - **git,** which moves you between the saved states of the repo.
 - **Claude Code,** signed in to a Claude Pro or Max plan. Claude does the building.
-- **Rust,** only for the port tickets. Install it with rustup from rustup.rs.
+- **Rust.** `bun run check` builds and tests the Rust engine. Install it with rustup from rustup.rs, then fetch the engine's crates:
+
+```bash
+cargo fetch --manifest-path crates/ilinear-engine/Cargo.toml
+```
 
 You do not need an API key. Your plan pays for every run.
 
@@ -35,12 +39,13 @@ bun run doctor
 For example, a ready machine ends like this:
 
 ```text
+  ok    Rust cargo 1.99.1
+  ok    Claude Code 2.1.337
   ok    Claude Code signed in
-  --    Rust cargo not found  (install Rust from rustup.rs for the port tickets)
-doctor: ready, 6 of 6 required checks pass.
+doctor: ready, 7 of 7 required checks pass.
 ```
 
-A line with `--` is optional. Rust is the only optional line.
+Every line is required.
 A `FAIL` line comes with a "Try next" line. Do what it says and run the doctor again.
 
 ## Sign in to Claude Code
@@ -58,15 +63,11 @@ Then ask Claude to look around, so you know it can read the repo.
 Read the README and the backlog folder. Tell me in three lines what this repo is.
 ```
 
-## A key in your shell bills that key
+## Any Claude Code login works
 
-If `ANTHROPIC_API_KEY` is set in your shell, headless runs bill that key, not your plan.
-The doctor warns you when it sees one.
-To use your plan, unset it in the shell where you run Claude.
-
-```bash
-unset ANTHROPIC_API_KEY
-```
+Claude Code works with a Pro or Max plan or with an API key.
+In a run with `claude -p`, a key set in your shell is the one it uses.
+The doctor prints an `info` line when it sees a key, so you know which one this machine will use.
 
 ## Run every check
 

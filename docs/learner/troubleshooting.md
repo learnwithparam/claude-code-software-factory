@@ -10,7 +10,7 @@ Find the line you see in the left column. Do what the right column says.
 | `FAIL  packages installed` | Run `bun install` in the repo folder. |
 | `FAIL  Claude Code not found` | Install Claude Code with the line the doctor prints. |
 | `FAIL  Claude Code not signed in` | Run `claude`, type `/login`, and sign in with your plan. |
-| A warning that `ANTHROPIC_API_KEY` is set | Unset it to use your plan. Keep it only if you mean to pay with that key. |
+| An `info` line that `ANTHROPIC_API_KEY` is set | Headless runs will use that key. Any Claude Code login works, so nothing needs to change. |
 | `--    Rust cargo not found` | Fine for most of the day. Install Rust with rustup before the port tickets. |
 | `platform win32` | Work inside WSL. The hooks and paths need a Unix shell. |
 
