@@ -4,7 +4,7 @@ title: Rotate my API token
 type: feature
 area: services/api
 lesson: Parallel Sub-Agents with Worktrees
-holdout: holdout/ILI-106/
+holdout: holdout/ILI-106c/
 parent: ILI-106
 blocked_by: ILI-106a
 ---

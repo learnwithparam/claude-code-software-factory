@@ -56,7 +56,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test" | Agent-Readable Specs and Plans | `checks/03-specs.ts::bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test"` | built |
 | the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md | Agent-Readable Specs and Plans | `checks/03-specs.ts::the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md` | built |
 | the factory parks a run whose spec names no test, before any build | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks a run whose spec names no test, before any build` | built |
-| ILI-106 is split into feature tickets that share its holdout and cover every epic AC | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106 is split into feature tickets that share its holdout and cover every epic AC` | built |
+| ILI-106 is split into feature tickets with their own holdouts, covering every epic AC | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106 is split into feature tickets with their own holdouts, covering every epic AC` | built |
 | holdout/ILI-105/scenarios.md has a Given, When and Then for every ILI-105 AC | Agent-Readable Specs and Plans | `checks/03-specs.ts::holdout/ILI-105/scenarios.md has a Given, When and Then for every ILI-105 AC` | built |
 | each of the four skills has a SKILL.md with a name, description and argument hint | Custom Skills and Slash Commands | `checks/04-skills.ts::each of the four skills has a SKILL.md with a name, description and argument hint` | built |
 | each description says what the skill does in the third person and when to use it | Custom Skills and Slash Commands | `checks/04-skills.ts::each description says what the skill does in the third person and when to use it` | built |
@@ -103,6 +103,9 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-128 (a person or cycle from another workspace) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-128/` | built |
 | ILI-107 fails at 00 for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107/` | built |
 | ILI-106 fails at 00 for a named AC and passes with its patch | Parallel Sub-Agents with Worktrees | `holdout/ILI-106/` | built |
+| ILI-106a fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106a/` | built |
+| ILI-106b fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106b/` | built |
+| ILI-106c fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106c/` | built |
 | ILI-101 fails at 00 for a named AC and passes with its patch | Tool Boundaries and Safety Hooks | `holdout/ILI-101/` | built |
 | ILI-112 fails at 00 for a named AC and passes with its patch | Custom Skills and Slash Commands | `holdout/ILI-112/` | built |
 | ILI-115 fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-115/` | built |
@@ -179,8 +182,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | planned |
 | The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | planned |
 | The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |
-| ILI-106a, b and c each have their own hidden tests | Homework | `holdout/ILI-106a/`, `holdout/ILI-106b/`, `holdout/ILI-106c/` | planned |
-| Two new security tickets: SSRF and cross-workspace ids | Homework | `holdout/ILI-127/`, `holdout/ILI-128/` | planned |
+| ILI-106a, b and c each have their own hidden tests, graded on top of their parents | Homework | `tests/docs/holdout-proof.test.ts::a child ticket is graded on top of its parents' patches` | built |
+| Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 21 workshop tickets are there` | built |
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
 | bin/factory seed makes a fresh demo database | Pre-work | `factory/tests/cli.test.ts::bin/factory seed makes a fresh demo database with its issues` | built |
 | bin/factory triage runs only triage | Pre-work | `factory/tests/run.test.ts::stopAfter triage runs only triage, and a later run picks up at spec` | built |

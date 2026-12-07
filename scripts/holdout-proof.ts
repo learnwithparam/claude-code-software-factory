@@ -4,11 +4,13 @@
 // 1. export the base tree with git archive into a temp folder (base: checkpoint/00-start
 //    when that tag exists, else HEAD), and link every node_modules folder into it;
 // 2. run bun scripts/holdout.ts <ID> --root <temp>: it must FAIL on an AC- test, not a crash;
+//    A ticket with blocked_by in its backlog file gets its parents' patches applied first, so it
+//    is graded on the tree it really starts from.
 // 3. git apply the patch there, run the holdout again: it must PASS.
 // A ticket with a holdout folder but no patch is a miss, and so is a patch with no holdout.
 // Prints PROOF <ID> fails-before=yes|no passes-after=yes|no per ticket, then a summary.
 // Exit 1 on any miss.
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unfairFailure } from "./holdout";
@@ -18,6 +20,20 @@ import { exportTree as copyTree } from "./tree-copy";
 const START_TAG = "checkpoint/00-start";
 const PATCHES = join(ROOT, "finished", "reference");
 const HOLDOUTS = join(ROOT, "holdout");
+const BACKLOG = join(ROOT, "backlog");
+
+// The tickets that must land before this one, from blocked_by in its backlog file, oldest first.
+export function parentsOf(id: string): string[] {
+  const file = join(BACKLOG, `${id}.md`);
+  if (!existsSync(file)) return [];
+  const found = /^blocked_by:\s*(.+)$/m.exec(readFileSync(file, "utf8"));
+  if (!found) return [];
+  const parents = found[1]
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return [...new Set(parents.flatMap((parent) => [...parentsOf(parent), parent]))];
+}
 
 export type Proof = { id: string; failsBefore: boolean; passesAfter: boolean; note: string };
 
@@ -74,6 +90,11 @@ export function proveTicket(id: string, base: string, scratch: string): Proof {
   const proof: Proof = { id, failsBefore: false, passesAfter: false, note: "" };
   if (!existsSync(join(HOLDOUTS, id))) return { ...proof, note: `no holdout/${id}/ folder` };
   const tree = exportTree(base, scratch, id);
+  for (const parent of parentsOf(id)) {
+    const landed = run(["git", "apply", join(PATCHES, `${parent}.patch`)], tree);
+    if (!landed.ok)
+      return { ...proof, note: `parent ${parent} patch does not apply: ${landed.output}` };
+  }
   const before = holdoutRun(id, tree);
   // Failing for the wrong reason (a crash, a timeout, no AC test) does not count.
   const unfair = before.ok ? null : unfairFailure(before.output);

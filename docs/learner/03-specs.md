@@ -106,7 +106,7 @@ bun run factory ILI-106
 ```
 
 ```prompt
-The factory refuses ILI-106 because it is an epic. Split it into backlog/ILI-106a.md, ILI-106b.md and ILI-106c.md, each small enough to ship and test alone. Copy the frontmatter of the other tickets, with type feature, parent: ILI-106 and holdout: holdout/ILI-106/. Add blocked_by only where a child truly cannot start first. Start each body with a line such as "Covers ILI-106 AC-1". Do not edit ILI-106.md.
+The factory refuses ILI-106 because it is an epic. Split it into backlog/ILI-106a.md, ILI-106b.md and ILI-106c.md, each small enough to ship and test alone. Copy the frontmatter of the other tickets, with type feature, parent: ILI-106 and a holdout line naming the child's own folder, such as holdout: holdout/ILI-106a/. Those folders already hold each child's hidden tests. Add blocked_by only where a child truly cannot start first. Start each body with a line such as "Covers ILI-106 AC-1". Do not edit ILI-106.md.
 ```
 
 If you are the product owner, write `holdout/ILI-105/scenarios.md` yourself, in plain words: one heading per AC, with Given, When and Then lines. The builder never sees that folder.
@@ -125,7 +125,7 @@ The first command fails and prints the line AC-2 names no test. The second print
 
 - **check-spec says an AC has no acceptance line.** The heading must be exactly `## Acceptance`. A heading such as "Acceptance criteria" does not count.
 - **Claude answers its own questions.** Say "ask me, do not choose" and stay in plan mode until the questions stop.
-- **The split check fails.** Each child needs `parent: ILI-106`, the shared holdout line, and a "Covers ILI-106" line. Together the children must cover every epic AC.
+- **The split check fails.** Each child needs `parent: ILI-106`, a holdout line with its own id (`holdout: holdout/ILI-106a/`), and a "Covers ILI-106" line. Together the children must cover every epic AC.
 - **You are behind.** Run `git checkout checkpoint/03-specs` and keep going.
 
 ## What to watch for

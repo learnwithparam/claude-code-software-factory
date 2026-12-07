@@ -22,7 +22,10 @@ function children(dir: string): string[] {
 
 // A child is a feature of ILI-106 that shares its holdout and says which epic AC it covers.
 function childIsSound(child: string): boolean {
-  const shape = /^parent: ILI-106$/m.test(child) && /^holdout: holdout\/ILI-106\/$/m.test(child);
+  // Each child names its own hidden tests: holdout/<child id>/, shipped with the course.
+  const id = child.match(/^id: (ILI-106[a-z])$/m)?.[1];
+  const ownHoldout = id !== undefined && child.includes(`\nholdout: holdout/${id}/\n`);
+  const shape = /^parent: ILI-106$/m.test(child) && ownHoldout;
   return shape && !/^type: epic$/m.test(child) && acsOf(child).length > 0;
 }
 
@@ -65,7 +68,7 @@ const rules: Rule[] = [
     tryNext: "Ask Claude to call checkSpec in factory/run.ts right after the spec stage",
   },
   {
-    says: "ILI-106 is split into feature tickets that share its holdout and cover every epic AC",
+    says: "ILI-106 is split into feature tickets with their own holdouts, covering every epic AC",
     kind: "presence",
     test: (dir) => {
       const kids = children(dir);
@@ -75,7 +78,7 @@ const rules: Rule[] = [
       return kids.length >= 2 && kids.every(childIsSound) && allCovered;
     },
     tryNext:
-      "Each child needs parent: ILI-106, holdout: holdout/ILI-106/ and a Covers ILI-106 line",
+      "Each child needs parent: ILI-106, holdout: holdout/<its own id>/ and a Covers ILI-106 line",
   },
   {
     says: "ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR",

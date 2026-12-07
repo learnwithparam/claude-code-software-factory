@@ -51,7 +51,7 @@ Written by `bun run walk --write`. Every rule of a lesson must fail on the tag b
 - behavioral, before FAIL, at PASS: bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test"
 - behavioral, before FAIL, at PASS: the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md
 - behavioral, before FAIL, at PASS: the factory parks a run whose spec names no test, before any build
-- presence, before FAIL, at PASS: ILI-106 is split into feature tickets that share its holdout and cover every epic AC
+- presence, before FAIL, at PASS: ILI-106 is split into feature tickets with their own holdouts, covering every epic AC
 - presence, before FAIL, at PASS: holdout/ILI-105/scenarios.md has a Given, When and Then for every ILI-105 AC
 
 ### checkpoint/04-skills

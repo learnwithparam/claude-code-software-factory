@@ -96,3 +96,10 @@ describe("a fair failure", () => {
     expect(unfairFailure("(fail) sum adds [1ms]")).toBe("no acceptance test (AC-) failed");
   });
 });
+
+test("a child ticket is graded on top of its parents' patches", async () => {
+  const { parentsOf } = await import("../../scripts/holdout-proof");
+  expect(parentsOf("ILI-106b")).toEqual(["ILI-106a"]);
+  expect(parentsOf("ILI-106c")).toEqual(["ILI-106a"]);
+  expect(parentsOf("ILI-106a")).toEqual([]);
+});

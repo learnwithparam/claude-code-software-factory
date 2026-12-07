@@ -4,7 +4,7 @@ title: Guests cannot change issues
 type: feature
 area: services/api
 lesson: Parallel Sub-Agents with Worktrees
-holdout: holdout/ILI-106/
+holdout: holdout/ILI-106a/
 parent: ILI-106
 ---
 

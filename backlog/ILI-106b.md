@@ -4,7 +4,7 @@ title: Change a member's role, with an audit log
 type: feature
 area: services/api
 lesson: Parallel Sub-Agents with Worktrees
-holdout: holdout/ILI-106/
+holdout: holdout/ILI-106b/
 parent: ILI-106
 blocked_by: ILI-106a
 ---
