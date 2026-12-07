@@ -11,16 +11,32 @@
         "services/api/src/db.ts",
         "services/api/src/migrations/**",
         "services/sync-worker/**",
-        "crates/ilinear-engine/**"
+        "crates/ilinear-engine/**",
+        ".ai-sdlc/workflows.json",
+        ".claude/**",
+        "bin/**",
+        "checks/**",
+        "config/**",
+        "factory/**",
+        "scripts/**"
       ]
     },
     {
       "tier": "medium",
-      "paths": ["apps/**", "services/**", "packages/**"]
+      "paths": [
+        "apps/**",
+        "services/**",
+        "packages/**",
+        "assignment/**",
+        "e2e/**",
+        "finished/**",
+        "fixtures/**",
+        "tests/**"
+      ]
     },
     {
       "tier": "low",
-      "paths": ["docs/**", "backlog/**", "**/*.md"]
+      "paths": ["docs/**", "backlog/**", "**/*.md", ".ai-sdlc/runs/**", ".ai-sdlc/*.md"]
     }
   ],
   "approvals": {

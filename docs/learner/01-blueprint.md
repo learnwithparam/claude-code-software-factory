@@ -110,4 +110,6 @@ stopped at triage: no .claude/skills/triage/SKILL.md
 
 ## Where to go next
 
+You do: this has two parts. Leaders fill in [the risk and merge sheet](../leaders/risk-and-merge-policy.md): tiers, approvals, the WIP limit and who merges. Engineers then put that sheet and the stage graph into the two files.
+
 The factory now knows its stages. Next, Claude needs to know the project, without reading a long file every time. That is Project Memory with CLAUDE.md.

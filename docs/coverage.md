@@ -118,9 +118,10 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Doctor finds a missing tool and never tells you to unset a key | Pre-work | `tests/scripts/doctor.test.ts::with no cargo on the PATH, Rust is a FAIL line`, `tests/scripts/doctor.test.ts::a key in the shell is an info line that never says unset` | built |
 | The checkpoint of a tree is found from its tag | Pre-work | `tests/scripts/checkpoint.test.ts::a commit after checkpoint/03-specs is at 03` | built |
 | A naive run of ILI-101 is measured: no handoff files, wrong risk | Factory Blueprint | `checks/01-blueprint.ts::the naive run named a risk lower than bun run risk computes` | planned |
-| Every top folder of the repo has a risk tier | Factory Blueprint | `checks/01-blueprint.ts::every top folder has a risk tier in governance.json` | planned |
-| Every loop is bounded and every failure edge ends in needs_human | Factory Blueprint | `factory/tests/config.test.ts::every loop has maxRounds and every failure ends in needs_human` | planned |
-| Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns` | planned |
+| Every top folder of the repo has a risk tier | Factory Blueprint | `checks/01-blueprint.ts::governance.json gives every top folder a tier, so none falls to the default` | built |
+| Every loop is bounded and every failure edge ends in needs_human | Factory Blueprint | `factory/tests/schema.test.ts::a loop with no maxRounds is refused` | built |
+| The graph's end state for a failure is needs_human | Factory Blueprint | `factory/tests/schema.test.ts::the end state must be needs_human` | built |
+| Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns leaders fill in` | built |
 | The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions: spec, failing output, decisions` | built |
 | The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
 | Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |

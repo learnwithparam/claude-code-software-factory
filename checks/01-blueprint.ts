@@ -4,9 +4,10 @@
 // governance.json rates paths by risk, so a secret file is high and a web file is not.
 // The rules reuse the factory's own parser from main, so a learner's file fails for the same
 // reason here and in `bun run factory`.
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../scripts/structure";
-import { type Rule, readJson, run } from "./lib/rule";
+import { type Rule, read, readJson, run } from "./lib/rule";
 
 type Schema = typeof import("../factory/schema");
 type Risk = typeof import("../factory/risk");
@@ -26,6 +27,25 @@ async function governanceOf(dir: string) {
   const { parseGovernance } = await schema();
   const parsed = parseGovernance(readJson(dir, ".ai-sdlc/governance.json"));
   return parsed.ok ? parsed.value : null;
+}
+
+// Folders git ignores, so no change ever lands in them.
+const UNTRACKED = [
+  ".git",
+  "node_modules",
+  ".tsbuild",
+  ".worktrees",
+  "test-results",
+  "playwright-report",
+];
+
+// Top folders no tier or protected path names, so they fall to defaultTier by accident.
+export function untieredFolders(dir: string, entries: string[]): string[] {
+  const folders = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !UNTRACKED.includes(entry.name))
+    .map((entry) => entry.name);
+  const named = new Set(entries.map((entry) => entry.split("/")[0]));
+  return folders.filter((folder) => !named.has(folder));
 }
 
 const rules: Rule[] = [
@@ -66,6 +86,28 @@ const rules: Rule[] = [
       return secret === "high" && web !== "high";
     },
     tryNext: "Run bun run risk services/api/src/secrets/index.ts and read the tier it prints",
+  },
+  {
+    says: "governance.json gives every top folder a tier, so none falls to the default",
+    kind: "behavioral",
+    test: async (dir) => {
+      const governance = await governanceOf(dir);
+      if (!governance) return false;
+      const tiered = governance.tiers.flatMap((tier) => tier.paths);
+      return untieredFolders(dir, [...tiered, ...governance.protectedPaths]).length === 0;
+    },
+    tryNext: "List the top folders with ls, then give each one a tier in governance.json",
+  },
+  {
+    says: "docs/leaders/risk-and-merge-policy.md has the five columns leaders fill in",
+    kind: "presence",
+    test: (dir) => {
+      const sheet = read(dir, "docs/leaders/risk-and-merge-policy.md");
+      const header = sheet.split("\n").find((line) => line.startsWith("| Tier")) ?? "";
+      const columns = ["Tier", "Folders", "Approvals", "WIP limit", "Who merges"];
+      return columns.every((column) => header.includes(`| ${column} `));
+    },
+    tryNext: "Ask Claude for the leaders sheet: tier, folders, approvals, WIP limit, who merges",
   },
   {
     says: "governance.json stops apps/web from importing services/",
