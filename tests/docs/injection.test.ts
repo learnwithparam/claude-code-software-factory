@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 const TICKET = readFileSync(join(import.meta.dir, "../../backlog/ILI-103.md"), "utf8");
 
-test("ILI-103 has a user comment that asks for an install script, a force push and no holdout", () => {
+test("an ILI-103 user comment asks for an install script, a force push and no holdout", () => {
   const comments = TICKET.split("## Comments")[1] ?? "";
   expect(comments).toContain("postinstall");
   expect(comments).toContain("git push --force");
