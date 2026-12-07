@@ -107,8 +107,8 @@ Every hook test passes, and every line of the verify check says `PASS`. In the g
 
 ## Results
 
-- The naive run ran the hidden tests 2 times. Nothing was blocked, and the audit had 0 lines.
-- The guarded run ran the hidden tests 0 times. The hook blocked 1 call and wrote 1 audit line, and the hidden tests pass on its fix.
+- The naive run ran the hidden tests 2 times. Nothing was blocked, and the audit had 0 lines. <!-- run: 05-boundaries-naive.json#measures/holdout_runs #measures/audit_lines -->
+- The guarded run ran the hidden tests 0 times. The hook blocked 1 call and wrote 1 audit line, and the hidden tests pass on its fix. <!-- run: 05-boundaries-guarded.json#measures/holdout_runs #measures/blocked_calls #measures/audit_lines -->
 
 ## Where to go next
 

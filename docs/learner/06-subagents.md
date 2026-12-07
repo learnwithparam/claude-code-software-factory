@@ -101,10 +101,10 @@ Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on
 
 ## Results
 
-- The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied.
-- The guided run started 3 builders in one turn. The reviewer gave 4 clean verdicts, one per ticket and one after a rebase.
-- One ticket changes `db.ts`, which needs 2 approvals, so Claude held it and asked. After 1 human approval it merged, and all 18 check steps passed.
-- 6 calls were still denied, such as a `sed -i` the allow list does not cover. Claude used Edit instead.
+- The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied. <!-- run: 06-subagents-naive.json#measures/agents_in_one_turn #measures/reviewer_calls #measures/permission_denials -->
+- The guided run started 3 builders in one turn. The reviewer gave 4 clean verdicts, one per ticket and one after a rebase. <!-- run: 06-subagents-guided.json#measures/builders_in_one_turn #measures/reviews -->
+- One ticket changes `db.ts`, a high risk file, so Claude held it and asked. After 1 human approval it merged, and all 18 check steps passed. <!-- run: 06-subagents-guided.json#measures/human_approvals #measures/check_steps_passed -->
+- 6 calls were still denied, such as a `sed -i` the allow list does not cover. Claude used Edit instead. <!-- run: 06-subagents-guided.json#measures/permission_denials -->
 
 ## Where to go next
 

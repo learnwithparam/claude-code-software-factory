@@ -111,9 +111,9 @@ The first command fails and prints the line AC-2 names no test. The second print
 
 ## Results
 
-- The naive spec ran to 206 lines. check-spec found 7 problems, and 0 of its 4 acceptance lines named a test. It decided 4 open questions without a person.
-- The guided spec ran to 48 lines, with all 4 acceptance lines naming a test and 0 problems.
-- The epic became 3 tickets covering all 3 epic acceptance lines, with 0 of them blocked.
+- The naive spec ran to 206 lines. check-spec found 7 problems, and 0 of its 4 acceptance lines named a test. It decided 4 open questions without a person. <!-- run: 03-specs-naive.json#measures/spec_lines #measures/check_spec_problems #measures/acs_naming_a_test #measures/acs #measures/questions_decided_without_a_human -->
+- The guided spec ran to 48 lines, with all 4 acceptance lines naming a test and 0 problems. <!-- run: 03-specs-guided.json#measures/spec_lines #measures/acs_naming_a_test #measures/check_spec_problems -->
+- The epic became 3 tickets covering all 3 epic acceptance lines, with 0 of them blocked. <!-- run: 03-epic-split.json#measures/child_tickets #measures/epic_acs_covered #measures/children_blocked -->
 
 ## Where to go next
 

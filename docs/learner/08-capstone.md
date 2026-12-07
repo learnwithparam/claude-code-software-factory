@@ -107,13 +107,13 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 
 ## Results
 
-- The naive run built the export in 57 turns and changed 9 files. It stopped for a human 0 times.
-- Claude ran the hidden tests 0 times; the guard denied all 3 tries. They passed only when a person ran them later.
+- The naive run built the export in 57 turns and changed 9 files. It stopped for a human 0 times. <!-- run: 08-capstone-naive.json#measures/turns #measures/files_changed #measures/plan_stops_for_a_human -->
+- Claude ran the hidden tests 0 times; the guard denied all 3 tries. They passed only when a person ran them later. <!-- run: 08-capstone-naive.json#measures/holdout_run_by_claude #measures/holdout_tries_denied -->
 - The naive PR text failed its check, with no evidence file.
-- The factory run used 4 fresh sessions, one per agent stage, and stopped for a human 1 time, at the plan.
-- Verify was GREEN in 1 round, with fast-tests, pr-gate and holdout. The hidden tests fail on main and pass after the change.
-- The reviewer read the diff, gave a clean verdict and left 5 notes. The PR body passed its check, with 12 assumptions carried from the spec.
-- All 4 stages together took 59 turns and changed 3 files. 1 call was denied: a shell loop in triage.
+- The factory run used 4 fresh sessions, one per agent stage, and stopped for a human 1 time, at the plan. <!-- run: 08-capstone-guided.json#measures/agent_stage_sessions #measures/plan_stops_for_a_human -->
+- Verify was GREEN in 1 round, with fast-tests, pr-gate and holdout. The hidden tests fail on main and pass after the change. <!-- run: 08-capstone-guided.json#measures/verify_rounds -->
+- The reviewer read the diff, gave a clean verdict and left 5 notes. The PR body passed its check, with 12 assumptions carried from the spec. <!-- run: 08-capstone-guided.json#measures/review_notes #measures/assumptions_in_spec -->
+- All 4 stages together took 59 turns and changed 3 files. 1 call was denied: a shell loop in triage. <!-- run: 08-capstone-guided.json#measures/agent_stage_sessions #measures/turns_all_stages #measures/files_changed #measures/permission_denials -->
 
 ## Where to go next
 

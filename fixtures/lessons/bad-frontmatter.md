@@ -50,7 +50,8 @@ Run `bun run verify 05`. Break it on purpose: remove the hook and run it again.
 
 ## Results
 
-The hook blocked 12 of 12 risky calls. The demo run took TBD-dry-run.
+The hook blocked 12 of 12 risky calls. <!-- run: m05.json#measures/hooks.blocked #measures/hooks.total -->
+The demo run took TBD-dry-run.
 
 See [the run](../runs/m05-2026.json) and `docs/runs/m05.json`.
 

@@ -99,9 +99,9 @@ Then see what Claude loaded. In a session, run `/memory` to list the memory file
 
 ## Results
 
-- The root CLAUDE.md went from 732 lines to 58.
-- Paths the old file named that did not exist at the root: 13. After the split: 0.
-- A one word ask loaded 22,592 tokens before and 19,076 after, so every session starts 3,516 tokens lighter.
+- The root CLAUDE.md went from 732 lines to 58. <!-- run: 02-memory-load.json#measures/root_lines_before #measures/root_lines_after -->
+- Paths the old file named that did not exist at the root: 13. After the split: 0. <!-- run: 02-memory-load.json#measures/stale_paths_before #measures/stale_paths_after -->
+- A one word ask loaded 22,592 tokens before and 19,076 after, so every session starts 3,516 tokens lighter. <!-- run: 02-memory-load.json#measures/tokens_before #measures/tokens_after #measures/tokens_saved -->
 
 ## Where to go next
 

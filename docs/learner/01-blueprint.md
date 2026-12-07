@@ -97,7 +97,7 @@ stopped at triage: no .claude/skills/triage/SKILL.md
 
 ## Results
 
-- The plain ask wrote 0 handoff files, in 10 turns. The plan stayed in the chat.
+- The plain ask wrote 0 handoff files, in 10 turns. The plan stayed in the chat. <!-- run: 01-naive-triage.json#measures/handoff_files #claude/num_turns -->
 - With the blueprint in place, the factory run moves past the blueprint and names triage as the next gap.
 
 ## Where to go next

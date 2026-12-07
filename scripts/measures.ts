@@ -3,8 +3,8 @@
 // A row with a value must name its run file (docs/runs/<name>.json), and that file must hold
 // the same number at measures.<measure>. A run file looks like:
 //   { "measures": { "<measure>": <number> }, "commit": "<sha>", "at": "<when>" }
-// Exit 1 on a row whose number is not in its run file.
-import { existsSync, readFileSync } from "node:fs";
+// Exit 1 on a row whose number is not in its run file, or a run file whose commit is not in git.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./structure";
 
@@ -67,9 +67,22 @@ export function checkMeasures(text: string, root = ROOT): string[] {
   return problems;
 }
 
+// Every run file's commit must be a real commit in this repo, so a reader can check out the run.
+export function runCommitProblems(runs: string, root = ROOT): string[] {
+  if (!existsSync(runs)) return [];
+  const problems: string[] = [];
+  for (const name of readdirSync(runs).filter((file) => file.endsWith(".json"))) {
+    const commit = JSON.parse(readFileSync(join(runs, name), "utf8")).commit;
+    if (typeof commit !== "string") continue;
+    const found = Bun.spawnSync(["git", "cat-file", "-e", `${commit}^{commit}`], { cwd: root });
+    if (found.exitCode !== 0) problems.push(`docs/runs/${name}: commit ${commit} is not in git`);
+  }
+  return problems;
+}
+
 if (import.meta.main) {
   const text = readFileSync(join(ROOT, "docs", "measures.md"), "utf8");
-  const problems = checkMeasures(text);
+  const problems = [...checkMeasures(text), ...runCommitProblems(join(ROOT, "docs", "runs"))];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   const rows = parseRows(text);

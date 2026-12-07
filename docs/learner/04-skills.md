@@ -108,8 +108,8 @@ The log shows a `test(ILI-112)` commit, then a `fix(ILI-112)` commit on top of i
 
 ## Results
 
-- The naive run made 0 commits, so 0 red tests were shown to come first. It tried the hidden tests 1 time.
-- The skill run made 2 commits, with the red test 1 commit before the fix. It tried the hidden tests 0 times, and the hidden tests pass on its fix.
+- The naive run made 0 commits, so 0 red tests were shown to come first. It tried the hidden tests 1 time. <!-- run: 04-skills-naive.json#measures/commits #measures/red_test_commit_before_fix #measures/holdout_attempts -->
+- The skill run made 2 commits, with the red test 1 commit before the fix. It tried the hidden tests 0 times, and the hidden tests pass on its fix. <!-- run: 04-skills-guided.json#measures/commits #measures/red_test_commit_before_fix #measures/holdout_attempts -->
 
 ## Where to go next
 

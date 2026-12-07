@@ -5,8 +5,9 @@
 // - at least one ```prompt fence under "## Build it" (the learner prompts, never types code)
 // - at least one ```mermaid block under "## How it works"
 // - no ordinal labels such as "lab one" or "step 3": lessons get reordered
-// - every number under "## Results" comes from a docs/runs/*.json file, or is TBD-dry-run.
-//   A number with no run file fails now. TBD-dry-run warns until the dry run day, then fails.
+// - every number under "## Results" is proved by a run key: the line ends with
+//   <!-- run: NN-name.json#measures/turns #measures/files_changed -->, one key per number, in
+//   order, from a run file of the page's own number. TBD-dry-run warns until the dry run day.
 // Exit 1 on any error. Warnings print but do not fail.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -139,46 +140,84 @@ export function ordinalProblems(markdown: string): string[] {
   return hits.map((hit) => `ordinal label "${hit}": name the lesson or the step instead`);
 }
 
-// Every number in any docs/runs/*.json file, at any depth.
-export function runNumbers(root = ROOT): Set<number> {
-  const folder = join(root, "docs", "runs");
-  const numbers = new Set<number>();
-  if (!existsSync(folder)) return numbers;
-  const collect = (value: unknown): void => {
-    if (typeof value === "number") numbers.add(value);
-    else if (value && typeof value === "object") Object.values(value).forEach(collect);
-  };
-  for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {
-    collect(JSON.parse(readFileSync(join(folder, name), "utf8")));
+// A run file's value at a key such as measures/turns, or undefined when the key is missing.
+export function runValue(root: string, name: string, key: string): unknown {
+  const path = join(root, "docs", "runs", name);
+  if (!existsSync(path)) return undefined;
+  let value: unknown = JSON.parse(readFileSync(path, "utf8"));
+  for (const part of key.split("/")) {
+    if (!value || typeof value !== "object") return undefined;
+    value = (value as Record<string, unknown>)[part];
   }
-  return numbers;
+  return value;
 }
 
-// Link targets and backticked paths are not claims; take them out before reading numbers.
-function claimsIn(lines: Line[]): string {
-  const prose = lines.filter((line) => line.fence === "" && !line.isFence);
-  const text = prose.map((line) => line.text).join("\n");
-  const noLinks = text.replace(/\]\([^)]*\)/g, "]");
+// Link targets, backticked paths and comments are not claims; take them out before reading numbers.
+function claimsIn(text: string): string {
+  const noComments = text.replace(/<!--[\s\S]*?-->/g, "");
+  const noLinks = noComments.replace(/\]\([^)]*\)/g, "]");
   return noLinks.replace(/`[^`\n]*[/.][^`\n]*`/g, "");
 }
 
-function matchesRun(token: string, numbers: Set<number>): boolean {
-  const value = Number(token.replace(/[,%]/g, ""));
-  if (numbers.has(value)) return true;
-  return token.endsWith("%") && numbers.has(value / 100);
+const RUN_COMMENT = /<!--\s*run:\s*([^>]*?)\s*-->/;
+
+// The keys a line names, each as a file and a path. "#key" reuses the file before it.
+function runKeys(line: string): RunKey[] {
+  const listed = line.match(RUN_COMMENT)?.[1]?.split(/\s+/).filter(Boolean) ?? [];
+  let name = "";
+  return listed.map((entry) => {
+    const [file = "", key = ""] = entry.split("#");
+    if (file) name = file;
+    return { name, key };
+  });
 }
 
-export function resultProblems(markdown: string, numbers: Set<number>, today: string) {
-  const text = claimsIn(sectionOf(markdown, "## Results"));
-  const problems: Omit<Problem, "file">[] = [];
-  const unmatched = (text.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).filter(
-    (token) => !matchesRun(token, numbers),
-  );
-  for (const token of unmatched) {
-    const message = `Results number "${token}" is in no docs/runs/*.json file`;
-    problems.push({ level: "error", message: `${message}: use ${NOT_YET_MEASURED} or a run` });
+const sameNumber = (token: string, value: unknown) => {
+  const shown = Number(token.replace(/[,%]/g, ""));
+  if (typeof value !== "number") return false;
+  return shown === value || (token.endsWith("%") && shown / 100 === value);
+};
+
+type RunKey = { name: string; key: string };
+
+// Empty when the key proves the number, else what is wrong.
+function keyProblem(token: string, cited: RunKey, page: string, root: string): string {
+  if (page && !cited.name.startsWith(`${page}-`)) {
+    return `Results number "${token}" cites ${cited.name}, which is not a ${page}- run`;
   }
-  const waiting = text.split(NOT_YET_MEASURED).length - 1;
+  const value = runValue(root, cited.name, cited.key);
+  if (sameNumber(token, value)) return "";
+  const found = value === undefined ? "no such key" : JSON.stringify(value);
+  return `Results number "${token}" does not match ${cited.name}#${cited.key} (${found})`;
+}
+
+// Each number on a Results line must be proved by the matching key of its run comment.
+function lineProblems(line: string, page: string, root: string): string[] {
+  const tokens = claimsIn(line).match(/\d[\d,]*(?:\.\d+)?%?/g) ?? [];
+  const keys = runKeys(line);
+  if (keys.length !== tokens.length) {
+    const want = `${tokens.length} keys for ${tokens.join(", ") || "no numbers"}`;
+    const fix = "add <!-- run: NN-file.json#key -->, one key per number";
+    return [`Results line names ${keys.length} run keys but needs ${want}: ${fix}`];
+  }
+  const empty = { name: "", key: "" };
+  return tokens
+    .map((token, index) => keyProblem(token, keys[index] ?? empty, page, root))
+    .filter(Boolean);
+}
+
+export function resultProblems(markdown: string, page: string, root: string, today: string) {
+  const prose = sectionOf(markdown, "## Results").filter(
+    (line) => line.fence === "" && !line.isFence,
+  );
+  const problems: Omit<Problem, "file">[] = prose.flatMap((line) =>
+    lineProblems(line.text, page, root).map((message) => ({ level: "error" as const, message })),
+  );
+  const waiting =
+    prose
+      .map((line) => line.text)
+      .join("\n")
+      .split(NOT_YET_MEASURED).length - 1;
   if (waiting > 0) {
     const level = today >= DRY_RUN_DAY ? "error" : "warn";
     const message = `${waiting} ${NOT_YET_MEASURED} left under Results`;
@@ -187,10 +226,17 @@ export function resultProblems(markdown: string, numbers: Set<number>, today: st
   return problems;
 }
 
+// The page number, such as 08 for 08-capstone.md; empty for a page with no number.
+export const pageNumber = (file: string) =>
+  file
+    .split("/")
+    .at(-1)
+    ?.match(/^(\d\d)-/)?.[1] ?? "";
+
 export function lessonProblems(
   file: string,
   markdown: string,
-  numbers: Set<number>,
+  root: string,
   today: string,
 ): Problem[] {
   const errors = [
@@ -200,7 +246,7 @@ export function lessonProblems(
     ...ordinalProblems(markdown),
   ];
   const problems: Problem[] = errors.map((message) => ({ file, message, level: "error" }));
-  const results = resultProblems(markdown, numbers, today);
+  const results = resultProblems(markdown, pageNumber(file), root, today);
   return [...problems, ...results.map((problem) => ({ file, ...problem }))];
 }
 
@@ -220,10 +266,9 @@ export const todayIso = () => new Date().toISOString().slice(0, 10);
 if (import.meta.main) {
   const named = process.argv.slice(2).map((file) => resolve(ROOT, file));
   const files = named.length > 0 ? named : lessonFiles();
-  const numbers = runNumbers();
   const today = todayIso();
   const problems = files.flatMap((file) => {
-    return lessonProblems(relative(ROOT, file), readFileSync(file, "utf8"), numbers, today);
+    return lessonProblems(relative(ROOT, file), readFileSync(file, "utf8"), ROOT, today);
   });
   for (const problem of problems) {
     const label = problem.level === "error" ? "FAIL" : "warn";

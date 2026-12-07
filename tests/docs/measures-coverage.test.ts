@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { coverageProblems } from "../../scripts/checks/36-coverage";
-import { checkMeasures, HEADER } from "../../scripts/measures";
+import { checkMeasures, HEADER, runCommitProblems } from "../../scripts/measures";
 import { ROOT } from "../../scripts/structure";
 
 // fixtures/lessons/docs/runs/m05.json holds hooks.blocked = 12.
@@ -45,6 +45,25 @@ describe("measures", () => {
 
 const COVERAGE_HEADER = "| Maven promise | Lesson | Proved by | Status |";
 const coverage = (...rows: string[]) => [COVERAGE_HEADER, "|---|---|---|---|", ...rows].join("\n");
+
+describe("run commits", () => {
+  const runs = mkdtempSync(join(tmpdir(), "run-commits-"));
+  afterAll(() => rmSync(runs, { recursive: true, force: true }));
+  const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: ROOT }).stdout.toString().trim();
+
+  test("a run file whose commit is in git passes", () => {
+    writeFileSync(join(runs, "01-real.json"), JSON.stringify({ commit: head }));
+    expect(runCommitProblems(runs)).toEqual([]);
+  });
+
+  test("a run file whose commit is not in git fails", () => {
+    const missing = "0".repeat(40);
+    writeFileSync(join(runs, "02-gone.json"), JSON.stringify({ commit: missing }));
+    expect(runCommitProblems(runs)).toEqual([
+      `docs/runs/02-gone.json: commit ${missing} is not in git`,
+    ]);
+  });
+});
 
 describe("coverage", () => {
   const root = mkdtempSync(join(tmpdir(), "coverage-"));

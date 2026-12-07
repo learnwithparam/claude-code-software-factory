@@ -157,7 +157,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | planned |
 | bin/factory has seed, triage and verify | Pre-work | `factory/tests/cli.test.ts::seed puts the ILI-103 comment in the database` | planned |
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
-| Every Results number on a page is tied to a key in a real run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails` | planned |
+| Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
+| Every run file names a commit that is in git | Pre-work | `tests/docs/measures-coverage.test.ts::a run file whose commit is not in git fails` | built |
 | Every sentence on how Claude Code behaves links the docs | Pre-work | `tests/docs/claims.test.ts::every Claude Code claim has a docs link` | planned |
 | The README and every lesson show a real screenshot | Pre-work | `tests/docs/pictures.test.ts::a lesson with no image fails` | planned |
 | Every lesson embeds a screencast of a real run | Pre-work | `tests/docs/screencasts.test.ts::a lesson with no gif fails` | planned |
