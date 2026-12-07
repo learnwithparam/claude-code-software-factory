@@ -23,7 +23,9 @@ test("AC-2: Cmd+K opens a palette that lists views and issues", async ({ page },
   const palette = page.getByRole("dialog");
   await expect(palette).toBeVisible();
   await expect(palette.getByText(VIEW.name)).toBeVisible();
-  const search = palette.getByRole("textbox");
+  // A palette may list issues at once or only after a search. An input of type search is a
+  // searchbox, not a textbox, so both are tried.
+  const search = palette.getByRole("searchbox").or(palette.getByRole("textbox"));
   if ((await search.count()) > 0) await search.first().fill(first?.title ?? "");
   await expect(palette.getByText(first?.title ?? "").first()).toBeVisible();
 });
