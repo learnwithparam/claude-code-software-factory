@@ -2,19 +2,12 @@
 // import walls checked by Biome, a Stop gate, and ILI-102 fixed under them with a real run saved.
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
-import { has, holdoutPasses, type Rule, read, readJson, run } from "./lib/rule";
+import { has, holdoutPasses, type Rule, read, readJson, runMainTest } from "./lib/rule";
 
 const RUN = "gates/ILI-102";
 const TYPES = ["security", "bug", "feature", "dependency", "port"];
 
 type Gates = { types?: Record<string, { script?: string; gates?: string[] }> };
-
-function testsPass(dir: string, file: string, least: number): boolean {
-  if (!has(dir, file)) return false;
-  const result = run(dir, ["bun", "test", `./${file}`]);
-  const passed = Number(result.output.match(/(\d+) pass/)?.[1] ?? 0);
-  return result.code === 0 && passed >= least && /\b0 fail/.test(result.output);
-}
 
 // Claude Code reports each hook it runs when --include-hook-events is on.
 const ranStopHook = (stream: string) =>
@@ -56,13 +49,13 @@ export const rules: Rule[] = [
   {
     says: "the gates refuse a changed old test, a lint error and four ways across an import wall",
     kind: "behavioral",
-    test: (dir) => testsPass(dir, "tests/verify/gates.test.ts", 10),
+    test: (dir) => runMainTest(dir, "tests/verify/gates.test.ts", 10),
     tryNext: "Run bun test ./tests/verify/gates.test.ts and read the first failure",
   },
   {
     says: "settings.json runs the Stop gate, and it blocks 3 times, then hands off",
     kind: "behavioral",
-    test: (dir) => testsPass(dir, "tests/hooks/stop-gate.test.ts", 5),
+    test: (dir) => runMainTest(dir, "tests/hooks/stop-gate.test.ts", 5),
     tryNext: "Add .claude/hooks/stop-gate.ts under hooks.Stop in .claude/settings.json",
   },
   {

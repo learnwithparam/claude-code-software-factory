@@ -1,7 +1,7 @@
 // One rule of a checkpoint. `test` gets the folder of the tree under test (this repo or a tag).
 // `tryNext` tells a stuck learner what to do: at least three words, never "fix it".
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ROOT } from "../../scripts/structure";
 
 // behavioral: the rule runs something and checks what it does. presence: it reads files.
@@ -46,4 +46,39 @@ export function run(dir: string, command: string[], env: Record<string, string> 
 export function holdoutPasses(dir: string, id: string): boolean {
   const result = run(ROOT, ["bun", join(ROOT, "scripts", "holdout.ts"), id, "--root", dir]);
   return result.code === 0 && result.output.includes(`HOLDOUT ${id} status=PASS`);
+}
+
+// Test scaffolding that comes from main with the test that needs it.
+const SCAFFOLDING: Record<string, string[]> = {
+  "factory/tests/run.test.ts": ["factory/tests/fixture.ts"],
+};
+
+// Puts main's copy of each file into the tree and returns how to put the tree's own back.
+function lendMainFiles(dir: string, files: string[]): () => void {
+  if (dir === ROOT) return () => {};
+  const saved = files.map((path) => ({ path, text: has(dir, path) ? read(dir, path) : null }));
+  for (const path of files) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), readFileSync(join(ROOT, path)));
+  }
+  return () => {
+    for (const { path, text } of saved) {
+      if (text === null) rmSync(join(dir, path), { force: true });
+      else writeFileSync(join(dir, path), text);
+    }
+  };
+}
+
+// Runs main's copy of a test file (and its scaffolding) against the tree under test, then puts
+// the tree's own files back. A tree cannot pass by weakening its own tests.
+// Passes when at least `least` tests pass and none fail.
+export function runMainTest(dir: string, file: string, least: number, args: string[] = []) {
+  const restore = lendMainFiles(dir, [file, ...(SCAFFOLDING[file] ?? [])]);
+  try {
+    const result = run(dir, ["bun", "test", `./${file}`, ...args]);
+    const passed = Number(result.output.match(/(\d+) pass/)?.[1] ?? 0);
+    return result.code === 0 && passed >= least && /\b0 fail/.test(result.output);
+  } finally {
+    restore();
+  }
 }

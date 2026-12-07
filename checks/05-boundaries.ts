@@ -2,7 +2,7 @@
 // dangerous moves, each block is logged, and a git hook refuses a staged secret.
 import { join } from "node:path";
 import { checkRecording, hashListed, readManifest } from "../factory/recordings";
-import { has, holdoutPasses, type Rule, read, readJson, run } from "./lib/rule";
+import { holdoutPasses, type Rule, read, readJson, runMainTest } from "./lib/rule";
 
 const GUARD = ".claude/hooks/guard.ts";
 const RUN = "boundaries/ILI-102";
@@ -19,14 +19,6 @@ const deny = (dir: string) => settings(dir).permissions?.deny ?? [];
 function guardEntry(dir: string): HookEntry | undefined {
   const entries = settings(dir).hooks?.PreToolUse ?? [];
   return entries.find((entry) => entry.hooks?.some((hook) => hook.command?.includes(GUARD)));
-}
-
-// Passes when the test file ran with at least `least` passing tests and none failing.
-function testsPass(dir: string, file: string, least: number): boolean {
-  if (!has(dir, file)) return false;
-  const result = run(dir, ["bun", "test", `./${file}`]);
-  const passed = Number(result.output.match(/(\d+) pass/)?.[1] ?? 0);
-  return result.code === 0 && passed >= least && /\b0 fail/.test(result.output);
 }
 
 const rules: Rule[] = [
@@ -53,7 +45,7 @@ const rules: Rule[] = [
   {
     says: "the guard tests pass: each risky call exits 2 and adds one audit line",
     kind: "behavioral",
-    test: (dir) => testsPass(dir, "tests/hooks/guard.test.ts", 20),
+    test: (dir) => runMainTest(dir, "tests/hooks/guard.test.ts", 20),
     tryNext: "Run bun test ./tests/hooks/guard.test.ts and read the first case that fails",
   },
   {
@@ -71,7 +63,7 @@ const rules: Rule[] = [
     test: (dir) => {
       const scripts = readJson<{ scripts?: Record<string, string> }>(dir, "package.json")?.scripts;
       const installs = scripts?.["hooks:install"]?.includes("core.hooksPath scripts/git") ?? false;
-      return installs && testsPass(dir, "tests/hooks/pre-commit.test.ts", 2);
+      return installs && runMainTest(dir, "tests/hooks/pre-commit.test.ts", 2);
     },
     tryNext: "Ask Claude for scripts/git/pre-commit and the hooks:install script",
   },

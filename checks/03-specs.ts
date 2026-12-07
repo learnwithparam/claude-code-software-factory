@@ -2,7 +2,7 @@
 // is written, the factory parks on one, and the ILI-106 epic is cut into tickets that ship alone.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { has, type Rule, read, run } from "./lib/rule";
+import { has, type Rule, read, run, runMainTest } from "./lib/rule";
 
 const BROKEN = "fixtures/specs/broken-spec.md";
 const SPEC = ".ai-sdlc/runs/ILI-105/spec.md";
@@ -59,9 +59,8 @@ const rules: Rule[] = [
     says: "the factory parks a run whose spec names no test, before any build",
     kind: "behavioral",
     test: (dir) => {
-      const test = ["bun", "test", "./factory/tests/run.test.ts", "-t", "spec with a missing test"];
-      const result = run(dir, test);
-      return result.code === 0 && / 1 pass/.test(result.output);
+      const filter = ["-t", "spec with a missing test"];
+      return runMainTest(dir, "factory/tests/run.test.ts", 1, filter);
     },
     tryNext: "Ask Claude to call checkSpec in factory/run.ts right after the spec stage",
   },

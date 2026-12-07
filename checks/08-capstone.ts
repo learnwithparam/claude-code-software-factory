@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
 import { ROOT } from "../scripts/structure";
-import { has, type Rule, read, readJson, run } from "./lib/rule";
+import { has, type Rule, read, readJson, run, runMainTest } from "./lib/rule";
 
 const ID = "ILI-107";
 const SAVED = `finished/recordings/${ID}`;
@@ -108,9 +108,7 @@ export const rules: Rule[] = [
       replay(dir);
       const { runFolderProblem } = await import(join(ROOT, "assignment/check.ts"));
       if (runFolderProblem(runFolder(dir), dir) !== null) return false;
-      const tests = run(dir, ["bun", "test", "./assignment/check.test.ts"]);
-      const passed = Number(tests.output.match(/(\d+) pass/)?.[1] ?? 0);
-      return tests.code === 0 && passed >= 6;
+      return runMainTest(dir, "assignment/check.test.ts", 6);
     },
     tryNext: `Run bun run factory ${ID} --replay, then bun test ./assignment/check.test.ts`,
   },
