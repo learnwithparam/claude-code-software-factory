@@ -12,4 +12,6 @@ Each row is a number the course claims. A number lands here only from a real run
 | `gates.red_then_green` | bug tests that fail before the fix and pass after | Deterministic Verification Gates | 1 | [07-gates-guided.json](runs/07-gates-guided.json) |
 | `subagents.parallel` | tickets built at once in their own worktrees | Parallel Sub-Agents with Worktrees | 3 | [06-subagents-guided.json](runs/06-subagents-guided.json) |
 | `capstone.draft_pr` | capstone replays that end in a draft PR | Capstone Sprint from Issue to PR | 1 | [08-capstone-guided.json](runs/08-capstone-guided.json) |
+| `capstone.turns` | turns one ILI-107 factory run takes, min / median / max over 3 runs | Capstone Sprint from Issue to PR | 55 / 62 / 68 | [ILI-107](../finished/recordings/ILI-107) |
+| `capstone.files_changed` | files one ILI-107 factory run changes, min / median / max over 3 runs | Capstone Sprint from Issue to PR | 4 / 4 / 4 | [ILI-107](../finished/recordings/ILI-107) |
 | `holdout.proven` | tickets whose hidden test fails before and passes after the reference fix | Capstone Sprint from Issue to PR | 1 | [08-capstone-guided.json](runs/08-capstone-guided.json) |
