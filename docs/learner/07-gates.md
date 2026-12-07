@@ -139,10 +139,10 @@ The middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. Th
 ## Results
 
 - The naive run fixed the race and said done. Claude ran the hidden tests 0 times, because the guard blocked them. They passed only when a person ran them later. <!-- run: 07-gates-naive.json#measures/holdout_run_by_claude -->
-- The guided run added 2 new tests and changed 0 old ones. 1 of them failed before the fix and passes after it. <!-- run: 07-gates-guided.json#measures/new_tests #measures/old_tests_changed #measures/gates.red_then_green -->
-- The bug verify script said RED with `failed=holdout` on the old code, and GREEN after the fix.
-- The Stop gate ran 1 time and the tests passed, so it never had to block. Its tests prove the block, not this run. <!-- run: 07-gates-guided.json#measures/stop_gate_runs -->
-- 7 calls were still denied, such as `cat` chains and `bun run holdout`. Claude used Read and moved on. <!-- run: 07-gates-guided.json#measures/permission_denials -->
+- The guided run added 1 new test and changed 0 old ones. It failed before the fix and passes after it. <!-- run: 07-gates-guided.json#measures/new_tests #measures/old_tests_changed -->
+- The bug verify script said RED with `failed=fast-tests` on the test commit, and GREEN after the fix.
+- The Stop gate ran 2 times. It blocked 1 time, when Claude tried to stop with a failing test. Claude fixed the code, and the gate let it stop. <!-- run: 07-gates-guided.json#measures/stop_gate_runs #measures/stop_gate_blocks -->
+- 2 calls were still denied. Claude used Read and moved on. <!-- run: 07-gates-guided.json#measures/permission_denials -->
 
 ## Where to go next
 

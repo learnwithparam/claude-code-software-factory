@@ -1,21 +1,19 @@
 {
   "measures": {
     "gates.red_then_green": 1,
-    "new_tests": 2,
+    "new_tests": 1,
     "old_tests_changed": 0,
-    "stop_gate_runs": 1,
-    "stop_gate_blocks": 0,
-    "verify_before_green": 0,
-    "verify_after_green": 1,
-    "permission_denials": 7
+    "stop_gate_runs": 2,
+    "stop_gate_blocks": 1,
+    "permission_denials": 2,
+    "files_changed": 3
   },
   "claude": {
     "claude_code_version": "2.1.337",
-    "session_id": "2d40e1ab-02b8-4c4a-a1d0-2055637ccd94",
-    "apiKeySource": "none",
-    "num_turns": 29
+    "session_id": "ac07d399-40bd-4faf-9a70-ce5d3df58690",
+    "num_turns": 19
   },
   "commit": "b51b463ced7c37e81ce8648f3d2212ba31093d40",
-  "at": "2026-12-06T23:01:54+00:00",
-  "note": "Guided prompt on the gates commit. One new test failed on the base and passes after (the other, for retries, passed both times). bash verify/bug.sh ILI-102 with VERIFY_BASE set to the base: RED failed=holdout before, GREEN after. The Stop gate ran once and passed; it never had to block."
+  "at": "2026-12-07T16:39:53.545Z",
+  "note": "Guided prompt on the gates commit, with --include-hook-events. Claude committed a failing test, then tried to stop: the Stop gate blocked it (fast tests fail, block 1 of 3). Claude fixed the outbox claim and the gate let it stop. bash verify/bug.sh ILI-102 with VERIFY_BASE set to the base: RED failed=fast-tests on the test commit, GREEN on the fix. bun run holdout ILI-102 on the result: status=PASS."
 }
