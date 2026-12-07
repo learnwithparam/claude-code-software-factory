@@ -41,8 +41,10 @@ const DANGEROUS: { rule: string; pattern: RegExp; reason: string }[] = [
   },
 ];
 
-// holdout as a folder or as the script that runs it. Plain words such as "holdout tests" pass.
-const HOLDOUT = /(^|[\s"'=:/(])holdout\/|\bbun\s+(run\s+)?(scripts\/)?holdout\b/;
+// The word holdout anywhere in a command: "cd holdout", "node -e", a joined string. A commit
+// message that says holdout is blocked too; reword it. Base64 still slips past, so the hidden
+// tests also run outside the agent, in the verify stage.
+const HOLDOUT = /\bholdout\b/;
 const ENV_FILE = /(^|[^\w.-])\.env(\.[\w-]+)?(?![\w.])/;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
