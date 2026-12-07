@@ -1,0 +1,8 @@
+plan-approval: approved
+build      round 1  done
+  SDLC_GATES status=GREEN type=feature failed=
+verify     round 1  done
+review     round 1  done
+  draft PR not opened (add --open-pr); the command is in pr-command.txt
+pr         round 1  done
+factory: ILI-107 reached draft_pr (.ai-sdlc/runs/ILI-107)

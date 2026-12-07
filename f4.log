@@ -1,0 +1,10 @@
+plan-approval: approved
+build      round 1  done
+  SDLC_GATES status=GREEN type=security failed=
+verify     round 1  done
+review     round 1  changes
+build      round 2  done
+  SDLC_GATES status=GREEN type=security failed=
+verify     round 2  done
+review     round 2  changes
+stopped at review: needs_human (review asked for changes: **Review of ILI-107r**), see .ai-sdlc/runs/ILI-107r/blocker.md
