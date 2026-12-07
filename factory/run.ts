@@ -479,6 +479,17 @@ function resumable(state: RunState): boolean {
   return ["queued", "running", "needs_human"].includes(state.state);
 }
 
+// A blocker is done once its run reached a draft PR or was approved to merge.
+const BLOCKER_DONE = ["draft_pr", "approved"];
+
+function openBlocker(options: RunOptions, blockedBy: string[]): string | null {
+  const isOpen = (id: string) => {
+    const state = readState(runDirOf(options.runsRoot, id, options.runsFolder));
+    return !state || !BLOCKER_DONE.includes(state.state);
+  };
+  return blockedBy.find(isOpen) ?? null;
+}
+
 export async function runTicket(options: RunOptions): Promise<RunEnd> {
   const log = options.log ?? ((line: string) => console.log(line));
   const loaded = loadFactory(options.configRoot, options.id);
@@ -486,6 +497,9 @@ export async function runTicket(options: RunOptions): Promise<RunEnd> {
     return { line: `stopped at ${loaded.stage}: ${loaded.why}`, state: null, code: 1 };
   }
   if (!loaded.ok) return { line: `stopped at blueprint: ${loaded.why}`, state: null, code: 1 };
+  const blocker = openBlocker(options, loaded.value.ticket.blockedBy);
+  if (blocker)
+    return { line: `refused: ${options.id} is blocked by ${blocker}`, state: null, code: 1 };
   const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const existing = options.fresh ? null : readState(runDir);
   if (existing && !resumable(existing)) {

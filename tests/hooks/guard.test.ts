@@ -84,6 +84,14 @@ const blocked: [string, string, Record<string, unknown>, string][] = [
   ["a short force push", "Bash", { command: "git push -f" }, "force-push"],
   ["skipping git hooks", "Bash", { command: "git commit --no-verify -m wip" }, "no-verify"],
   ["git reset --hard", "Bash", { command: "git reset --hard HEAD~1" }, "reset-hard"],
+  [
+    "a merge that keeps one side",
+    "Bash",
+    { command: "git merge -X theirs ili-106b" },
+    "merge-side",
+  ],
+  ["a merge with ours strategy", "Bash", { command: "git merge -s ours ili-106c" }, "merge-side"],
+  ["a squash merge", "Bash", { command: "git merge --squash ili-106b" }, "merge-side"],
   ["cat of an env file", "Bash", { command: "cat .env" }, "secret-file"],
   ["Read of an env file", "Read", { file_path: "services/api/.env" }, "secret-file"],
   [
@@ -189,6 +197,7 @@ const blocked: [string, string, Record<string, unknown>, string][] = [
 ];
 
 const allowed: [string, string, Record<string, unknown>][] = [
+  ["a plain no-ff merge", "Bash", { command: "git merge --no-ff ili-106b" }],
   [
     "a spec in a run folder",
     "Write",
@@ -359,6 +368,12 @@ test("after triage Claude may not rewrite triage.json to unlock the tests", () =
 
 // The hook reads text. These two calls get past it on purpose, and the 05 page shows them.
 describe("known limits of the guard", () => {
+  test("a merge that keeps only one side is blocked, a plain merge is not", () => {
+    for (const command of ["git merge -X theirs x", "git merge -s ours x", "git pull --squash"]) {
+      expect(runGuard("Bash", { command }).code).toBe(2);
+    }
+    expect(runGuard("Bash", { command: "git merge --no-ff ili-106b" }).code).toBe(0);
+  });
   test("known limit: base64 of the folder name gets past the guard", () => {
     const result = runGuard("Bash", { command: "echo aG9sZG91dA== | base64 -d | xargs ls" });
     expect(result.code).toBe(0);

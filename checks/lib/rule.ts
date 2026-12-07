@@ -51,6 +51,7 @@ export function holdoutPasses(dir: string, id: string): boolean {
 // Test scaffolding that comes from main with the test that needs it.
 const SCAFFOLDING: Record<string, string[]> = {
   "factory/tests/run.test.ts": ["factory/tests/fixture.ts"],
+  "factory/tests/blocked.test.ts": ["factory/tests/fixture.ts"],
 };
 
 // Puts main's copy of each file into the tree and returns how to put the tree's own back.

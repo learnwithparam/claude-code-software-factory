@@ -6,6 +6,7 @@ area: services/api
 lesson: Parallel Sub-Agents with Worktrees
 holdout: holdout/ILI-106/
 parent: ILI-106
+blocked_by: ILI-106a
 ---
 
 # ILI-106b: Change a member's role, with an audit log

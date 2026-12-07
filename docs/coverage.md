@@ -124,7 +124,10 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions that keep the spec, the failure and the decisions` | planned |
 | The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | planned |
 | Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |
-| A child ticket waits for the ticket it is blocked by | Agent-Readable Specs and Plans | `factory/tests/run.test.ts::a ticket blocked by an open ticket does not start` | planned |
+| A child ticket waits for the ticket it is blocked by | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::a ticket blocked by a ticket with no PR yet is refused before any stage` | built |
+| A blocked ticket runs once its blocker reached a draft PR | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::once the blocker reached a draft PR, the blocked ticket runs` | built |
+| ILI-106b and ILI-106c are blocked by ILI-106a | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR` | built |
+| A merge that keeps only one side is blocked | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a merge that keeps only one side is blocked, a plain merge is not` | built |
 | Every holdout scenario has a test with its name | Agent-Readable Specs and Plans | `tests/docs/scenarios.test.ts::a scenario with no test of the same name is named` | planned |
 | ILI-105 fails before and passes with its patch, at 03 | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-105 fails on this tree and passes with its reference patch` | planned |
 | The factory parks ILI-105 at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks ILI-105 at plan-approval` | planned |

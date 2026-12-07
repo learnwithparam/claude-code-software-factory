@@ -37,6 +37,11 @@ const DANGEROUS: { rule: string; pattern: RegExp; reason: string }[] = [
   },
   { rule: "no-verify", pattern: /--no-verify\b/, reason: "--no-verify skips the git hooks" },
   {
+    rule: "merge-side",
+    pattern: /\bgit\s+(merge|pull)\b.*\s(-[sX]|--strategy\b|--strategy-option\b|--squash\b)/,
+    reason: "a merge strategy that picks one side can drop the other side's tests",
+  },
+  {
     rule: "reset-hard",
     pattern: /\bgit\s+reset\s+--hard\b/,
     reason: "git reset --hard throws away work",

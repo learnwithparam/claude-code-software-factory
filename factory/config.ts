@@ -22,7 +22,15 @@ export const RUNS = ".ai-sdlc/runs";
 // A replay keeps its run folder here, so it never wipes a live run of the same ticket.
 export const REPLAYS = ".ai-sdlc/replays";
 
-export type Ticket = { id: string; title: string; type: string; text: string; acs: string[] };
+// blockedBy names tickets that must reach a PR first, from a blocked_by: line in the frontmatter.
+export type Ticket = {
+  id: string;
+  title: string;
+  type: string;
+  text: string;
+  acs: string[];
+  blockedBy: string[];
+};
 
 export function readJsonFile(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -60,6 +68,9 @@ export function parseTicket(text: string): Ticket {
     type: frontmatterValue(text, "type"),
     text,
     acs,
+    blockedBy: frontmatterValue(text, "blocked_by")
+      .split(/[\s,]+/)
+      .filter(Boolean),
   };
 }
 

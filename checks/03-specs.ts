@@ -78,6 +78,17 @@ const rules: Rule[] = [
       "Each child needs parent: ILI-106, holdout: holdout/ILI-106/ and a Covers ILI-106 line",
   },
   {
+    says: "ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR",
+    kind: "behavioral",
+    test: (dir) => {
+      const blocked = ["b", "c"].every((letter) =>
+        /^blocked_by: ILI-106a$/m.test(read(dir, `backlog/ILI-106${letter}.md`)),
+      );
+      return blocked && runMainTest(dir, "factory/tests/blocked.test.ts", 2);
+    },
+    tryNext: "Add blocked_by: ILI-106a to ILI-106b and ILI-106c, then ask Claude to honor it",
+  },
+  {
     says: `${SCENARIOS} has a Given, When and Then for every ILI-105 AC`,
     kind: "presence",
     test: (dir) => {
