@@ -3,23 +3,20 @@
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
 import { has, holdoutPasses, type Rule, read, readJson, runMainTest } from "./lib/rule";
+import { events, hookExits } from "./lib/transcript";
 
 const RUN = "gates/ILI-102";
 const TYPES = ["security", "bug", "feature", "dependency", "port"];
 
 type Gates = { types?: Record<string, { script?: string; gates?: string[] }> };
 
-// Claude Code reports each hook it runs when --include-hook-events is on.
-const ranStopHook = (stream: string) =>
-  stream
-    .split("\n")
-    .filter(Boolean)
-    .some((line) => {
-      const event = JSON.parse(line) as { type?: string; subtype?: string; hook_event?: string };
-      return (
-        event.type === "system" && event.subtype === "hook_response" && event.hook_event === "Stop"
-      );
-    });
+// Claude Code reports each hook it runs when --include-hook-events is on. The gate must have
+// blocked at least once (exit 2) and later let the run end (exit 0).
+export const stopGateBlockedThenPassed = (stream: string) => {
+  const exits = hookExits(events(stream), "Stop");
+  const blocked = exits.indexOf(2);
+  return blocked >= 0 && exits.slice(blocked + 1).includes(0);
+};
 
 export const rules: Rule[] = [
   {
@@ -65,15 +62,15 @@ export const rules: Rule[] = [
     tryNext: "Run the guided prompt for ILI-102, then bash verify/bug.sh ILI-102",
   },
   {
-    says: `a real run in finished/recordings/${RUN} ran the Stop gate`,
-    kind: "presence",
+    says: `a real run in finished/recordings/${RUN} was blocked by the Stop gate, then passed it`,
+    kind: "behavioral",
     test: (dir) => {
       const file = `${RUN}/guided-run.jsonl`;
       if (!checkRecording(join(dir, "finished/recordings"), file).ok) return false;
-      return ranStopHook(read(dir, `finished/recordings/${file}`));
+      return stopGateBlockedThenPassed(read(dir, `finished/recordings/${file}`));
     },
     tryNext:
-      "Run the guided prompt with --include-hook-events, then save it in finished/recordings",
+      "Run the guided prompt with --include-hook-events until the Stop gate blocks, then save it",
   },
 ];
 

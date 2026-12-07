@@ -169,9 +169,15 @@ export const liveExecutor: StageExecutor = async (request) => {
   return { sessionId: init.sessionId };
 };
 
+// A stage that changed no code has no patch. A patch the manifest lists but that is gone is an
+// error: skipping it would let the replay carry on without the change it recorded.
 function applyRecordedPatch(recordingsDir: string, file: string, workDir: string): string | null {
-  if (!existsSync(join(recordingsDir, file))) return null;
-  const listed = hashListed(recordingsDir, file, readManifest(recordingsDir));
+  const manifest = readManifest(recordingsDir);
+  if (!existsSync(join(recordingsDir, file))) {
+    const wasListed = manifest.some((entry) => entry.file === file);
+    return wasListed ? `${file} is listed in the manifest but missing` : null;
+  }
+  const listed = hashListed(recordingsDir, file, manifest);
   if (listed) return listed;
   const applied = runCommand(
     ["git", "apply", "--whitespace=nowarn", join(recordingsDir, file)],

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../../scripts/structure";
 
-const sh = (args: string[], cwd: string) =>
+const shell = (args: string[], cwd: string) =>
   Bun.spawnSync(args, { cwd, stdout: "pipe", stderr: "pipe" });
 
 test(
@@ -14,18 +14,18 @@ test(
   () => {
     const copy = mkdtempSync(join(tmpdir(), "grade-tree-"));
     try {
-      const files = sh(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT).stdout;
+      const files = shell(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT).stdout;
       const list = join(copy, ".files");
       Bun.write(list, files);
-      sh(["rsync", "-a", "--from0", `--files-from=${list}`, "./", `${copy}/`], ROOT);
+      shell(["rsync", "-a", "--from0", `--files-from=${list}`, "./", `${copy}/`], ROOT);
       rmSync(list);
-      sh(["bun", "install", "--frozen-lockfile"], copy);
-      sh(["git", "init", "-q"], copy);
-      sh(["git", "add", "-A"], copy);
-      sh(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "tree"], copy);
-      sh(["git", "tag", "checkpoint/08-capstone"], copy);
+      shell(["bun", "install", "--frozen-lockfile"], copy);
+      shell(["git", "init", "-q"], copy);
+      shell(["git", "add", "-A"], copy);
+      shell(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "tree"], copy);
+      shell(["git", "tag", "checkpoint/08-capstone"], copy);
       rmSync(join(copy, ".claude/agents/reviewer.md"));
-      const step = sh(["bun", "scripts/checks/41-grade-tree.ts"], copy);
+      const step = shell(["bun", "scripts/checks/41-grade-tree.ts"], copy);
       const output = step.stdout.toString();
       expect(step.exitCode).toBe(1);
       expect(output).toContain(

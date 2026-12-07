@@ -8,22 +8,30 @@ import { ROOT } from "../../scripts/structure";
 const SCRIPTS = ["structure.ts", "tree-copy.ts", "verify.ts", "test-checkpoints.ts"];
 let repo = "";
 
-const sh = (args: string[], cwd = repo) => {
+const shell = (args: string[], cwd = repo) => {
   const result = Bun.spawnSync(args, { cwd, stdout: "pipe", stderr: "pipe" });
   return { code: result.exitCode, output: `${result.stdout}${result.stderr}` };
 };
 const commit = (name: string, tag?: string) => {
   writeFileSync(join(repo, name), "x\n");
-  sh(["git", "add", "-A"]);
-  sh(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name]);
-  if (tag) sh(["git", "tag", tag]);
+  shell(["git", "add", "-A"]);
+  shell(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name]);
+  if (tag) shell(["git", "tag", tag]);
 };
 const rule = (says: string, kind: string, body: string) =>
-  `{ says: ${JSON.stringify(says)}, kind: "${kind}", test: (dir: string) => ${body}, tryNext: "Read the toy rule first" }`;
+  `{ says: ${JSON.stringify(says)}, kind: "${kind}", test: (dir: string) => ${body}, ` +
+  `tryNext: "Read the toy rule first" }`;
 const checkFile = (name: string, rules: string[]) =>
   writeFileSync(
     join(repo, "checks", name),
-    `import { readFileSync } from "node:fs";\nimport { join } from "node:path";\nimport { has } from "./lib/rule";\nexport default [${rules.join(",")}];\nvoid readFileSync; void join;\n`,
+    [
+      `import { readFileSync } from "node:fs";`,
+      `import { join } from "node:path";`,
+      `import { has } from "./lib/rule";`,
+      `export default [${rules.join(",")}];`,
+      "void readFileSync; void join;",
+      "",
+    ].join("\n"),
   );
 
 // A fresh toy repo: the walk's own scripts, toy checks, and tags 00 to 03.
@@ -39,7 +47,7 @@ function toyRepo(): string {
 
 beforeAll(() => {
   repo = toyRepo();
-  sh(["git", "init", "-q"]);
+  shell(["git", "init", "-q"]);
   checkFile("00-a.ts", [rule("a exists", "behavioral", 'has(dir, "a.txt")')]);
   checkFile("01-b.ts", [
     rule("b reads", "behavioral", 'readFileSync(join(dir, "b.txt"), "utf8").length > 0'),
@@ -56,7 +64,7 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
-const walk = (...flags: string[]) => sh(["bun", "scripts/test-checkpoints.ts", ...flags]);
+const walk = (...flags: string[]) => shell(["bun", "scripts/test-checkpoints.ts", ...flags]);
 
 test("a rule that passes on the tag before marks the tag NO", () => {
   const result = walk("--write");
@@ -83,8 +91,8 @@ test("an edited walk doc fails the walk", () => {
 
 test("a repo with no checkpoint tags fails the walk", () => {
   const bare = toyRepo();
-  sh(["git", "init", "-q"], bare);
-  const result = sh(["bun", "scripts/test-checkpoints.ts"], bare);
+  shell(["git", "init", "-q"], bare);
+  const result = shell(["bun", "scripts/test-checkpoints.ts"], bare);
   rmSync(bare, { recursive: true, force: true });
   expect(result.code).toBe(1);
   expect(result.output).toContain("no checkpoint tags");

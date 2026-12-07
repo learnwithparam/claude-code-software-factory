@@ -5,12 +5,36 @@
 //    session_id, and apiKeySource "none" (made on a signed-in plan, not an API key);
 // 2. its sha256 is listed in finished/recordings/manifest.json, which save-session writes.
 // A hand-written file has no manifest entry, and an edited file no longer matches its hash.
+// The manifest's own sha256 sits in docs/recordings.lock, outside finished/, so a changed
+// manifest shows up as a second changed file in review, and a stale lock fails every recording.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 export const RECORDINGS = "finished/recordings";
 export const MANIFEST = "manifest.json";
+export const LOCK = "docs/recordings.lock";
+
+// The lock that belongs to a recordings folder at <root>/finished/recordings.
+const lockOf = (recordingsDir: string) => join(recordingsDir, "..", "..", LOCK);
+
+// Null when the lock holds the manifest's sha256. A folder with no lock beside it (a test
+// fixture) is not checked here; tests/recordings-lock.test.ts requires the repo's own lock.
+export function lockProblem(recordingsDir: string): string | null {
+  const lock = lockOf(recordingsDir);
+  if (!existsSync(lock)) return null;
+  const manifest = join(recordingsDir, MANIFEST);
+  const actual = existsSync(manifest) ? sha256(readFileSync(manifest)) : "none";
+  const pinned = readFileSync(lock, "utf8").trim();
+  if (pinned !== actual)
+    return `${MANIFEST} does not match ${LOCK}: save the recording again with bun run save-session`;
+  return null;
+}
+
+export function writeLock(recordingsDir: string): void {
+  const manifest = readFileSync(join(recordingsDir, MANIFEST));
+  writeFileSync(lockOf(recordingsDir), `${sha256(manifest)}\n`);
+}
 
 export type ManifestEntry = {
   file: string;
@@ -80,6 +104,8 @@ export function checkRecording(recordingsDir: string, file: string): Checked {
   if (!existsSync(path)) return { ok: false, why: `no recording ${file}` };
   const init = readInit(readFileSync(path, "utf8"));
   if (!init.ok) return { ok: false, why: `${file}: ${init.why}` };
+  const locked = lockProblem(recordingsDir);
+  if (locked) return { ok: false, why: locked };
   const listed = hashListed(recordingsDir, file, readManifest(recordingsDir));
   if (listed) return { ok: false, why: listed };
   return init;

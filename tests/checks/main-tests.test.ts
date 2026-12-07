@@ -17,10 +17,8 @@ test("a faked guard test with a broken guard still fails the guard rule", async 
   const fake = `import { test } from "bun:test";\n${cases.join("\n")}\n`;
   writeFileSync(join(folder, "tests/hooks/guard.test.ts"), fake);
   const guard = join(folder, ".claude/hooks/guard.ts");
-  const broken = readFileSync(guard, "utf8").replace(
-    "export function decide(governance: Governance, call: ToolCall): Block | null {",
-    "export function decide(governance: Governance, call: ToolCall): Block | null {\n  return null;",
-  );
+  const opening = "export function decide(governance: Governance, call: ToolCall): Block | null {";
+  const broken = readFileSync(guard, "utf8").replace(opening, `${opening}\n  return null;`);
   writeFileSync(guard, broken);
   const rule = rules.find((each) => each.says.startsWith("the guard tests pass"));
   expect(rule).toBeDefined();

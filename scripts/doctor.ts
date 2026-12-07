@@ -39,6 +39,7 @@ async function canLoad(names: string[]): Promise<boolean> {
 const gitVersion = versionOf(["git", "--version"]);
 const cargoVersion = versionOf(["cargo", "--version"]);
 
+const CRATE = "crates/ilinear-engine/Cargo.toml";
 const required: Line[] = [
   {
     ok: newer(Bun.version, "1.4.0"),
@@ -64,10 +65,9 @@ const required: Line[] = [
   {
     ok: cargoVersion !== null,
     says: `Rust cargo ${cargoVersion ?? "not found"}`,
-    fix: "install Rust from rustup.rs, then run cargo fetch --manifest-path crates/ilinear-engine/Cargo.toml",
+    fix: `install Rust from rustup.rs, then: cargo fetch --manifest-path ${CRATE}`,
   },
 ];
-
 
 if (!process.argv.includes("--ci")) {
   const claude = claudeStatus();

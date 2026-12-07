@@ -3,9 +3,10 @@
 // passes its check. A human approved the plan before code. The assignment check works.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkRecording } from "../factory/recordings";
+import { checkRecording, hashListed, readManifest } from "../factory/recordings";
 import { ROOT } from "../scripts/structure";
-import { has, type Rule, read, readJson, run, runMainTest } from "./lib/rule";
+import { type Rule, read, readJson, run, runMainTest } from "./lib/rule";
+import { events, toolCalls, toolResults } from "./lib/transcript";
 
 const ID = "ILI-107";
 const SAVED = `finished/recordings/${ID}`;
@@ -30,6 +31,17 @@ function replay(dir: string): { code: number; last: string } {
   const outcome = { code: result.code, last: lines.at(-1) ?? "" };
   replays.set(dir, outcome);
   return outcome;
+}
+
+// The reviewer called Read on change.diff and got its text back.
+export function readTheDiff(stream: string): boolean {
+  const list = events(stream);
+  const results = toolResults(list);
+  return toolCalls(list).some((call) => {
+    const path = String(call.input.file_path ?? "");
+    const result = results.get(call.id);
+    return call.name === "Read" && path.endsWith("/change.diff") && result && !result.isError;
+  });
 }
 
 const runFolder = (dir: string) => join(dir, ".ai-sdlc/replays", ID);
@@ -60,6 +72,8 @@ export const rules: Rule[] = [
     says: "a human approved the plan before the build stage started",
     kind: "presence",
     test: (dir) => {
+      const folder = join(dir, "finished/recordings");
+      if (hashListed(folder, `${ID}/state.json`, readManifest(folder))) return false;
       const state = readJson<State>(dir, `${SAVED}/state.json`);
       const approval = state?.approvals?.find((given) => given.gate === "plan-approval");
       const build = state?.history?.find((record) => record.stage === "build");
@@ -89,15 +103,17 @@ export const rules: Rule[] = [
       const body = run(dir, ["bun", "factory/check-pr-body.ts", runFolder(dir), "--root", dir]);
       return body.code === 0;
     },
-    tryNext: `Run bun run factory ${ID} --replay, then bun factory/check-pr-body.ts .ai-sdlc/replays/${ID}`,
+    tryNext: `Run bun run factory ${ID} --replay, then check-pr-body on .ai-sdlc/replays/${ID}`,
   },
   {
     says: "the reviewer read the change itself and ended with a verdict",
-    kind: "presence",
+    kind: "behavioral",
     test: (dir) => {
-      if (!has(dir, `${SAVED}/review.md`) || !has(dir, `${SAVED}/review.jsonl`)) return false;
+      const folder = join(dir, "finished/recordings");
+      if (!checkRecording(folder, `${ID}/review.jsonl`).ok) return false;
+      if (hashListed(folder, `${ID}/review.md`, readManifest(folder))) return false;
       const verdict = /VERDICT:\W*(clean|blocking)/i.test(read(dir, `${SAVED}/review.md`));
-      return verdict && read(dir, `${SAVED}/review.jsonl`).includes("change.diff");
+      return verdict && readTheDiff(read(dir, `${SAVED}/review.jsonl`));
     },
     tryNext: "Check that the verify stage writes change.diff and the review prompt names it",
   },

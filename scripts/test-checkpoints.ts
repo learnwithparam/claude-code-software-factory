@@ -4,7 +4,8 @@
 // cannot hold on new files alone. A rule that crashes is an ERROR; on the tag before, it counts
 // as a failure only when its message names a file that NN adds.
 // Without --write the walk also compares its page with docs/checkpoint-walk.md and fails on any
-// difference. --write saves the page. Trees come from `git archive`, so your work folder never moves.
+// difference. --write saves the page. Trees come from `git archive`, so your work folder
+// never moves.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,7 +114,19 @@ const count = (rows: RuleRow[], ok: (row: RuleRow) => boolean) =>
 
 export function page(rows: TagRow[]): string {
   const table = [
-    "| Tag | Tree | Date | Rules failing before | Rules passing at | Factory replay stops at | Holds |",
+    [
+      "",
+      "Tag",
+      "Tree",
+      "Date",
+      "Rules failing before",
+      "Rules passing at",
+      "Replay stops at",
+      "Holds",
+      "",
+    ]
+      .join(" | ")
+      .trim(),
     "|---|---|---|---|---|---|---|",
     ...rows.map((row, index) =>
       [
@@ -142,12 +155,13 @@ export function page(rows: TagRow[]): string {
   );
   const good = rows.filter((row) => row.holds).length;
   const intro = [
-    "Written by `bun run walk --write`. For each tag, every rule of its lesson must fail on the tag",
-    "before and pass on its own tag, and at least one failure must come from a behavioral rule.",
+    "Written by `bun run walk --write`. Every rule of a lesson must fail on the tag before",
+    "and pass on its own tag. At least one of those failures must come from a behavioral rule.",
     "The date is the tag's commit date.",
   ].join(" ");
   const summary = `${good}/${rows.length} tags hold, rule by rule`;
-  return `${["# Checkpoint walk", intro, table, summary, "## Each rule", ...details].join("\n\n")}\n`;
+  const sections = ["# Checkpoint walk", intro, table, summary, "## Each rule", ...details];
+  return `${sections.join("\n\n")}\n`;
 }
 
 if (import.meta.main) {

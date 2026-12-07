@@ -8,7 +8,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { RECORDINGS, saveRun } from "../factory/recordings";
+import { RECORDINGS, saveRun, writeLock } from "../factory/recordings";
 
 const runIndex = process.argv.indexOf("--run");
 if (runIndex !== -1) {
@@ -20,6 +20,7 @@ if (runIndex !== -1) {
     process.exit(1);
   }
   const saved = saveRun(runDir, join(repo, RECORDINGS), id);
+  writeLock(join(repo, RECORDINGS));
   console.log(
     `Saved ${saved.length} files to ${RECORDINGS}/${id} and listed them in manifest.json`,
   );

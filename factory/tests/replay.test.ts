@@ -1,7 +1,14 @@
 // Replay: a run saved by saveRun() plays back in a fresh repo with no model.
 // The "live" run here is the scripted executor plus the transcript and patch a live run keeps.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { REPLAYS } from "../config";
@@ -97,6 +104,16 @@ describe("replay", () => {
     expect(end.state?.state).toBe("needs_human");
     expect(end.state?.reason).toBe(
       `${TICKET}/spec.jsonl does not match its sha256 in manifest.json`,
+    );
+  });
+
+  test("a patch the manifest lists but that is missing stops the replay", async () => {
+    await recordRun();
+    rmSync(join(recordings, TICKET, "round2", "build.patch"));
+    const end = await runTicket(replayOptions());
+    expect(end.state?.state).toBe("needs_human");
+    expect(end.state?.reason).toBe(
+      `${TICKET}/round2/build.patch is listed in the manifest but missing`,
     );
   });
 

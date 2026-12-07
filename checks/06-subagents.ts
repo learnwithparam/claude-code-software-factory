@@ -3,6 +3,7 @@
 import { join } from "node:path";
 import { checkRecording } from "../factory/recordings";
 import { type Rule, read, readJson } from "./lib/rule";
+import { events, type ToolCall, taskEnds, toolCalls, toolResults } from "./lib/transcript";
 
 const RUN = "subagents/ILI-106";
 
@@ -52,25 +53,65 @@ const readOnly = (front: Front) => {
   return tools.length > 0 && tools.every((tool) => READ_ONLY.includes(tool));
 };
 
-type Event = {
-  type?: string;
-  message?: { id?: string; content?: { type?: string; name?: string; input?: unknown }[] };
+const typeOf = (call: ToolCall) => String(call.input.subagent_type ?? "");
+const ticketOf = (call: ToolCall) =>
+  String(call.input.description ?? "")
+    .split(" ")
+    .at(-1) ?? "";
+
+type Run = {
+  stream: string;
+  calls: ToolCall[];
+  results: ReturnType<typeof toolResults>;
+  ends: ReturnType<typeof taskEnds>;
 };
 
-// The most builder calls Claude made in one assistant message: proof they ran at once.
-function buildersAtOnce(stream: string): number {
-  const perMessage = new Map<string, number>();
-  for (const line of stream.split("\n").filter(Boolean)) {
-    const event = JSON.parse(line) as Event;
-    if (event.type !== "assistant") continue;
-    for (const part of event.message?.content ?? []) {
-      const input = part.input as { subagent_type?: string } | undefined;
-      if (part.name !== "Agent" || input?.subagent_type !== "builder") continue;
-      const id = event.message?.id ?? "";
-      perMessage.set(id, (perMessage.get(id) ?? 0) + 1);
-    }
+// One builder call must have a clean result, have finished, and name its own worktree.
+function builderProblem(run: Run, call: ToolCall): string {
+  const result = run.results.get(call.id);
+  if (!result || result.isError) return `builder call ${call.id} has no result or an error`;
+  if (run.ends.get(call.id)?.status !== "completed") return `builder ${ticketOf(call)} never ended`;
+  if (!run.stream.includes(`.claude/worktrees/agent-${result.agentId ?? "?"}`)) {
+    return `builder ${ticketOf(call)} names no worktree of its own`;
   }
-  return Math.max(0, ...perMessage.values());
+  return "";
+}
+
+// A reviewer call for the same ticket must have ended with a verdict.
+function reviewProblem(run: Run, ticket: string): string {
+  const reviews = run.calls.filter(
+    (call) => typeOf(call) === "reviewer" && ticketOf(call) === ticket,
+  );
+  const verdict = reviews.some((call) =>
+    /VERDICT:\W*(clean|blocking)/i.test(run.ends.get(call.id)?.summary ?? ""),
+  );
+  return verdict ? "" : `no reviewer verdict for ${ticket}`;
+}
+
+// What a saved run proves about parallel builders. Empty when it proves all of it, else the
+// first thing missing: 3 builder calls in one message, none an error, each finished in its own
+// worktree, and each built ticket reviewed by a call that ended with a verdict.
+export function parallelBuildProblem(stream: string): string {
+  const list = events(stream);
+  const run: Run = {
+    stream,
+    calls: toolCalls(list).filter((call) => call.name === "Agent"),
+    results: toolResults(list),
+    ends: taskEnds(list),
+  };
+  const builders = run.calls.filter((call) => typeOf(call) === "builder");
+  const perMessage = new Map<string, ToolCall[]>();
+  for (const call of builders)
+    perMessage.set(call.messageId, [...(perMessage.get(call.messageId) ?? []), call]);
+  const together = [...perMessage.values()].find((group) => group.length >= 3);
+  if (!together) return "no assistant message started 3 builders at once";
+  const agents = new Set(together.map((call) => run.results.get(call.id)?.agentId));
+  if (agents.size !== together.length) return "two builders shared one agent";
+  const problems = together.flatMap((call) => [
+    builderProblem(run, call),
+    reviewProblem(run, ticketOf(call)),
+  ]);
+  return problems.find(Boolean) ?? "";
 }
 
 export const rules: Rule[] = [
@@ -130,13 +171,13 @@ export const rules: Rule[] = [
   },
   {
     says: `a real run in finished/recordings/${RUN} started 3 builders at once and got verdicts`,
-    kind: "presence",
+    kind: "behavioral",
     test: (dir) => {
       const folder = join(dir, "finished/recordings");
       const files = [`${RUN}/guided-run.jsonl`, `${RUN}/approve.jsonl`];
       if (!files.every((file) => checkRecording(folder, file).ok)) return false;
       const stream = read(dir, `finished/recordings/${RUN}/guided-run.jsonl`);
-      return buildersAtOnce(stream) >= 3 && stream.includes("VERDICT: clean");
+      return parallelBuildProblem(stream) === "";
     },
     tryNext: "Run the guided prompt in a fresh session, then save the run in finished/recordings",
   },

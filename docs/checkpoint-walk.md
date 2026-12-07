@@ -1,17 +1,17 @@
 # Checkpoint walk
 
-Written by `bun run walk --write`. For each tag, every rule of its lesson must fail on the tag before and pass on its own tag, and at least one failure must come from a behavioral rule. The date is the tag's commit date.
+Written by `bun run walk --write`. Every rule of a lesson must fail on the tag before and pass on its own tag. At least one of those failures must come from a behavioral rule. The date is the tag's commit date.
 
-| Tag | Tree | Date | Rules failing before | Rules passing at | Factory replay stops at | Holds |
+| Tag | Tree | Date | Rules failing before | Rules passing at | Replay stops at | Holds |
 |---|---|---|---|---|---|---|
 | checkpoint/00-start | 734e635d065a | 2026-12-06 | - | 5/5 | blueprint | yes |
 | checkpoint/01-blueprint | f567c490bdee | 2026-12-06 | 6/6 | 6/6 | triage | yes |
 | checkpoint/02-memory | d779b968cf72 | 2026-12-06 | 8/8 | 8/8 | triage | NO |
 | checkpoint/03-specs | a6f6efd6b135 | 2026-12-06 | 5/5 | 5/5 | triage | yes |
 | checkpoint/04-skills | d0d080875d1b | 2026-12-06 | 8/8 | 7/8 | spec | NO |
-| checkpoint/05-boundaries | 124e1486f648 | 2026-12-06 | 7/7 | 6/7 | spec | NO |
-| checkpoint/06-subagents | da1e1d20ed06 | 2026-12-07 | 6/6 | 6/6 | verify | NO |
-| checkpoint/07-gates | 6c54d88043f2 | 2026-12-07 | 6/6 | 6/6 | triage | yes |
+| checkpoint/05-boundaries | 124e1486f648 | 2026-12-06 | 7/7 | 5/7 | spec | NO |
+| checkpoint/06-subagents | da1e1d20ed06 | 2026-12-07 | 6/6 | 6/6 | verify | yes |
+| checkpoint/07-gates | 6c54d88043f2 | 2026-12-07 | 6/6 | 5/6 | triage | NO |
 | checkpoint/08-capstone | 21aafc5eef43 | 2026-12-07 | 6/6 | 6/6 | draft_pr | yes |
 
 5/9 tags hold, rule by rule
@@ -69,7 +69,7 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 
 - presence, before FAIL, at PASS: settings.json runs .claude/hooks/guard.ts before Bash, Read, Grep, Glob, Write and Edit
 - presence, before FAIL, at PASS: settings.json denies reading holdout/ and env files, and force pushes
-- behavioral, before FAIL, at PASS: the guard tests pass: each risky call exits 2 and adds one audit line
+- behavioral, before FAIL, at FAIL: the guard tests pass: each risky call exits 2 and adds one audit line
 - presence, before FAIL, at PASS: the guard reads its paths from governance.json and names no app folder itself
 - behavioral, before FAIL, at PASS: a git pre-commit hook refuses a staged key, and bun run hooks:install turns it on
 - presence, before FAIL, at PASS: a real guarded run is saved in finished/recordings/boundaries/ILI-102, with its audit line
@@ -82,7 +82,7 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 - presence, before FAIL, at PASS: the reviewer ends with a verdict, and the builder runs in a worktree with a turn cap
 - presence, before FAIL, at PASS: settings.json allows what a background builder runs: install, test, check, commit
 - presence, before FAIL, at PASS: settings.json sets worktree.baseRef to "head", so builders start from this commit
-- presence, before FAIL, at PASS: a real run in finished/recordings/subagents/ILI-106 started 3 builders at once and got verdicts
+- behavioral, before FAIL, at PASS: a real run in finished/recordings/subagents/ILI-106 started 3 builders at once and got verdicts
 
 ### checkpoint/07-gates
 
@@ -91,7 +91,7 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 - behavioral, before FAIL, at PASS: the gates refuse a changed old test, a lint error and four ways across an import wall
 - behavioral, before FAIL, at PASS: settings.json runs the Stop gate, and it blocks 3 times, then hands off
 - behavioral, before FAIL, at PASS: ILI-102 is fixed: its hidden tests pass
-- presence, before FAIL, at PASS: a real run in finished/recordings/gates/ILI-102 ran the Stop gate
+- behavioral, before FAIL, at FAIL: a real run in finished/recordings/gates/ILI-102 was blocked by the Stop gate, then passed it
 
 ### checkpoint/08-capstone
 
@@ -99,5 +99,5 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 - presence, before FAIL, at PASS: a human approved the plan before the build stage started
 - behavioral, before FAIL, at PASS: bun run factory ILI-107 --replay reaches draft_pr
 - behavioral, before FAIL, at PASS: the replay's verify is GREEN with pr-gate and holdout, and its PR body passes its check
-- presence, before FAIL, at PASS: the reviewer read the change itself and ended with a verdict
+- behavioral, before FAIL, at PASS: the reviewer read the change itself and ended with a verdict
 - behavioral, before FAIL, at PASS: the replay's run folder passes the assignment check, and so does the sample

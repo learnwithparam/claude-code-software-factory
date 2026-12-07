@@ -5,12 +5,12 @@ import { COMMANDS } from "./truth.ts";
 export const PORTED_AT: Record<string, string> = { filter: "06" };
 
 // null when the engine's list is right for this checkpoint, else one line that says why not.
-export function listedProblem(listed: string[], at: string): string | null {
+export function listedProblem(listed: string[], checkpoint: string): string | null {
   const known: readonly string[] = COMMANDS;
   const unknown = listed.find((command) => !known.includes(command));
   if (unknown) return `the engine lists ${unknown}, which scripts/parity/truth.ts does not know`;
   const missing = Object.entries(PORTED_AT).find(
-    ([command, from]) => at >= from && !listed.includes(command),
+    ([command, from]) => checkpoint >= from && !listed.includes(command),
   );
   if (missing) return `from checkpoint ${missing[1]} the engine must list ${missing[0]}`;
   return null;

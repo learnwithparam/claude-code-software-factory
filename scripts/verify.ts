@@ -42,20 +42,20 @@ async function outcomeOf(rule: Rule, dir: string): Promise<Outcome> {
 }
 
 // A rule for a planted defect stops counting once the tree is at the lesson that fixes it.
-const retired = (rule: Rule, at?: string) =>
-  Boolean(at && rule.holdsUntil && at >= rule.holdsUntil);
+const retired = (rule: Rule, checkpoint?: string) =>
+  Boolean(checkpoint && rule.holdsUntil && checkpoint >= rule.holdsUntil);
 
 function report(rule: Rule, ok: boolean) {
   if (ok) console.log(`  PASS  ${rule.says}`);
   else console.log(`  FAIL  ${rule.says}\n        Try next: ${rule.tryNext}`);
 }
 
-// at: the checkpoint the tree is at. Without it, every rule counts.
-export async function verify(number: string, dir: string, print = true, at?: string) {
+// checkpoint: the one the tree is at. Without it, every rule counts.
+export async function verify(number: string, dir: string, print = true, checkpoint?: string) {
   const file = checkFileFor(number);
   if (!file) throw new Error(`no check file checks/${number}-*.ts`);
   const all: Rule[] = (await import(file)).default;
-  const rules = all.filter((rule) => !retired(rule, at));
+  const rules = all.filter((rule) => !retired(rule, checkpoint));
   const outcomes: Outcome[] = [];
   for (const rule of rules) {
     const outcome = await outcomeOf(rule, dir);
