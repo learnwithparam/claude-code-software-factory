@@ -12,8 +12,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-function initLine(apiKeySource: string): string {
+function initLine(apiKeySource: string, cwd = "/home/learner/factory"): string {
   const event = {
+    cwd,
     type: "system",
     subtype: "init",
     claude_code_version: "2.3.0",
@@ -60,6 +61,15 @@ describe("checkRecording", () => {
     expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
       ok: false,
       why: "ILI-1/triage.jsonl: apiKeySource is ANTHROPIC_API_KEY, not none",
+    });
+  });
+
+  test("a run made inside Claude Code's own session temp folder is refused", () => {
+    const cwd = "/private/tmp/claude-501/s/1/scratchpad/runs/ILI-1";
+    record("ILI-1/triage.jsonl", initLine("none", cwd));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
+      ok: false,
+      why: `ILI-1/triage.jsonl: it ran in ${cwd}, where Claude Code loads no project memory`,
     });
   });
 

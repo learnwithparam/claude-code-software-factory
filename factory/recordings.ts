@@ -60,6 +60,7 @@ type InitEvent = {
   claude_code_version?: string;
   session_id?: string;
   apiKeySource?: string;
+  cwd?: string;
 };
 // biome-ignore-end lint/style/useNamingConvention: the init event keys end here.
 
@@ -78,6 +79,11 @@ export function readInit(text: string): Checked {
   }
   if (!event.claude_code_version || !event.session_id) {
     return { ok: false, why: "the init event has no claude_code_version or session_id" };
+  }
+  // Claude Code skips a project CLAUDE.md in its own session temp folder (/tmp/claude-<uid>/),
+  // so a run made there never saw the project memory the course teaches.
+  if (/^\/(private\/)?tmp\/claude-\d+\//.test(event.cwd ?? "")) {
+    return { ok: false, why: `it ran in ${event.cwd}, where Claude Code loads no project memory` };
   }
   if (event.apiKeySource !== "none") {
     return { ok: false, why: `apiKeySource is ${event.apiKeySource ?? "missing"}, not none` };
