@@ -1,0 +1,67 @@
+{
+  "id": "ILI-107",
+  "state": "needs_human",
+  "stage": "verify",
+  "reason": "verify RED: gate fast-tests failed (SDLC_GATES status=RED type=feature failed=fast-tests)",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 2,
+    "verify": 2
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "2f1692db-62f7-46c3-af0e-76ae0760d084",
+      "at": "2026-12-07T20:08:40.890Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "2754b2ba-2ed3-42f1-b0c5-97fd987dc924",
+      "at": "2026-12-07T20:17:02.617Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "8aea63c9-43de-4313-9a13-c5221248c8df",
+      "at": "2026-12-07T20:25:51.363Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "red",
+      "sessionId": null,
+      "at": "2026-12-07T20:27:44.516Z"
+    },
+    {
+      "stage": "build",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "d6955922-6d58-47dd-a54e-d3ab1bea2f36",
+      "at": "2026-12-07T20:35:52.783Z"
+    },
+    {
+      "stage": "verify",
+      "round": 2,
+      "outcome": "red",
+      "sessionId": null,
+      "at": "2026-12-07T20:37:43.670Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "90b313152be5e6377541a14138bcdd60a8994032",
+      "at": "2026-12-07T20:17:16.018Z"
+    }
+  ],
+  "resumeAt": "build",
+  "question": "verify stayed red after 2 rounds of build. What should build do differently next time?",
+  "updatedAt": "2026-12-07T20:37:43.671Z"
+}

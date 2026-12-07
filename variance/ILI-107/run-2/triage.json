@@ -1,0 +1,28 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts",
+    "services/api/src/routes.ts",
+    "services/api/tests/api.test.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Scope is the API only: GET /api/issues/export.csv. No export button in apps/web is built, even though the ticket's area lists apps/web.",
+    "The export takes the same optional `filter` query parameter as GET /api/issues (a JSON filter string) and uses the same parseFilter and matches code, so the rows are exactly the board's filtered issues.",
+    "An invalid filter gets 400 with { error } as the list route does. The body is CSV only on success.",
+    "Rows come only from context.get(\"member\").workspaceId. A row in another workspace is never read, so it cannot appear (AC-4).",
+    "The assignee column is the member's name, looked up by assignee_id in the same workspace. An issue with no assignee, or an assignee id that is not found, gets an empty cell.",
+    "An empty estimate gets an empty cell. Key, title, state and priority are written as stored, with no translation.",
+    "Escaping follows RFC 4180: a field with a comma, double quote, CR or LF is wrapped in double quotes, and inner double quotes are doubled. Rows end with CRLF, and a UTF-8 BOM is not added.",
+    "The response is 200 with Content-Type text/csv; charset=utf-8 and Content-Disposition: attachment; filename=\"issues.csv\". The filename is a fixed string.",
+    "Route order matters: the /export.csv route must be registered before GET /:id in routes/issues.ts, or Hono matches export.csv as an issue id.",
+    "Formula-injection escaping (a leading =, +, -, @ gets a single quote) is NOT in this ticket. It belongs to follow-up ILI-107r, which is blocked_by ILI-107. Do not build it here.",
+    "The sort order of rows is the order listIssues already returns. No new sort is added.",
+    "The risk tier is medium. The file list is the likely set. services/api/src/csv.ts is a new file; its tier was inferred from the services/** rule in .ai-sdlc/governance.json because the risk command was not allowed in this run. The other five files were checked with bun run risk and are medium.",
+    "No epic: the change is one route plus a small CSV writer, and it ships and tests alone."
+  ]
+}

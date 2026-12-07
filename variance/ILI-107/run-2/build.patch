@@ -1,0 +1,148 @@
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..4627732
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,11 @@
++// A small CSV writer for the issue export. It follows RFC 4180.
++
++export function csvField(value: string | number | null): string {
++  const text = value === null ? "" : String(value);
++  if (!/[",\r\n]/.test(text)) return text;
++  return `"${text.replaceAll('"', '""')}"`;
++}
++
++export function csvText(header: string[], rows: (string | number | null)[][]): string {
++  return [header, ...rows].map((row) => `${row.map(csvField).join(",")}\r\n`).join("");
++}
+diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
+index af9d6a5..716bf5f 100644
+--- a/services/api/src/issues.ts
++++ b/services/api/src/issues.ts
+@@ -79,6 +79,15 @@ export function listIssues(db: Database, workspaceId: string): Issue[] {
+   return rows.map(issueFromRow);
+ }
+ 
++// The names of the people in one workspace, by member id.
++export function memberNames(db: Database, workspaceId: string): Map<string, string> {
++  const rows = db.query("SELECT id, name FROM members WHERE workspace_id = ?").all(workspaceId) as {
++    id: string;
++    name: string;
++  }[];
++  return new Map(rows.map((row) => [row.id, row.name]));
++}
++
+ // Finds an issue by its id or its key, such as ACME-1.
+ export function findIssue(db: Database, workspaceId: string, idOrKey: string): Issue | null {
+   const row = db
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..fdea515 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -2,6 +2,7 @@
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { csvText } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -10,6 +11,7 @@ import {
+   findIssue,
+   listComments,
+   listIssues,
++  memberNames,
+   updateIssue,
+ } from "../issues";
+ import { enqueueEvent } from "../outbox";
+@@ -59,6 +61,28 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const workspaceId = context.get("member").workspaceId;
++    const filter = parsed.filter;
++    const issues = listIssues(db, workspaceId).filter((issue) => !filter || matches(issue, filter));
++    const names = memberNames(db, workspaceId);
++    const rows = issues.map((issue) => [
++      issue.key,
++      issue.title,
++      issue.state,
++      issue.priority,
++      (issue.assigneeId && names.get(issue.assigneeId)) || "",
++      issue.estimate,
++    ]);
++    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
++    return context.body(csvText(header, rows), 200, {
++      "Content-Type": "text/csv; charset=utf-8",
++      "Content-Disposition": 'attachment; filename="issues.csv"',
++    });
++  })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
+index fed3143..ea3777b 100644
+--- a/services/api/tests/api.test.ts
++++ b/services/api/tests/api.test.ts
+@@ -156,6 +156,57 @@ describe("filter", () => {
+   });
+ });
+ 
++async function exportCsv(app: ReturnType<typeof freshApp>["app"], who: string, query = "") {
++  const response = await app.request(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer demo-${who}` },
++  });
++  return { status: response.status, headers: response.headers, text: await response.text() };
++}
++
++describe("csv export", () => {
++  test("AC-1: the header row is first and the assignee is a name", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "POST", "/api/issues", {
++      title: "Named",
++      assigneeId: "bob",
++      estimate: 3,
++    });
++    const result = await exportCsv(app, "alice");
++    expect(result.status).toBe(200);
++    expect(result.headers.get("content-type")).toContain("text/csv");
++    const lines = result.text.split("\r\n");
++    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
++    expect(lines).toContain("ACME-25,Named,backlog,none,Bob Diaz,3");
++  });
++
++  test("AC-2: only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const filter = encodeURIComponent(JSON.stringify({ field: "state", op: "eq", value: "done" }));
++    const listed = (await call(app, "alice", "GET", `/api/issues?filter=${filter}`))
++      .body as Issue[];
++    const result = await exportCsv(app, "alice", `?filter=${filter}`);
++    const rows = result.text.split("\r\n").filter((line) => line !== "");
++    expect(listed.length).toBeGreaterThan(0);
++    expect(rows.length).toBe(listed.length + 1);
++    expect(rows.slice(1).every((row) => row.split(",")[2] === "done")).toBe(true);
++  });
++
++  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "POST", "/api/issues", { title: 'a, "b"\nc' });
++    const result = await exportCsv(app, "alice");
++    expect(result.text).toContain('"a, ""b""\nc"');
++  });
++
++  test("AC-4: issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "carol");
++    const rows = result.text.split("\r\n").filter((line) => line !== "");
++    expect(rows.length).toBe(9);
++    expect(rows.slice(1).every((row) => !row.startsWith("ACME-"))).toBe(true);
++  });
++});
++
+ describe("outbox", () => {
+   test("a change writes one outbox row per workspace webhook", async () => {
+     const { app, db } = freshApp();

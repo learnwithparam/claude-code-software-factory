@@ -1,0 +1,19 @@
+GATE fast-tests FAIL: bun test v1.4.4 (38afee6c8)
+
+tests/scripts/grade-tree.test.ts:
+15 |     const copy = mkdtempSync(join(tmpdir(), "grade-tree-"));
+16 |     try {
+17 |       const files = shell(["git", "ls-files", "-co", "--exclude-standard", "-z"], ROOT).stdout;
+18 |       const list = join(copy, ".files");
+19 |       Bun.write(list, files);
+20 |       shell(["rsync", "-a", "--from0", `--files-from=${list}`, "./", `${copy}/`], ROOT);
+           ^
+error: Executable not found in $PATH: "rsync"
+      at <anonymous> (/home/user/claude-code-software-factory/tests/scripts/grade-tree.test.ts:20:7)
+(fail) a tree at 08 with no reviewer agent fails the grade and names the rule [4.34ms]
+
+ 410 pass
+ 1 fail
+ 945 expect() calls
+Ran 411 tests across 60 files. [110.81s]
+SDLC_GATES status=RED type=feature failed=fast-tests
