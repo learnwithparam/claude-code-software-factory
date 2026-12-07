@@ -1,0 +1,21 @@
+{
+  "ticket": "ILI-102",
+  "type": "bug",
+  "status": "GREEN",
+  "failed": "",
+  "gates": [
+    "test-lock",
+    "fast-tests",
+    "pr-gate",
+    "holdout"
+  ],
+  "script": "verify/bug.sh",
+  "line": "SDLC_GATES status=GREEN type=bug failed=",
+  "base": "f4384182d6ddefba4bd8c5a7bd01eb4ecd100b2c",
+  "head": "1ed2c9037897b8bfd28f1e065dc8f42a3b8db27e",
+  "files": [
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/stale-row.test.ts"
+  ],
+  "at": "2026-12-07T20:33:09.936Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "ILI-102",
+  "type": "bug",
+  "risk": "high",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/two-workers.test.ts"
+  ],
+  "assumptions": [
+    "Claiming a row is made atomic in one step, for example UPDATE ... SET status = 'sending' WHERE id = ? AND status = 'pending' with a check of the changed-row count, or a BEGIN IMMEDIATE transaction around dueRows and markSending. The ticket does not pick one; the builder chooses.",
+    "A worker that crashes after marking a row 'sending' and before 'sent' leaves that row stuck in 'sending'. The ticket does not say whether such rows must be re-queued. This triage assumes AC-2 covers only failed deliveries, not crash recovery, and does not add crash recovery.",
+    "AC-1 is read as: each outbox event is delivered at most once per row claim across all workers. Delivery is at-least-once only if a crash happens mid-send, which the ticket does not cover.",
+    "The existing test in tests/two-workers.test.ts is treated as the AC-1 and AC-2 spec and is not changed. If it passes before the fix, a new test that fails before the fix must be added, as the test rules require.",
+    "The fix stays inside services/sync-worker. The api outbox (services/api/src/outbox.ts) and the webhook signing code are not expected to change."
+  ],
+  "questions": []
+}

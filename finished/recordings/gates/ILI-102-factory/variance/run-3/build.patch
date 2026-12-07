@@ -1,0 +1,33 @@
+diff --git a/services/sync-worker/src/outbox.ts b/services/sync-worker/src/outbox.ts
+index b5bcff1..aa95736 100644
+--- a/services/sync-worker/src/outbox.ts
++++ b/services/sync-worker/src/outbox.ts
+@@ -37,8 +37,12 @@ export function dueRows(db: Database, now: Date): OutboxRow[] {
+   return rows.map(outboxFromRow);
+ }
+ 
+-export function markSending(db: Database, id: string): void {
+-  db.query("UPDATE outbox SET status = 'sending' WHERE id = ?").run(id);
++// Claims a row in one statement. True only for the worker whose update changed the row.
++export function markSending(db: Database, id: string): boolean {
++  const outcome = db
++    .query("UPDATE outbox SET status = 'sending' WHERE id = ? AND status = 'pending'")
++    .run(id);
++  return outcome.changes === 1;
+ }
+ 
+ export function markSent(db: Database, id: string): void {
+diff --git a/services/sync-worker/src/worker.ts b/services/sync-worker/src/worker.ts
+index 1b1c6a2..e7193b5 100644
+--- a/services/sync-worker/src/worker.ts
++++ b/services/sync-worker/src/worker.ts
+@@ -19,7 +19,8 @@ export async function drainOnce(
+ ): Promise<DrainResult> {
+   const result: DrainResult = { sent: 0, failed: 0 };
+   for (const row of dueRows(db, now)) {
+-    markSending(db, row.id);
++    // Another worker claimed this row first: skip it, it is neither sent nor failed here.
++    if (!markSending(db, row.id)) continue;
+     try {
+       await deliver(row);
+       markSent(db, row.id);
