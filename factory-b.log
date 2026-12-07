@@ -1,0 +1,8 @@
+plan-approval: approved
+build      round 1  done
+  SDLC_GATES status=RED type=feature failed=fast-tests
+verify     round 1  red
+build      round 2  done
+  SDLC_GATES status=RED type=feature failed=fast-tests
+verify     round 2  red
+stopped at verify: needs_human (verify RED: gate fast-tests failed (SDLC_GATES status=RED type=feature failed=fast-tests)), see .ai-sdlc/runs/ILI-107/blocker.md
