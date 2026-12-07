@@ -1,0 +1,31 @@
+{
+  "id": "ILI-115",
+  "state": "needs_human",
+  "stage": "spec",
+  "reason": "waiting for plan-approval",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "a1bf9e24-b3a5-46a2-9bb1-a8fc850a50c0",
+      "at": "2026-12-07T22:13:36.441Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "2e239eb3-4e07-4f57-86b6-773dd45de9bb",
+      "at": "2026-12-07T22:14:30.355Z"
+    }
+  ],
+  "approvals": [],
+  "resumeAt": "build",
+  "question": null,
+  "updatedAt": "2026-12-07T22:14:30.355Z"
+}

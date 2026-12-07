@@ -1,0 +1,32 @@
+{
+  "id": "ILI-115",
+  "type": "feature",
+  "risk": "high",
+  "files": [
+    "services/api/src/migrations/002_saved_views.sql",
+    "services/api/src/routes/views.ts",
+    "services/api/src/app.ts",
+    "services/api/src/routes.ts",
+    "packages/schema/src/index.ts",
+    "services/api/tests/api.test.ts",
+    "apps/web/src/components/CommandPalette.tsx",
+    "apps/web/src/App.tsx",
+    "apps/web/src/api.ts",
+    "apps/web/src/pages/Board.tsx"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Risk is high, not medium: there is no views table yet, so the change needs a new migration file in services/api/src/migrations/, and that path is high tier in .ai-sdlc/governance.json. Approvals for high risk: 2.",
+    "Type is feature, not epic. It has two parts (saved views API, Cmd+K palette) but three acceptance lines and one run; it is small enough to ship as one pull request. If a person wants it split, the API part (AC-1) and the palette part (AC-2, AC-3) could each be a child ticket.",
+    "Stored filter format: assumed to be the Filter type from packages/schema (FilterSchema), validated with zod on POST. services/api/src/filter.ts is a separate copy that disagrees with packages/filter on case in contains; the view code should use the schema type, not the copy.",
+    "Required body fields: assumed { name, filter }. Empty or missing name, or an invalid filter, replies 400 with the same { error } shape the other routes use.",
+    "Duplicate names: assumed allowed per member (no uniqueness check, no 409). The ticket does not say.",
+    "Privacy: assumed views are private to the member who saved them. GET /api/views filters by the member id from requireMember. A view is not visible to other members of the workspace, and guests can save views too.",
+    "GET /api/views: assumed to return a plain array, newest first, with no pagination, matching the other list routes that return bare arrays.",
+    "Delete, rename and edit of views are out of scope; the ticket asks only for save and list.",
+    "Palette contents: assumed to list the member's views and the workspace's issues already loaded by the board, filtered client-side by title. No new search endpoint. The ticket does not cap the number of results; assumed a cap of 50 items shown.",
+    "Shortcut: assumed Cmd+K on macOS and Ctrl+K elsewhere, opens and closes the palette, and Escape closes it. Selecting a view applies its filter on the board; selecting an issue opens its page.",
+    "Console errors (AC-3): assumed to mean console errors only, not warnings, checked with the e2e browser run at 1440 and 375 px widths. Layout must work at 375 px with a 16px side gutter per the web rules.",
+    "Holdout: the ticket names holdout/ILI-115/. That folder is not read in this triage; it is only run with bun run holdout."
+  ]
+}
