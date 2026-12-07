@@ -9,9 +9,15 @@ import type { Issue, IssueState, Member } from "../schema";
 
 type BoardData = { issues: Issue[]; members: Member[] };
 
-async function loadBoard(): Promise<BoardData> {
-  const [issues, members] = await Promise.all([fetchIssues(), fetchMembers()]);
+async function loadBoard(filter: string | null): Promise<BoardData> {
+  const [issues, members] = await Promise.all([fetchIssues(filter), fetchMembers()]);
   return { issues, members };
+}
+
+// A saved view opens the board as #/board?filter=<json>.
+function filterInAddress(): string | null {
+  const query = window.location.hash.split("?")[1] ?? "";
+  return new URLSearchParams(query).get("filter");
 }
 
 function byPriorityThenKey(left: Issue, right: Issue): number {
@@ -21,7 +27,8 @@ function byPriorityThenKey(left: Issue, right: Issue): number {
 }
 
 export function Board() {
-  const { state } = useLoad(loadBoard, "board");
+  const filter = filterInAddress();
+  const { state } = useLoad(() => loadBoard(filter), `board:${filter ?? ""}`);
   if (state.status === "loading") return <p className="status">Loading the board…</p>;
   if (state.status === "failed") {
     return (

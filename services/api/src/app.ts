@@ -7,6 +7,7 @@ import { requestLogger } from "./logger";
 import { cycleRoutes } from "./routes/cycles";
 import { issueRoutes } from "./routes/issues";
 import { searchRoutes } from "./routes/search";
+import { viewRoutes } from "./routes/views";
 import { webhookRoutes } from "./routes/webhooks";
 import { workspaceRoutes } from "./routes/workspaces";
 
@@ -33,6 +34,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
     .route("/api/issues", issueRoutes)
     .route("/api/cycles", cycleRoutes)
     .route("/api/search", searchRoutes)
+    .route("/api/views", viewRoutes)
     .route("/api/webhooks", webhookRoutes);
 }
 

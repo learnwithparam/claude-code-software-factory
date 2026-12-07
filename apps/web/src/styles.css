@@ -723,3 +723,57 @@ button:disabled {
     align-items: flex-start;
   }
 }
+
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+  background: rgb(0 0 0 / 40%);
+}
+
+.palette {
+  width: 100%;
+  max-width: 560px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.palette-input {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.palette-head {
+  margin: 12px 0 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.palette-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette .palette-list a {
+  display: block;
+  padding: 6px 8px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-small);
+}
+
+.palette .palette-list a:hover,
+.palette .palette-list a:focus-visible {
+  background: var(--accent-soft);
+}

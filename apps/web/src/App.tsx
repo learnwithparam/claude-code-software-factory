@@ -1,6 +1,6 @@
 // The frame around every page: the side bar with the workspace and the links,
 // and the page the address points at.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { fetchViewer, type Viewer } from "./api";
 import { goTo, useLoad, useRoute } from "./hooks";
 import { Board } from "./pages/Board";
@@ -8,6 +8,7 @@ import { IssuePage } from "./pages/IssuePage";
 import { Settings } from "./pages/Settings";
 import { SignIn } from "./pages/SignIn";
 import { Avatar } from "./parts/Avatar";
+import { CommandPalette } from "./parts/CommandPalette";
 import { type Match, ROUTES } from "./routes";
 import { forgetToken, savedToken } from "./session";
 
@@ -31,8 +32,19 @@ export function App() {
 function Shell({ route, token }: { route: Match; token: string }) {
   const { state } = useLoad(fetchViewer, token);
   const viewer: Viewer | null = state.status === "ready" ? state.data : null;
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="shell">
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       <a className="skip" href="#main">
         Skip to content
       </a>

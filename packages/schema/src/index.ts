@@ -108,6 +108,19 @@ export const FilterSchema: z.ZodType<Filter> = z.lazy(() =>
   ]),
 );
 
+// A saved view: a named filter that one member keeps for themselves.
+export const NewView = z.object({
+  name: z.string().trim().min(1).max(80),
+  filter: FilterSchema,
+});
+
+export const View = z.object({
+  id: z.string(),
+  name: z.string(),
+  filter: FilterSchema,
+  createdAt: z.string(),
+});
+
 // The factory's run states. The board groups runs by these.
 export const RunState = z.enum([
   "queued",
@@ -131,3 +144,5 @@ export type Webhook = z.infer<typeof Webhook>;
 export type OutboxRow = z.infer<typeof OutboxRow>;
 export type Notification = z.infer<typeof Notification>;
 export type RunState = z.infer<typeof RunState>;
+export type NewView = z.infer<typeof NewView>;
+export type View = z.infer<typeof View>;

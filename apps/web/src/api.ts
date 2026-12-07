@@ -1,6 +1,6 @@
 // Every call to the api goes through here. It adds the token and turns an error
 // reply into an ApiError with the api's own plain words.
-import type { Comment, Issue, IssueWithComments, Member, Workspace } from "./schema";
+import type { Comment, Issue, IssueWithComments, Member, View, Workspace } from "./schema";
 import { savedToken } from "./session";
 
 export class ApiError extends Error {
@@ -56,8 +56,14 @@ export async function fetchMembers(): Promise<Member[]> {
   return listFrom<Member>(await call("/members"), "members");
 }
 
-export async function fetchIssues(): Promise<Issue[]> {
-  return listFrom<Issue>(await call("/issues"), "issues");
+// A filter is the JSON text of a saved view's filter. The api applies it.
+export async function fetchIssues(filter?: string | null): Promise<Issue[]> {
+  const query = filter ? `?filter=${encodeURIComponent(filter)}` : "";
+  return listFrom<Issue>(await call(`/issues${query}`), "issues");
+}
+
+export async function fetchViews(): Promise<View[]> {
+  return listFrom<View>(await call("/views"), "views");
 }
 
 export async function fetchIssue(id: string): Promise<IssueWithComments> {

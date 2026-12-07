@@ -1,6 +1,15 @@
 // Request and response shapes for each api route, and a small typed client for scripts
 // and tests that call the api over HTTP.
-import type { Comment, Cycle, Issue, Member, Webhook, Workspace } from "@ilinear/schema";
+import type {
+  Comment,
+  Cycle,
+  Issue,
+  Member,
+  NewView,
+  View,
+  Webhook,
+  Workspace,
+} from "@ilinear/schema";
 
 type IssueInput = Partial<Pick<Issue, "title" | "description" | "state" | "priority">>;
 
@@ -16,6 +25,8 @@ export type ApiRoutes = {
   "POST /api/issues/:id/comments": { query: never; body: { text: string }; response: Comment };
   "GET /api/cycles": { query: never; body: never; response: Cycle[] };
   "GET /api/webhooks": { query: never; body: never; response: Webhook[] };
+  "GET /api/views": { query: never; body: never; response: View[] };
+  "POST /api/views": { query: never; body: NewView; response: View };
 };
 
 type RouteName = keyof ApiRoutes;

@@ -2,8 +2,10 @@
 // ships to the browser.
 export type {
   Comment,
+  Filter,
   Issue,
   Member,
+  View,
   Workspace,
 } from "../../../packages/schema/src/index.ts";
 
