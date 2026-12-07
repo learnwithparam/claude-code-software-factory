@@ -16,7 +16,8 @@ export function boardPage(columns: readonly string[], files: readonly string[]):
 <a class="skip" href="#main">Skip to content</a>
 <div class="shell">
   <aside class="side" aria-label="Factory">
-    <a class="brand" href="/" data-link><span class="mark" aria-hidden="true"></span>Factory</a>
+    <a class="brand" href="/" data-link>
+      <span class="mark" aria-hidden="true">KF</span>KaaS factory</a>
     <nav class="nav" aria-label="Views">
       <a href="/" data-link data-nav="board">Board</a>
       <a href="/inbox" data-link data-nav="inbox">
@@ -86,8 +87,9 @@ button { cursor: pointer; }
 .side { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; min-height: 0; }
 .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px;
   font-weight: 650; font-size: 14px; letter-spacing: -.01em; }
-.mark { width: 20px; height: 20px; border-radius: 5px; background: var(--fg);
-  box-shadow: inset 0 0 0 5px var(--fg), inset 0 0 0 10px var(--accent); }
+.mark { display: inline-grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 6px; background: var(--fg); color: var(--accent);
+  font-size: 10.5px; font-weight: 750; letter-spacing: -.02em; }
 .nav, .lanes { display: flex; flex-direction: column; gap: 1px; }
 .nav a, .lanes a { display: flex; align-items: center; gap: 8px; padding: 6px 10px;
   border-radius: 6px; color: var(--soft); font-weight: 500; }
@@ -131,10 +133,15 @@ button { cursor: pointer; }
 .column.gate h2 .human { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--fg);
   background: var(--accent); border: 1px solid var(--accent-edge); border-radius: 4px;
   padding: 0 6px; }
-.rail { flex: 0 0 40px; align-self: stretch; max-height: 360px; border-radius: 10px;
-  border: 1px dashed var(--line); display: flex; flex-direction: column; align-items: center;
-  gap: 8px; padding: 12px 0; color: var(--faint); }
-.rail span { writing-mode: vertical-rl; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.empty-stages { flex: 0 0 196px; padding: 6px; border-radius: 10px;
+  border: 1px solid var(--line-soft); background: var(--frame); }
+.empty-stages h2 { padding: 6px 6px 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.empty-stages ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.empty-stages li { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px;
+  font-size: 12.5px; color: var(--soft); }
+.empty-stages li + li { border-top: 1px solid var(--line-soft); }
+.empty-stages li:target { background: var(--card); color: var(--fg); }
+.empty-stages .n { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .dot.c-triage, .dot.c-verifying { background: var(--info); }
 .dot.c-building { background: var(--fg); }
@@ -342,9 +349,10 @@ ol.time time { display: block; color: var(--faint); font-size: 11.5px; }
   .meter { margin: 4px 0 0; width: 100%; }
   .meter div { flex: 1; padding: 5px 10px; }
   .toggle { margin-left: auto; }
-  .board { padding: 4px 14px 20px; scroll-snap-type: x mandatory; overflow-x: auto; }
+  .board { padding: 4px 14px 20px; scroll-snap-type: x mandatory; scroll-padding-inline: 14px;
+    overflow-x: auto; }
   .column { flex-basis: 84vw; scroll-snap-align: start; }
-  .rail { display: none; }
+  .empty-stages { flex: 0 0 84vw; scroll-snap-align: start; }
   .inbox { padding: 4px 14px 24px; }
   .bar { padding: 0 12px; }
   .crumbs .mid { display: none; }

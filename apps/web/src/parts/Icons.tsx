@@ -55,3 +55,27 @@ export function PriorityIcon({ priority }: { priority: Priority }) {
     </svg>
   );
 }
+
+// Line icons for the side bar and small controls. Each one sits next to its own words,
+// so screen readers skip it.
+const LINE_PATHS = {
+  board: "M2.5 3.5h3v9h-3zM6.5 3.5h3v6h-3zM10.5 3.5h3v4h-3z",
+  settings:
+    "M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8zM8 1.8v1.6M8 12.6v1.6" +
+    "M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M1.8 8h1.6M12.6 8h1.6" +
+    "M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1",
+  signOut: "M9.5 3H12.5V13H9.5M6.5 5.5L4 8l2.5 2.5M4 8h6.5",
+  chevron: "M6 4l4 4-4 4",
+  lock: "M4.5 7.5h7v5.5h-7zM6 7.5V5.5a2 2 0 0 1 4 0v2",
+  calendar: "M3 4.5h10v8.5H3zM3 7h10M5.5 3v2.5M10.5 3v2.5",
+} as const;
+
+export type LineName = keyof typeof LINE_PATHS;
+
+export function LineIcon({ name }: { name: LineName }) {
+  return (
+    <svg className="line-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={LINE_PATHS[name]} />
+    </svg>
+  );
+}

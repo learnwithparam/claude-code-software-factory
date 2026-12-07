@@ -209,15 +209,12 @@ function drawBoard() {
   const board = document.getElementById("board");
   board.replaceChildren();
   const shown = state.mine ? state.runs.filter((run) => WAITING.includes(run.column)) : state.runs;
+  const empty = [];
   for (const column of COLUMNS) {
     const runs = shown.filter((run) => run.column === column);
     const gate = WAITING.includes(column);
     if (runs.length === 0) {
-      const rail = make("section", "rail");
-      rail.id = slug(column);
-      rail.setAttribute("aria-label", column + ", no runs");
-      rail.append(make("span", "dot c-" + slug(column)), make("span", "", column + "  0"));
-      board.append(rail);
+      empty.push(column);
       continue;
     }
     const section = make("section", gate ? "column gate" : "column");
@@ -231,12 +228,30 @@ function drawBoard() {
     for (const run of runs) section.append(card(run));
     board.append(section);
   }
+  if (empty.length > 0) board.append(emptyStages(empty));
   if (shown.length === 0) {
     const calm = make("div", "calm");
     calm.append(make("b", "", state.mine ? "Nothing waits for you" : "No runs yet"));
     calm.append(state.mine ? "Every run is working or done." : "Start one with bun run factory.");
     board.replaceChildren(calm);
   }
+}
+
+// Stages with no runs sit together in one quiet list at the end, so full lanes stay side by side.
+function emptyStages(columns) {
+  const section = make("section", "empty-stages");
+  section.setAttribute("aria-labelledby", "empty-stages-head");
+  const heading = make("h2", "", "Empty stages");
+  heading.id = "empty-stages-head";
+  const list = make("ul");
+  for (const column of columns) {
+    const row = make("li");
+    row.id = slug(column);
+    row.append(make("span", "dot c-" + slug(column)), column, make("span", "n", "0"));
+    list.append(row);
+  }
+  section.append(heading, list);
+  return section;
 }
 
 function drawInbox() {

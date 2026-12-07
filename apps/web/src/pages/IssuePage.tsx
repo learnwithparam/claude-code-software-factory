@@ -12,7 +12,7 @@ import {
 import { handleFailure, useLoad } from "../hooks";
 import { PRIORITIES, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
-import { PriorityIcon, StateIcon } from "../parts/Icons";
+import { LineIcon, PriorityIcon, StateIcon } from "../parts/Icons";
 import type { IssueState, IssueWithComments, Member, Priority } from "../schema";
 
 type IssueData = { issue: IssueWithComments; members: Member[] };
@@ -66,11 +66,15 @@ export function IssuePage({ id }: { id: string }) {
       <article className="issue-main">
         <p className="breadcrumb">
           <a href="#/board">Board</a>
-          <span aria-hidden="true"> / </span>
+          <LineIcon name="chevron" />
           <span className="issue-key">{issue.key}</span>
         </p>
         <h1 className="issue-title">{issue.title}</h1>
-        <p className="issue-description">{issue.description || "No description yet."}</p>
+        {issue.description ? (
+          <p className="issue-description">{issue.description}</p>
+        ) : (
+          <p className="issue-description muted">This issue has no description.</p>
+        )}
         <Comments issue={issue} names={names} onAdd={comment} />
       </article>
       <IssueFields issue={issue} names={names} notice={notice} onChange={change} />
@@ -146,6 +150,16 @@ function IssueFields({ issue, names, notice, onChange }: FieldsProps) {
           </span>
         </div>
       )}
+      <div className="field-group">
+        <div className="field">
+          <span className="field-name">Opened</span>
+          <span className="field-value">{longDate(issue.createdAt)}</span>
+        </div>
+        <div className="field">
+          <span className="field-name">Updated</span>
+          <span className="field-value">{longDate(issue.updatedAt)}</span>
+        </div>
+      </div>
       <p className="save-notice" role="status">
         {notice}
       </p>
@@ -176,8 +190,13 @@ function Comments({ issue, names, onAdd }: CommentsProps) {
   return (
     <section className="comments" aria-labelledby="comments-heading">
       <h2 id="comments-heading">Comments</h2>
-      {issue.comments.length === 0 && <p className="muted">No comments yet.</p>}
       <ol className="comment-list">
+        <li className="event">
+          <span className="event-dot" aria-hidden="true" />
+          <p>
+            {issue.key} opened <time dateTime={issue.createdAt}>{shortDate(issue.createdAt)}</time>
+          </p>
+        </li>
         {issue.comments.map((comment) => (
           <li key={comment.id} className="comment">
             <Avatar name={names.get(comment.authorId) ?? null} decorative />
@@ -192,13 +211,14 @@ function Comments({ issue, names, onAdd }: CommentsProps) {
         ))}
       </ol>
       <form className="comment-form" onSubmit={submit}>
-        <label htmlFor="new-comment" className="field-name">
+        <label htmlFor="new-comment" className="visually-hidden">
           Add a comment
         </label>
         <textarea
           id="new-comment"
           value={draft}
           rows={3}
+          placeholder="Leave a comment"
           onChange={(event) => setDraft(event.target.value)}
         />
         {failure && (
@@ -206,9 +226,11 @@ function Comments({ issue, names, onAdd }: CommentsProps) {
             Could not add the comment: {failure}
           </p>
         )}
-        <button type="submit" className="primary" disabled={!draft.trim()}>
-          Add comment
-        </button>
+        <div className="comment-actions">
+          <button type="submit" className="primary" disabled={!draft.trim()}>
+            Add comment
+          </button>
+        </div>
       </form>
     </section>
   );
@@ -218,4 +240,10 @@ function shortDate(stamp: string): string {
   const date = new Date(stamp);
   if (Number.isNaN(date.getTime())) return stamp;
   return date.toLocaleDateString("en", { day: "numeric", month: "short" });
+}
+
+function longDate(stamp: string): string {
+  const date = new Date(stamp);
+  if (Number.isNaN(date.getTime())) return stamp;
+  return date.toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
 }
