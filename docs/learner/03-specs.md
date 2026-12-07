@@ -68,7 +68,7 @@ Answer as the product owner. Keep your answers, then ask Claude to build the spe
 
 ```prompt
 Specs in this repo must be checkable by a machine, so the factory can reject a weak spec before any code is written. Build a spec check.
-1. Add factory/spec.ts with checkSpec(spec, acs) that returns a list of problems. A spec needs ## Acceptance, ## Non-goals and ## Assumptions sections. Every AC id the ticket lists must appear on an acceptance line that names its test as 'Test: <path>.test.ts'. Name each problem plainly, for example 'AC-2 names no test'. Reuse testsFromSpec from factory/pr-body.ts and parseTicket from factory/config.ts.
+1. Add factory/spec.ts with checkSpec(spec, acs) that returns a list of problems. A spec needs ## Acceptance, ## Non-goals and ## Assumptions sections. Every AC id the ticket lists must appear on an acceptance line that names its test as 'Test: <path>.test.ts', or '.spec.ts' for a browser test. Name each problem plainly, for example 'AC-2 names no test'. Reuse testsFromSpec from factory/pr-body.ts and parseTicket from factory/config.ts.
 2. Add factory/check-spec.ts as a command: bun run check-spec <spec file> [ticket file]. If no ticket is given, take the id from the run folder name. Print each problem and exit 1, or print 'check-spec: ok' and exit 0.
 3. In factory/run.ts, right after the spec stage writes spec.md, run checkSpec against the ticket. If it finds a problem, park the run with that problem.
 4. Add fixtures/specs/broken-spec.md: a spec for ILI-105 where AC-2 names no test.

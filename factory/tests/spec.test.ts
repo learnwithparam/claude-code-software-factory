@@ -39,9 +39,17 @@ describe("checkSpec", () => {
     expect(checkSpec(SPEC, [...ACS, "AC-3"])).toEqual(["AC-3 has no acceptance line"]);
   });
 
-  test("a test that is not a .test.ts path is named", () => {
+  test("a test that is not a .test.ts or .spec.ts path is named", () => {
     const spec = withSecondLine("AC-2: Hidden. Test: by hand");
-    expect(checkSpec(spec, ACS)).toEqual(['AC-2 names "by hand", which is not a .test.ts path']);
+    expect(checkSpec(spec, ACS)).toEqual([
+      'AC-2 names "by hand", which is not a .test.ts or .spec.ts path',
+    ]);
+  });
+
+  test("a Playwright spec under e2e counts as a test", () => {
+    expect(checkSpec(withSecondLine("AC-2: Hidden. Test: e2e/specs/palette.spec.ts"), ACS)).toEqual(
+      [],
+    );
   });
 
   test("a test named outside the Acceptance section does not count", () => {

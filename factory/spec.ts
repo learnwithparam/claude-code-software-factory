@@ -1,6 +1,6 @@
 // The spec check: a machine reads spec.md and names every reason it is too weak to build from.
 // A spec needs Acceptance, Non-goals and Assumptions sections, and each AC the ticket lists needs
-// an acceptance line that names its test as "Test: <path>.test.ts". Empty means it passes.
+// an acceptance line that names its test as "Test: <path>.test.ts", or <path>.spec.ts for a browser test. Empty means it passes.
 import { sectionLines, testsFromSpec } from "./pr-body";
 
 export const SPEC_SECTIONS = ["Acceptance", "Non-goals", "Assumptions"] as const;
@@ -20,8 +20,8 @@ function criterionProblem(
   if (!lines.some((line) => named.test(line))) return `${criterion} has no acceptance line`;
   const test = tests.get(criterion);
   if (!test) return `${criterion} names no test`;
-  if (!/^\S+\.test\.ts$/.test(test)) {
-    return `${criterion} names "${test}", which is not a .test.ts path`;
+  if (!/^\S+\.(test|spec)\.ts$/.test(test)) {
+    return `${criterion} names "${test}", which is not a .test.ts or .spec.ts path`;
   }
   return null;
 }
