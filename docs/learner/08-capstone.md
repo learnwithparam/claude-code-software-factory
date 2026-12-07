@@ -81,6 +81,15 @@ If a stage parks, read the `blocker.md` it names. Then leave a hint and run it a
 The ILI-107 run parked at build. Read .ai-sdlc/runs/ILI-107/blocker.md and the last transcript in that folder. Tell me in two lines what failed and what hint would help. Do not change any code.
 ```
 
+### Two-minute review
+
+Before you save it, review the pull request the way the gates taught you. Open the [ILI-107 pull request body](../../finished/recordings/ILI-107/pr-body.md) from the recorded run.
+
+1. Each acceptance check names a test that passed.
+2. Open only the hot spot files.
+3. The evidence line names the commit the gates saw.
+4. Merge, or send it back with one line on why.
+
 When it reaches `draft_pr`, save it so anyone can replay it.
 
 ```bash

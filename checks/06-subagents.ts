@@ -201,8 +201,9 @@ export const rules: Rule[] = [
     test: (dir) => {
       const include = read(dir, ".worktreeinclude");
       if (include === null) return false;
-      const lines = include.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
-      const safe = lines.every((line) => !line.includes(".env"));
+      const isListed = (line: string) => line.trim() !== "" && !line.startsWith("#");
+      const listed = include.split("\n").filter(isListed);
+      const safe = listed.every((line) => !line.includes(".env"));
       const builder = agent(dir, "builder")?.body ?? "";
       const steps = builder.split(/\n1\. /)[1] ?? "";
       return safe && steps.startsWith("Run `bun install");

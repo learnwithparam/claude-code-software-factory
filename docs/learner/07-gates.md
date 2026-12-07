@@ -53,8 +53,10 @@ flowchart LR
 Each part follows the official Claude Code hooks guide.
 
 - **A Stop hook runs when Claude is about to finish.** If it exits with code 2, Claude does not stop. The text it prints on stderr goes back to Claude as the reason.
-- **A Stop hook needs a way out.** The input says `stop_hook_active` when Claude is already working again because of a stop hook. The gate counts its blocks and lets go after 3, with a `blocker.md` for a human. Claude Code has its own limit too.
-- **The hidden tests stay out of the Stop hook.** Whatever the hook prints reaches Claude. The hidden tests run only in `verify/`, and only their last line comes back.
+- **A Stop hook needs a way out.** The input says `stop_hook_active` when Claude is already working again because of a stop hook. The gate counts its blocks and lets go after 3, with a `blocker.md` for a human. Claude Code has its own limit too: after eight blocks in a row it ends the turn.
+- **The hidden tests stay out of the Stop hook.** When the hook exits 2, what it prints on stderr reaches Claude. The hidden tests run only in `verify/`, and only their last line comes back.
+- **A hook can do more than block.** A PreToolUse hook can also answer with JSON: `allow` skips the prompt and `ask` shows it. Our gates only ever block.
+- **The factory keeps work small.** It starts no new run while 3 factory pull requests are open. Offline, it counts the runs here that wait at a draft PR. With `requireFreshBase`, the build stage never starts on a base that moved. It stops with `base is stale: main moved, run git pull --rebase`.
 - **One file says which gates run.** `gates.json` is the only list. The verify scripts read it, so a bug and a dependency bump can get different gates.
 
 ## Build it
@@ -78,10 +80,25 @@ Add tests with small fixture repos: an edited old test, a deleted old test, a pl
 Make a Stop hook in .claude/hooks/stop-gate.ts and add it under hooks.Stop in .claude/settings.json. It runs bun test. If the tests fail, it exits 2 and prints why on stderr, with the last lines of the failure. It counts its blocks per session and starts again when stop_hook_active is false. After 3 blocks in a row it writes blocker.md and exits 0. It never runs the hidden tests. Add tests for each of these.
 ```
 
-Now start a fresh session, so the new hook loads, and fix the ticket under the gates.
+Now start a fresh session, so the fix starts with a clean context, and fix the ticket under the gates.
 
 ```prompt
 Fix ILI-102 (see backlog/ILI-102.md). First add a test that fails today. Never change a test that is already there. Commit with the ticket id. The Stop gate runs the fast tests each time you stop, so stop only when you think they pass.
+```
+
+### Two-minute review
+
+The gates say done. A human still says merge. Open the [ILI-102 pull request body](../../finished/recordings/ILI-102/pr-body.md) from a real factory run, and give it two minutes.
+
+1. Read the table of acceptance checks. Each row names a test and its result. A row with no test is a no.
+2. Read the hot spots. Open only those files.
+3. Read the evidence line. It names the commit the gates saw. If the branch moved since, verify again.
+4. Merge, or send it back with one line on why.
+
+Let Claude help, but ask it for proof, not praise.
+
+```prompt
+Read .ai-sdlc/runs/ILI-102/pr-body.md and .ai-sdlc/runs/ILI-102/change.diff. List the hot spot files. For each one, say in one line what could go wrong. Skip style, because Biome owns it. For each claim, show the command you ran and its output.
 ```
 
 ## Prove it
@@ -106,7 +123,7 @@ The middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. Th
 
 ## Stuck points
 
-- **The Stop gate never runs.** Hooks load when a session starts. Start a new one. In a run with `claude -p`, project settings must load, so do not pass `--bare`.
+- **The Stop gate never runs.** Claude Code picks up hook changes while it runs. If the gate still does not fire after a few seconds, start a new session. In a run with `claude -p`, project settings must load, so do not pass `--bare`.
 - **Claude stops but the gate said no.** It blocked 3 times and let go. Open the `blocker.md` it names and read the failure.
 - **`failed=test-lock` on a fix you like.** The fix changed an old test. Ask Claude to put the old test back and add a new one instead.
 - **`failed=pr-gate` names an import.** A file in `apps/web` or `packages` reaches into `services`. Move the shared part to `packages/schema`.
