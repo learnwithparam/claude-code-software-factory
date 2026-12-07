@@ -52,6 +52,8 @@ Each lesson ends at a git tag. Check out the tag to jump to its finished state. 
 | [Deterministic Verification Gates](docs/learner/07-gates.md) | `checkpoint/07-gates` | Let code decide when a ticket is done, with a verify script per change type, a lock on old tests and a Stop gate | `bun run verify 07` |
 | [Capstone Sprint from Issue to PR](docs/learner/08-capstone.md) | `checkpoint/08-capstone` | Run one ticket through every stage, with a human plan approval, to a draft pull request with proof | `bun run verify 08` |
 
+To see one ticket go from issue to pull request before you start, read [the walkthrough](docs/walkthrough.md).
+
 ## Start here
 
 ```bash

@@ -41,3 +41,18 @@ test("every quoted block on the learner pages is in the run it names", () => {
   );
   expect(problems).toEqual([]);
 });
+
+// The walkthrough follows ILI-107 from issue to PR, one saved handoff file per step.
+const HANDOFFS = ["triage.json", "spec.md", "build.md", "evidence.json", "review.md", "pr-body.md"];
+
+test("the walkthrough quotes every ILI-107 handoff file from the saved run", () => {
+  const path = join(ROOT, "docs/walkthrough.md");
+  expect(existsSync(path)).toBe(true);
+  const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+  const sources = [...text.matchAll(QUOTE)].map((match) => match[1] ?? "");
+  const missing = HANDOFFS.filter(
+    (name) => !sources.includes(`finished/recordings/ILI-107/${name}`),
+  );
+  expect(missing).toEqual([]);
+  expect(quoteProblems("walkthrough.md", text, ROOT)).toEqual([]);
+});
