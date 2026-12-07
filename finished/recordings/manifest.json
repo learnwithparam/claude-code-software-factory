@@ -1073,5 +1073,180 @@
     "file": "subagents/ILI-104/variance/run-3/spec.md",
     "sha256": "206d2b6c88c15dcb2f48d92770af1360990784156e7328efec1ded55d19e766d",
     "savedAt": "2026-12-07T22:13:47.663Z"
+  },
+  {
+    "file": "gates/ILI-115/audit.jsonl",
+    "sha256": "6c91bf0a1057916590e15f9ee01fba403e2d21b986a738ffe9109b8428c0f4ed",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/build.jsonl",
+    "sha256": "8a2b6986054d94fa183e21f81cf07cb55dec4c4c70957a5d3813a9ba14e0b46c",
+    "claudeCodeVersion": "2.1.339",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/build.md",
+    "sha256": "9d529be854b6bbb83083210a96f3acc9eb0e15411fb09f9f8df938fe755867a8",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/build.patch",
+    "sha256": "c66617a5f0e02a2cd395f58e737ae38be13d3d16b4a42bf14c8bf733effea50d",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/change.diff",
+    "sha256": "2d4d9370da229123b93729bbcfad0486f016f16c11225b1367eb912e7745741a",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/evidence.json",
+    "sha256": "9d52b9d66b50e4a654318c63858cf97b867fe57ec29cc1405b461708a018bac9",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/full.diff",
+    "sha256": "7ee819c940744237ee64eea3ad097f2ec5e496ff99474c837e303d07be39bf67",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/hints.md",
+    "sha256": "e9f60f95314bb50504ff72e0e9b34e2371e3bf63c266cd285acf6809a5b733d2",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/instructions.jsonl",
+    "sha256": "49e1bfdba32e31838d82ff9a8378763553d8150b4111a3ada8bfa00dd8ed61be",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/judge.json",
+    "sha256": "83bdbb65e9f0a1ebd047a7a08f4a80915f63927ff641fe51ca2a4cf48349fa00",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/pr-body.md",
+    "sha256": "7f775fd0de68837fee1e14bca9b08b2474487cbc14a71bbb051b47300b2d101b",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/pr-command.txt",
+    "sha256": "65d1c706a8133c9d40791873a6e68378ab8be68da67bdb552901bfbc1be3faef",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/review.jsonl",
+    "sha256": "b7f73744bc984b51481e6e5c238897f16ab06a336f8f8db2eac7b28826262b67",
+    "claudeCodeVersion": "2.1.339",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/review.md",
+    "sha256": "a9264495079d08343758f23c2433a9bb4e27e8a43fd68fb882c4ca825004a07c",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/build.md",
+    "sha256": "9d529be854b6bbb83083210a96f3acc9eb0e15411fb09f9f8df938fe755867a8",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/evidence.json",
+    "sha256": "c0bb76fa789698adee800a944c9a17bcc5bf98cb9534755c0422505bd47b2277",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/review.md",
+    "sha256": "a9264495079d08343758f23c2433a9bb4e27e8a43fd68fb882c4ca825004a07c",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/spec.md",
+    "sha256": "e12cd8f8ea324775ebd9d6fca595738463e5da4177488f254486b6de275a0e54",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/triage.json",
+    "sha256": "3bbaed9730d15eb7b21b4cc56673baa4a2267f7fbacdb7430632daaa0c0aa9ff",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round1/verify.log",
+    "sha256": "4ec3b3f98daf35adb959ef003310e0a9aa060c4322076ddf89742ef8e8fb7674",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round2/build.jsonl",
+    "sha256": "5815b22b5479e1628aa586001f0398a2bfa09919289be4425a81405e7625ea0a",
+    "claudeCodeVersion": "2.1.339",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round2/build.md",
+    "sha256": "d4dfab01abd3327a848793c74417be7ea2f940afcce1b699bd8a2f5db9679624",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round2/build.patch",
+    "sha256": "ebe2244482a93805a18d1d43d570c4f76c0b5dc60c98e8081ca1408f9d541b40",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round2/evidence.json",
+    "sha256": "3083448dfbc34965a8a58f6888028bc55e94dd2dafdd73cb6563a4fe1c6e684a",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round2/verify.log",
+    "sha256": "83c1cd26a012cd0a2d7088739478ae705b486cc163f02de42b09856c2d62db52",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round3/evidence.json",
+    "sha256": "9d52b9d66b50e4a654318c63858cf97b867fe57ec29cc1405b461708a018bac9",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/round3/verify.log",
+    "sha256": "8373771ccde21ae2e98638203e6370f45380731a07d27ff9913b552ea7279306",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/spec.jsonl",
+    "sha256": "3f87210a9e19f13d808849850fbb634480d272663de84b9ec2d65277af5f21e5",
+    "claudeCodeVersion": "2.1.339",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/spec.md",
+    "sha256": "e12cd8f8ea324775ebd9d6fca595738463e5da4177488f254486b6de275a0e54",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/state.json",
+    "sha256": "101a24f49b0aebc8a9692b6e10e5cd94a2ad145370477c61c6b9ef1c4979a731",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/ticket.md",
+    "sha256": "aa2cf3985d591eaba9eb55ef5973299840301da52fc545ede3e0a2a9e6b59da6",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/triage.json",
+    "sha256": "3bbaed9730d15eb7b21b4cc56673baa4a2267f7fbacdb7430632daaa0c0aa9ff",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/triage.jsonl",
+    "sha256": "671af8207cbbfd3f17e11e39d34129f05dde215d32481349f5aeb90c7fe82ac7",
+    "claudeCodeVersion": "2.1.339",
+    "savedAt": "2026-12-07T22:58:55.614Z"
+  },
+  {
+    "file": "gates/ILI-115/verify.log",
+    "sha256": "8373771ccde21ae2e98638203e6370f45380731a07d27ff9913b552ea7279306",
+    "savedAt": "2026-12-07T22:58:55.614Z"
   }
 ]

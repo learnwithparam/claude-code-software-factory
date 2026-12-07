@@ -1,13 +1,16 @@
 // Checkpoint 07, Deterministic Verification Gates: a verify script per change type, a test lock,
 // import walls checked by Biome, a Stop gate, and ILI-102 fixed under them with a real run saved.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkRunFolder } from "../factory/check-pr-body";
-import { checkRecording } from "../factory/recordings";
+import { readVerdict } from "../factory/judge";
+import { checkRecording, hashListed, readManifest } from "../factory/recordings";
 import { has, holdoutPasses, type Rule, read, readJson, runMainTest } from "./lib/rule";
 import { events, hookExits } from "./lib/transcript";
 
 const RUN = "gates/ILI-102";
 const FACTORY_RUN = "gates/ILI-102-factory";
+const UI_RUN = "gates/ILI-115";
 const STAGES = ["triage", "spec", "build", "review"];
 const TYPES = ["security", "bug", "feature", "dependency", "port"];
 
@@ -20,6 +23,20 @@ export const stopGateBlockedThenPassed = (stream: string) => {
   const blocked = exits.indexOf(2);
   return blocked >= 0 && exits.slice(blocked + 1).includes(0);
 };
+
+// The ILI-115 run's judge.json is a real, hashed fast-model reply, and its score reached the
+// PR body under the advisory heading. The judge never changes the run's outcome.
+export function uiJudgeRecorded(recordings: string): boolean {
+  if (!checkRecording(recordings, `${UI_RUN}/build.jsonl`).ok) return false;
+  const judgeFile = `${UI_RUN}/judge.json`;
+  if (hashListed(recordings, judgeFile, readManifest(recordings))) return false;
+  const saved = readFileSync(join(recordings, judgeFile), "utf8");
+  const read = readVerdict(saved);
+  const models = Object.keys((JSON.parse(saved) as { modelUsage?: object }).modelUsage ?? {});
+  if (!read.ok || !models.some((model) => model.includes("haiku"))) return false;
+  const body = readFileSync(join(recordings, UI_RUN, "pr-body.md"), "utf8");
+  return body.includes(`## UI judge (advisory)\n\nScore ${read.verdict.score}/10.`);
+}
 
 export const rules: Rule[] = [
   {
@@ -86,6 +103,12 @@ export const rules: Rule[] = [
       return real && checkRunFolder(join(recordings, FACTORY_RUN), dir).length === 0;
     },
     tryNext: "Run bun run factory ILI-102, approve the plan, then save the run folder",
+  },
+  {
+    says: "the saved ILI-115 factory run has a real UI judge verdict in its PR body",
+    kind: "behavioral",
+    test: (dir) => uiJudgeRecorded(join(dir, "finished/recordings")),
+    tryNext: "Run bun run factory ILI-115, approve the plan, then save the run folder",
   },
 ];
 

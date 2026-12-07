@@ -175,7 +175,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The open PR limit holds online: three open factory PRs refuse a fourth run | Deterministic Verification Gates | `factory/tests/wip.test.ts::online, three open factory PRs refuse a fourth run` | built |
 | The open PR limit holds offline: three local runs at a draft PR refuse a fourth | Deterministic Verification Gates | `factory/tests/wip.test.ts::offline, three open runs refuse a fourth` | built |
 | The build stage never starts on a stale base | Deterministic Verification Gates | `factory/tests/wip.test.ts::the build stage refuses a stale base and parks with a rebase question` | built |
-| The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |
+| The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 factory run has a real UI judge verdict in its PR body` | built |
+| A web change gets an advisory UI judge section in its PR body | Deterministic Verification Gates | `factory/tests/judge.test.ts::a web change gets judge.json and an advisory section in pr-body.md` | built |
 | The 07 page has the two-minute review drill on a saved PR body | Deterministic Verification Gates | `tests/docs/review-drill.test.ts::the gates page teaches a two-minute review on a saved PR body` | built |
 | The 08 page has the same review drill on its own PR body | Capstone Sprint from Issue to PR | `tests/docs/review-drill.test.ts::the capstone page teaches the same review on its own PR body` | built |
 | A stage prompt names the ticket file once | Capstone Sprint from Issue to PR | `factory/tests/executors.test.ts::triage, whose input is the ticket, is told to start from the ticket once` | built |

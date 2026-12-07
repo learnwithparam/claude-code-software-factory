@@ -1,0 +1,1 @@
+gh pr create --draft --label factory --title "ILI-115: Saved views and a Cmd+K command palette" --body-file /Users/param/learn/learnwithparam/lwp-repos/claude-code-software-factory/.worktrees/b8-resume/.ai-sdlc/runs/ILI-115/pr-body.md
