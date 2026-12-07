@@ -11,6 +11,7 @@ import {
   lastReply,
   type StageRequest,
   savesReply,
+  stageEnv,
   stagePrompt,
   stageTools,
 } from "../executors";
@@ -109,4 +110,11 @@ test("the prompt comes after --, so --allowedTools never swallows it", () => {
   expect(marker).toBeGreaterThan(argv.indexOf("--allowedTools"));
   expect(argv[marker + 1]).toBe(stagePrompt(request("triage")));
   expect(marker).toBe(argv.length - 2);
+});
+
+test("each claude -p child is told the ticket type, so the guard can lock old tests", () => {
+  const build = request("build");
+  expect(stageEnv(build).SDLC_CHANGE_TYPE).toBe("");
+  writeFileSync(join(build.runDir, "triage.json"), JSON.stringify({ id: "ILI-102", type: "bug" }));
+  expect(stageEnv(build).SDLC_CHANGE_TYPE).toBe("bug");
 });

@@ -131,7 +131,21 @@ function newText(input: Record<string, unknown>): string {
   return parts.map(text).join("\n");
 }
 
-export function decide(governance: Governance, call: ToolCall): Block | null {
+// The test lock: on a bug or security ticket, a test that is already in git is the spec. Claude
+// may add new tests, but an edit to an old one could make a wrong fix pass.
+const LOCKED_TYPES = ["bug", "security"];
+const TEST_FILE = ["**/*.test.ts", "**/*.spec.ts", "**/tests/**"];
+
+export type TestLock = { changeType: string; tracked: (path: string) => boolean };
+
+function checkTestLock(lock: TestLock | undefined, path: string): Block | null {
+  if (!lock || !LOCKED_TYPES.includes(lock.changeType)) return null;
+  if (!matches(TEST_FILE, path) || !lock.tracked(path)) return null;
+  const reason = `a ${lock.changeType} ticket may add tests, not change one that exists`;
+  return { rule: "test-lock", reason, target: path };
+}
+
+export function decide(governance: Governance, call: ToolCall, lock?: TestLock): Block | null {
   const input = call.tool_input;
   if (call.tool_name === "Bash") return checkBash(governance, text(input.command));
   const path = repoPath(call, input.file_path ?? input.notebook_path ?? input.path);
@@ -144,6 +158,8 @@ export function decide(governance: Governance, call: ToolCall): Block | null {
     if (hidden) return hiddenBlock(hidden, pattern);
   }
   if (!writes) return null;
+  const locked = checkTestLock(lock, path);
+  if (locked) return locked;
   const content = newText(input);
   const secret = findSecret(content);
   if (secret) return { rule: "secret", reason: `the new text holds ${secret}`, target: path };
@@ -170,7 +186,10 @@ function main() {
   const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const call = readCall();
   const governance = JSON.parse(readFileSync(join(root, ".ai-sdlc", "governance.json"), "utf8"));
-  const block = decide(governance, call);
+  const tracked = (path: string) =>
+    Bun.spawnSync(["git", "ls-files", "--error-unmatch", path], { cwd: root }).exitCode === 0;
+  const lock = { changeType: process.env.SDLC_CHANGE_TYPE ?? "", tracked };
+  const block = decide(governance, call, lock);
   if (!block) process.exit(0);
   const file = auditFile(root);
   if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });

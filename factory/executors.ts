@@ -138,6 +138,28 @@ export function savePatch(request: StageRequest, before: string): void {
   writeFileSync(file, patch);
 }
 
+// The ticket's type from triage.json in the run folder, or "" before triage has run.
+export function changeType(runDir: string): string {
+  try {
+    const triage = JSON.parse(readFileSync(join(runDir, "triage.json"), "utf8"));
+    return typeof triage.type === "string" ? triage.type : "";
+  } catch {
+    return "";
+  }
+}
+
+// What each claude -p child gets on top of this process's env. The guard reads these names.
+export function stageEnv(request: StageRequest): Record<string, string> {
+  return {
+    // biome-ignore-start lint/style/useNamingConvention: the factory's hooks read these names.
+    FACTORY_STAGE: request.stage.id,
+    FACTORY_RUN_DIR: request.runDir,
+    FACTORY_TICKET: request.ticketId,
+    SDLC_CHANGE_TYPE: changeType(request.runDir),
+    // biome-ignore-end lint/style/useNamingConvention: the hook variables end here.
+  };
+}
+
 export const liveExecutor: StageExecutor = async (request) => {
   const before = headSha(request.workDir);
   mkdirSync(dirname(request.transcriptFile), { recursive: true });
@@ -146,14 +168,7 @@ export const liveExecutor: StageExecutor = async (request) => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    env: {
-      ...process.env,
-      // biome-ignore-start lint/style/useNamingConvention: the factory's hooks read these names.
-      FACTORY_STAGE: request.stage.id,
-      FACTORY_RUN_DIR: request.runDir,
-      FACTORY_TICKET: request.ticketId,
-      // biome-ignore-end lint/style/useNamingConvention: the hook variables end here.
-    },
+    env: { ...process.env, ...stageEnv(request) },
   });
   const transcript = await new Response(claude.stdout).text();
   await claude.exited;

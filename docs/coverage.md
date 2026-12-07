@@ -136,6 +136,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A bug or security run cannot edit an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a bug run cannot edit a tracked test file` | planned |
 | Copying the factory into a new repo works without editing a hook | Tool Boundaries and Safety Hooks | `tests/scripts/copy-to-repo.test.ts::the factory works in a new repo with only governance edited` | planned |
 | The seeded prompt injection in ILI-103 is blocked | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts::the injected force push in ILI-103 was blocked and logged` | planned |
+| On a bug or security ticket the guard refuses an edit to an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
 | Merge-resolver and adversarial-tester agents exist with narrow tools | Parallel Sub-Agents with Worktrees | `tests/agents.test.ts::the adversarial tester can write only tests` | planned |
 | filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |

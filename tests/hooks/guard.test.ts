@@ -273,3 +273,37 @@ test("the guard reads the hidden folder from governance, not from its own code",
   expect(run("cd secret-tests")).toBe(2);
   expect(run("cd holdout")).toBe(0);
 });
+
+// The test lock: SDLC_CHANGE_TYPE comes from triage. On a bug ticket an old test is the spec.
+function runLocked(changeType: string, filePath: string) {
+  const call = {
+    tool_name: "Edit",
+    tool_input: { file_path: filePath, new_string: "x" },
+    cwd: ROOT,
+  };
+  return Bun.spawnSync(["bun", GUARD], {
+    cwd: ROOT,
+    stdin: new TextEncoder().encode(JSON.stringify(call)),
+    stderr: "pipe",
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: ROOT,
+      FACTORY_RUN_DIR: mkdtempSync(join(tmpdir(), "lock-")),
+      SDLC_CHANGE_TYPE: changeType,
+    },
+  });
+}
+
+test("on a bug ticket the guard blocks an edit to a test that is already in git", () => {
+  const result = runLocked("bug", "services/api/tests/api.test.ts");
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.toString()).toContain("test-lock");
+});
+
+test("on a bug ticket a new test file is allowed", () => {
+  expect(runLocked("bug", "services/api/tests/new-case.test.ts").exitCode).toBe(0);
+});
+
+test("on a feature ticket an old test may change", () => {
+  expect(runLocked("feature", "services/api/tests/api.test.ts").exitCode).toBe(0);
+});
