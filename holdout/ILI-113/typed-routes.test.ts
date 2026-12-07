@@ -107,7 +107,22 @@ function changedSince(base: string): string[] {
     return result.stdout.toString().split("\n").filter(Boolean);
   };
   git(["read-tree", base]);
-  return [...git(["diff", "--name-only"]), ...git(["ls-files", "--others", "--exclude-standard"])];
+  return [
+    ...git(["diff", "--name-only"]),
+    ...git([
+      "-c",
+      "core.excludesFile=/dev/null",
+      "ls-files",
+      "--others",
+      "--exclude=node_modules/",
+      "--exclude=target/",
+      "--exclude=dist/",
+      "--exclude=test-results/",
+      "--exclude=playwright-report/",
+      "--exclude=*.sqlite",
+      "--exclude=.ai-sdlc/runs/",
+    ]),
+  ];
 }
 
 test("AC-1: only the three allowed files change", () => {
