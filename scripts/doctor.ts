@@ -39,6 +39,15 @@ async function canLoad(names: string[]): Promise<boolean> {
 const gitVersion = versionOf(["git", "--version"]);
 const cargoVersion = versionOf(["cargo", "--version"]);
 
+// A shallow or cloud clone often arrives without tags. The walk, the grade-tree step and
+// several tests read the checkpoint tags, so they fail for no clear reason without them.
+function checkpointTags(): number {
+  const listed = Bun.spawnSync(["git", "tag", "--list", "checkpoint/*"], { stdout: "pipe" });
+  if (listed.exitCode !== 0) return 0;
+  return listed.stdout.toString().split("\n").filter(Boolean).length;
+}
+const tagCount = gitVersion === null ? 0 : checkpointTags();
+
 const CRATE = "crates/ilinear-engine/Cargo.toml";
 const required: Line[] = [
   {
@@ -50,6 +59,11 @@ const required: Line[] = [
     ok: gitVersion !== null,
     says: `git ${gitVersion ?? "not found"}`,
     fix: "install git from git-scm.com",
+  },
+  {
+    ok: tagCount > 0,
+    says: `${tagCount} checkpoint tags`,
+    fix: "fetch them: git fetch --tags --force origin",
   },
   {
     ok: await canLoad(["hono", "zod"]),

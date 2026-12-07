@@ -22,14 +22,19 @@ function pathWith(tools: string[]): string {
   return folder;
 }
 
-function doctor(tools: string[], flags: string[] = [], extra: Record<string, string> = {}) {
+function doctor(
+  tools: string[],
+  flags: string[] = [],
+  extra: Record<string, string> = {},
+  cwd = ROOT,
+) {
   const env: Record<string, string> = {
     HOME: process.env.HOME ?? "",
     PATH: pathWith(tools),
     ...extra,
   };
-  const result = Bun.spawnSync([process.execPath, "scripts/doctor.ts", ...flags], {
-    cwd: ROOT,
+  const result = Bun.spawnSync([process.execPath, join(ROOT, "scripts/doctor.ts"), ...flags], {
+    cwd,
     env,
   });
   return { code: result.exitCode, output: result.stdout.toString() };
@@ -58,4 +63,14 @@ test("a key in the shell is an info line that never says unset", () => {
 test("the tested-on comment names the version the code checks", () => {
   const config = readFileSync(join(ROOT, "config/claude-code.ts"), "utf8");
   expect(config).toContain(`tested on (${MIN_CLAUDE_CODE},`);
+});
+
+test("a clone with no checkpoint tags is a FAIL line that says how to fetch them", () => {
+  const clone = mkdtempSync(join(tmpdir(), "doctor-clone-"));
+  folders.push(clone);
+  Bun.spawnSync(["git", "init", "-q", clone]);
+  const result = doctor(["git", "cargo"], ["--ci"], {}, clone);
+  expect(result.output).toContain("FAIL  0 checkpoint tags");
+  expect(result.output).toContain("git fetch --tags --force origin");
+  expect(result.code).toBe(1);
 });
