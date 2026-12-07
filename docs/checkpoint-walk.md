@@ -12,9 +12,9 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 | checkpoint/05-boundaries | 124e1486f648 | 2026-12-06 | 7/7 | 6/7 | spec | NO |
 | checkpoint/06-subagents | da1e1d20ed06 | 2026-12-07 | 6/6 | 6/6 | verify | NO |
 | checkpoint/07-gates | 6c54d88043f2 | 2026-12-07 | 6/6 | 6/6 | triage | yes |
-| checkpoint/08-capstone | 21aafc5eef43 | 2026-12-07 | 5/6 | 5/6 | draft_pr | NO |
+| checkpoint/08-capstone | 21aafc5eef43 | 2026-12-07 | 6/6 | 6/6 | draft_pr | yes |
 
-4/9 tags hold, rule by rule
+5/9 tags hold, rule by rule
 
 ## Each rule
 
@@ -100,4 +100,4 @@ Written by `bun run walk --write`. For each tag, every rule of its lesson must f
 - behavioral, before FAIL, at PASS: bun run factory ILI-107 --replay reaches draft_pr
 - behavioral, before FAIL, at PASS: the replay's verify is GREEN with pr-gate and holdout, and its PR body passes its check
 - presence, before FAIL, at PASS: the reviewer read the change itself and ended with a verdict
-- behavioral, before ERROR, at ERROR: the replay's run folder passes the assignment check, and so does the sample
+- behavioral, before FAIL, at PASS: the replay's run folder passes the assignment check, and so does the sample
