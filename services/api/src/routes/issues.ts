@@ -84,12 +84,20 @@ export const issueRoutes = new Hono<AppEnv>()
     const now = context.get("now")();
     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
     if (!issue) return context.json({ error: "issue not found" }, 404);
+    const { version, ...changes } = context.req.valid("json");
     const updated = db.transaction(() => {
-      const saved = updateIssue(db, issue, context.req.valid("json"), now);
+      const saved = updateIssue(db, issue, changes, version, now);
+      if (!saved) return null;
       const event = { type: "issue.updated" as const, workspaceId: member.workspaceId };
       enqueueEvent(db, { ...event, data: saved }, now);
       return saved;
     })();
+    if (!updated) {
+      return context.json(
+        { error: "someone else changed this issue first; load it again and retry" },
+        409,
+      );
+    }
     return context.json(updated, 200);
   })
   .post("/:id/comments", jsonBody(NewComment), (context) => {
