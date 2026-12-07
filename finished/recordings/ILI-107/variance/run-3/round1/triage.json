@@ -1,0 +1,23 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts",
+    "services/api/tests/api.test.ts"
+  ],
+  "assumptions": [
+    "The export takes the same ?filter= JSON as GET /api/issues. The board itself has no saved filter; it groups issues by state column, so the api filter is the only 'filter' to match.",
+    "The route is GET /api/issues/export.csv and is registered before GET /:id in routes/issues.ts, so the '/:id' handler does not capture 'export.csv'.",
+    "The assignee column is the member's name, looked up from the members table in the same workspace. An unassigned issue gets an empty cell.",
+    "An empty estimate gets an empty cell. Header-only CSV when no issues match.",
+    "Escaping follows RFC 4180: a field with a comma, double quote, CR or LF is wrapped in double quotes, and inner quotes are doubled.",
+    "Bad filter JSON returns the existing 400 JSON error, not CSV, because CLAUDE.md says every error is JSON.",
+    "Response uses Content-Type text/csv; charset=utf-8 and Content-Disposition: attachment. No BOM. Rows keep the list order (by issue number).",
+    "Cells are not guarded against spreadsheet formula injection (a title starting with =, +, - or @). The ticket does not ask for it, so it is left out of scope and noted for a person to decide.",
+    "The web board download button is not in scope. The ticket names apps/web only as an area; a link would be a separate small change, so it is not listed in files.",
+    "Only the workspace of context.get('member') is read. Issues from another workspace are never queried, which covers AC-4."
+  ]
+}

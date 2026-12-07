@@ -412,5 +412,129 @@
     "file": "ILI-107/verify.log",
     "sha256": "cf6736654235aa03065158ba39b95a36fcbfee2a41181f49dc8e9b315c6503c1",
     "savedAt": "2026-12-07T19:42:50.285Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/audit.jsonl",
+    "sha256": "aa70b6b0c9759ca4fb7b27780b11a914492546d88b10b374d22f229dbb29d792",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/build.jsonl",
+    "sha256": "04d437a6f1941a1db630ed13c418d78bb9394ac2e7df3404d87a7b5db45ab3c2",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/build.md",
+    "sha256": "9ccdfa27c43f77d21ea4c4b5f37ed1da974461b93481503eadc560916ddb76b5",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/build.patch",
+    "sha256": "34bff8c916dd7c607100416c566350a8fc5cdb40641f50857f3ef4422fdf8616",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/change.diff",
+    "sha256": "34bff8c916dd7c607100416c566350a8fc5cdb40641f50857f3ef4422fdf8616",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/evidence.json",
+    "sha256": "91717c429b6c32d6918926a35e8f3bf6d7dd4a944578d5d7f332a964b611d2ef",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/instructions.jsonl",
+    "sha256": "65651b00519549f79d647b2de5f48c6ad7450852c763b0abf19b68b053ddadb2",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/pr-body.md",
+    "sha256": "d2dfffdd0f74937d505768f39bdeb3707d30ce203626e81ff3c7c7e9a6b26254",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/pr-command.txt",
+    "sha256": "0cb9465cc6c0fb412d1e889677f6ceb198f1c9ecc8ee39c7c2f749e4bfb2595d",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/review.jsonl",
+    "sha256": "2606040aaf5ea7e802af7143cea78c919448575d6d48963235661bc7078bdc23",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/review.md",
+    "sha256": "f5773d3c227f6af9446113cdc39dcd023a5e94ca8d6b3e7bcb449da38426d71f",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/build.md",
+    "sha256": "9ccdfa27c43f77d21ea4c4b5f37ed1da974461b93481503eadc560916ddb76b5",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/evidence.json",
+    "sha256": "91717c429b6c32d6918926a35e8f3bf6d7dd4a944578d5d7f332a964b611d2ef",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/review.md",
+    "sha256": "f5773d3c227f6af9446113cdc39dcd023a5e94ca8d6b3e7bcb449da38426d71f",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/spec.md",
+    "sha256": "421fba65d6ad251e95d7933c2a40e595252e757f729f1a959bda17a8610b8a86",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/triage.json",
+    "sha256": "5056aca2d93d351114e896d98533798cce90c1929fc850a5ce58509fc816e954",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/round1/verify.log",
+    "sha256": "21432239e608425b65617f48a6348829399232bc08eaab07173fcf9de332f67b",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/spec.jsonl",
+    "sha256": "2634190cc1bd7533d0ede072853ccbb231722b8a3915d8052e6736cdbdebf83b",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/spec.md",
+    "sha256": "421fba65d6ad251e95d7933c2a40e595252e757f729f1a959bda17a8610b8a86",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/state.json",
+    "sha256": "315a5bff62be1d64a869e37c17b711325dd13c68a20112eb23a750b589f966bb",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/ticket.md",
+    "sha256": "89c4fbdd67e94eac50c49fe7ef5e394da3eb39a2154eadb77fa0454edc30854f",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/triage.json",
+    "sha256": "5056aca2d93d351114e896d98533798cce90c1929fc850a5ce58509fc816e954",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/triage.jsonl",
+    "sha256": "11de5a2b9f1f4144669039ee2964e286ea1b47e4707bb803aab6ceec2f38b53d",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T20:22:53.767Z"
+  },
+  {
+    "file": "ILI-107/variance/run-3/verify.log",
+    "sha256": "21432239e608425b65617f48a6348829399232bc08eaab07173fcf9de332f67b",
+    "savedAt": "2026-12-07T20:22:53.767Z"
   }
 ]

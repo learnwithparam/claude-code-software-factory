@@ -1,0 +1,1 @@
+gh pr create --draft --label factory --title "ILI-107: Export filtered issues to CSV" --body-file /home/user/claude-code-software-factory/.ai-sdlc/runs/ILI-107/pr-body.md
