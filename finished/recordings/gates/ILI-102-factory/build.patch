@@ -1,0 +1,45 @@
+diff --git a/services/sync-worker/CLAUDE.md b/services/sync-worker/CLAUDE.md
+index 105d7c1..7ba3fe0 100644
+--- a/services/sync-worker/CLAUDE.md
++++ b/services/sync-worker/CLAUDE.md
+@@ -17,6 +17,7 @@ bun services/sync-worker/src/main.ts    # ILINEAR_DB picks the file, POLL_MS the
+ 
+ ## Rules
+ 
++- A worker claims a row with one conditional update (`markSending` returns false if another worker got it). It skips a row it did not claim.
+ - A row goes from pending to sending to sent. A failed send goes back to pending with a later time.
+ - A send times out after a few seconds. The reason is saved in last_error.
+ - Sign with `sign` and send `canonicalize` from `services/api/src/webhooks/canonical.ts`.
+diff --git a/services/sync-worker/src/outbox.ts b/services/sync-worker/src/outbox.ts
+index b5bcff1..8d9aab3 100644
+--- a/services/sync-worker/src/outbox.ts
++++ b/services/sync-worker/src/outbox.ts
+@@ -37,8 +37,12 @@ export function dueRows(db: Database, now: Date): OutboxRow[] {
+   return rows.map(outboxFromRow);
+ }
+ 
+-export function markSending(db: Database, id: string): void {
+-  db.query("UPDATE outbox SET status = 'sending' WHERE id = ?").run(id);
++// Claim a row in one step. Only the worker that changes the row gets true.
++export function markSending(db: Database, id: string): boolean {
++  const result = db
++    .query("UPDATE outbox SET status = 'sending' WHERE id = ? AND status = 'pending'")
++    .run(id);
++  return result.changes === 1;
+ }
+ 
+ export function markSent(db: Database, id: string): void {
+diff --git a/services/sync-worker/src/worker.ts b/services/sync-worker/src/worker.ts
+index 1b1c6a2..64b1be2 100644
+--- a/services/sync-worker/src/worker.ts
++++ b/services/sync-worker/src/worker.ts
+@@ -19,7 +19,8 @@ export async function drainOnce(
+ ): Promise<DrainResult> {
+   const result: DrainResult = { sent: 0, failed: 0 };
+   for (const row of dueRows(db, now)) {
+-    markSending(db, row.id);
++    // Another worker claimed this row first, so leave it to them.
++    if (!markSending(db, row.id)) continue;
+     try {
+       await deliver(row);
+       markSent(db, row.id);

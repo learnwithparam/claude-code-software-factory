@@ -166,7 +166,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::with no import rule, project references still stop web importing the api` | built |
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
 | The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
-| A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | planned |
+| A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | built |
 | ILI-116 goes stale when ILI-115 merges, and a conflict parks for a human | Deterministic Verification Gates | `factory/tests/stale.test.ts::ILI-116 goes stale when ILI-115 merges, and its conflict parks for a human` | built |
 | A hand rebase is verified again before the merge approval | Deterministic Verification Gates | `factory/tests/stale.test.ts::a hand rebase is verified again before approval, and its lint slip is caught` | built |
 | The merge approval is pinned to the head the gates saw | Deterministic Verification Gates | `factory/tests/stale.test.ts::once the slip is fixed, ILI-116 is approved at the head the gates saw` | built |

@@ -1,0 +1,22 @@
+{
+  "measures": {
+    "build_rounds": 2,
+    "verify_rounds": 2,
+    "review_rounds": 2,
+    "agent_stage_sessions": 4,
+    "turns_all_stages": 55,
+    "files_changed": 4,
+    "pr_body_check_pass": 1
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_ids": [
+      "264fedc1-295f-48af-9350-152a0c36f5ab",
+      "b0a2686b-277b-4e8e-8be7-c5a1494fff61",
+      "0b53458e-d27c-435d-911d-a8060f018e32",
+      "a5b0a1de-9067-4a25-bfe0-96e03f7fe5bb"
+    ]
+  },
+  "commit": "c19389c38f901c85358f7dbe257ec37702b27c18",
+  "note": "Live bun run factory ILI-102 --offline --approve plan, in a clone of c19389c with services/sync-worker reset to its 06 code. Build round 1 swapped the strict claimRow for a weaker markSending; the gates were GREEN, but the reviewer gave VERDICT: blocking (a stale row list lets a second worker send a retried row early) and asked for a test. Build round 2 restored the attempts and due-time guards and added stale-claim.test.ts; verify GREEN again; review clean; pr reached draft_pr. bun factory/check-pr-body.ts on the saved folder: PASS. Saved to finished/recordings/gates/ILI-102-factory."
+}

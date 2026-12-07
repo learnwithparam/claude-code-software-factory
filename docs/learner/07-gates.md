@@ -88,12 +88,14 @@ Fix ILI-102 (see backlog/ILI-102.md). First add a test that fails today. Never c
 
 ### Two-minute review
 
-The gates say done. A human still says merge. Open the [ILI-102 pull request body](../../finished/recordings/ILI-102/pr-body.md) from a real factory run, and give it two minutes.
+The gates say done. A human still says merge. Open the [ILI-102 pull request body](../../finished/recordings/gates/ILI-102-factory/pr-body.md) from a real factory run, and give it two minutes.
 
 1. Read the table of acceptance checks. Each row names a test and its result. A row with no test is a no.
 2. Read the hot spots. Open only those files.
 3. Read the evidence line. It names the commit the gates saw. If the branch moved since, verify again.
 4. Merge, or send it back with one line on why.
+
+In that run, the gates said GREEN on the first build. The reviewer still said no. Its note is in [round1/review.md](../../finished/recordings/gates/ILI-102-factory/round1/review.md). A worker holding an old list of rows could send a retried row again, too early. No test covered that, so no gate could see it. The second build added that test and fixed the code.
 
 Let Claude help, but ask it for proof, not praise.
 
@@ -143,6 +145,7 @@ The middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. Th
 - The bug verify script said RED with `failed=fast-tests` on the test commit, and GREEN after the fix.
 - The Stop gate ran 2 times. It blocked 1 time, when Claude tried to stop with a failing test. Claude fixed the code, and the gate let it stop. <!-- run: 07-gates-guided.json#measures/stop_gate_runs #measures/stop_gate_blocks -->
 - 2 calls were still denied. Claude used Read and moved on. <!-- run: 07-gates-guided.json#measures/permission_denials -->
+- The factory run on the same ticket was GREEN on its first build, and the first review still said blocking. It took 2 build rounds and 4 fresh sessions to reach a draft PR. <!-- run: 07-gates-factory.json#measures/build_rounds #measures/agent_stage_sessions -->
 
 ## Where to go next
 

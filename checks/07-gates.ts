@@ -1,11 +1,14 @@
 // Checkpoint 07, Deterministic Verification Gates: a verify script per change type, a test lock,
 // import walls checked by Biome, a Stop gate, and ILI-102 fixed under them with a real run saved.
 import { join } from "node:path";
+import { checkRunFolder } from "../factory/check-pr-body";
 import { checkRecording } from "../factory/recordings";
 import { has, holdoutPasses, type Rule, read, readJson, runMainTest } from "./lib/rule";
 import { events, hookExits } from "./lib/transcript";
 
 const RUN = "gates/ILI-102";
+const FACTORY_RUN = "gates/ILI-102-factory";
+const STAGES = ["triage", "spec", "build", "review"];
 const TYPES = ["security", "bug", "feature", "dependency", "port"];
 
 type Gates = { types?: Record<string, { script?: string; gates?: string[] }> };
@@ -71,6 +74,18 @@ export const rules: Rule[] = [
     },
     tryNext:
       "Run the guided prompt with --include-hook-events until the Stop gate blocks, then save it",
+  },
+  {
+    says: "the saved ILI-102 factory run's PR body passes its check",
+    kind: "behavioral",
+    test: (dir) => {
+      const recordings = join(dir, "finished/recordings");
+      const real = STAGES.every(
+        (stage) => checkRecording(recordings, `${FACTORY_RUN}/${stage}.jsonl`).ok,
+      );
+      return real && checkRunFolder(join(recordings, FACTORY_RUN), dir).length === 0;
+    },
+    tryNext: "Run bun run factory ILI-102, approve the plan, then save the run folder",
   },
 ];
 
