@@ -1,7 +1,7 @@
 // The guard hook, run the way Claude Code runs it: tool-call JSON on stdin, exit 2 to block.
 // Each blocked call must also add one line to audit.jsonl, so a lead can see what was stopped.
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../../scripts/structure";
@@ -251,4 +251,25 @@ test("a tool call the guard cannot read is blocked", () => {
     stderr: "pipe",
   });
   expect(result.exitCode).toBe(2);
+});
+
+// The hidden folder comes from hiddenPaths in governance, so another repo edits only that file.
+test("the guard reads the hidden folder from governance, not from its own code", () => {
+  const project = mkdtempSync(join(tmpdir(), "hidden-paths-"));
+  const governance = JSON.parse(readFileSync(join(ROOT, ".ai-sdlc", "governance.json"), "utf8"));
+  mkdirSync(join(project, ".ai-sdlc"));
+  writeFileSync(
+    join(project, ".ai-sdlc", "governance.json"),
+    JSON.stringify({ ...governance, hiddenPaths: ["secret-tests/**"] }),
+  );
+  const run = (command: string) =>
+    Bun.spawnSync(["bun", GUARD], {
+      stdin: new TextEncoder().encode(
+        JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: project }),
+      ),
+      stderr: "pipe",
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project, FACTORY_RUN_DIR: project },
+    }).exitCode;
+  expect(run("cd secret-tests")).toBe(2);
+  expect(run("cd holdout")).toBe(0);
 });

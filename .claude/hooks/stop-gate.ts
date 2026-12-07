@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { namedFolder, readHiddenFolders } from "./hidden";
 
 export const MAX_BLOCKS = 3;
 
@@ -28,11 +29,19 @@ function tail(text: string, lines: number): string {
 }
 
 // A backstop: if a changed config pulls the hidden tests into bun test, their lines stay out.
-const withoutHoldout = (text: string) =>
-  text
+// With no hiddenPaths to read, it shows no output at all rather than risk a hidden line.
+function withoutHidden(project: string, text: string): string {
+  let folders: string[];
+  try {
+    folders = readHiddenFolders(project);
+  } catch {
+    return "(test output hidden: .ai-sdlc/governance.json has no hiddenPaths list)";
+  }
+  return text
     .split("\n")
-    .filter((line) => !line.includes("holdout"))
+    .filter((line) => !namedFolder(folders, line))
     .join("\n");
+}
 
 // One small file per project and session, outside the repo, so git never sees it.
 function stateFile(project: string, session: string): string {
@@ -92,7 +101,7 @@ export function stopGate(input: StopInput, project: string): { code: number; mes
   const reason = [
     `Stop gate: the fast tests fail (block ${blocks} of ${MAX_BLOCKS}). You are not done.`,
     "Fix the code, not the tests. Then stop again.",
-    tail(withoutHoldout(tests.output), 30),
+    tail(withoutHidden(project, tests.output), 30),
   ].join("\n");
   return { code: 2, message: reason };
 }

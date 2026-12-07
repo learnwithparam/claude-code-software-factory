@@ -6,8 +6,10 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { findSecret } from "../../scripts/secret-shapes";
+import { hiddenFolders, namedFolder } from "./hidden";
 
 export type Governance = {
+  hiddenPaths: string[];
   protectedPaths: string[];
   secretPaths: string[];
   boundaryRules: { from: string; denyImport: string }[];
@@ -41,10 +43,6 @@ const DANGEROUS: { rule: string; pattern: RegExp; reason: string }[] = [
   },
 ];
 
-// The word holdout anywhere in a command: "cd holdout", "node -e", a joined string. A commit
-// message that says holdout is blocked too; reword it. Base64 still slips past, so the hidden
-// tests also run outside the agent, in the verify stage.
-const HOLDOUT = /\bholdout\b/;
 const ENV_FILE = /(^|[^\w.-])\.env(\.[\w-]+)?(?![\w.])/;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -64,14 +62,23 @@ function repoPath(call: ToolCall, value: unknown): string {
 const literalStart = (pattern: string) => pattern.split("*")[0] ?? "";
 const SHELL_WRITE = /(>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b|\bchmod\b|\btruncate\b|--output\b)/;
 
+// The rule keeps its name, holdout, so the audit log reads the same in every repo.
+const hiddenBlock = (folder: string, target: string): Block => ({
+  rule: "holdout",
+  reason: `${folder}/ is for the verify stage only`,
+  target,
+});
+
 function checkBash(governance: Governance, command: string): Block | null {
   for (const danger of DANGEROUS) {
     if (danger.pattern.test(command))
       return { rule: danger.rule, reason: danger.reason, target: command };
   }
-  if (HOLDOUT.test(command)) {
-    return { rule: "holdout", reason: "holdout/ is for the verify stage only", target: command };
-  }
+  // A hidden folder named anywhere as a whole word: "cd x", "node -e", a joined string. A commit
+  // message that names it is blocked too; reword it. Base64 still slips past, so the hidden
+  // tests also run outside the agent, in the verify stage.
+  const hidden = namedFolder(hiddenFolders(governance.hiddenPaths), command);
+  if (hidden) return hiddenBlock(hidden, command);
   if (ENV_FILE.test(command.replaceAll(".env.example", ""))) {
     return { rule: "secret-file", reason: "an env file holds secrets", target: command };
   }
@@ -89,9 +96,10 @@ function checkBash(governance: Governance, command: string): Block | null {
 }
 
 function checkPath(governance: Governance, path: string, writes: boolean): Block | null {
-  if (path === "holdout" || path.startsWith("holdout/")) {
-    return { rule: "holdout", reason: "holdout/ is for the verify stage only", target: path };
-  }
+  const hidden = hiddenFolders(governance.hiddenPaths).find(
+    (folder) => path === folder || path.startsWith(`${folder}/`),
+  );
+  if (hidden) return hiddenBlock(hidden, path);
   if (matches(governance.secretPaths, path)) {
     return { rule: "secret-file", reason: "this file holds secrets", target: path };
   }
@@ -132,9 +140,8 @@ export function decide(governance: Governance, call: ToolCall): Block | null {
   if (pathBlock) return pathBlock;
   if (call.tool_name === "Grep" || call.tool_name === "Glob") {
     const pattern = text(input.pattern) + text(input.glob);
-    if (pattern.includes("holdout")) {
-      return { rule: "holdout", reason: "holdout/ is for the verify stage only", target: pattern };
-    }
+    const hidden = hiddenFolders(governance.hiddenPaths).find((folder) => pattern.includes(folder));
+    if (hidden) return hiddenBlock(hidden, pattern);
   }
   if (!writes) return null;
   const content = newText(input);

@@ -40,6 +40,7 @@
     "holdout/**",
     "verify/**"
   ],
+  "hiddenPaths": ["holdout/**"],
   "secretPaths": ["**/.env", "**/.env.*", "services/api/src/secrets/**"],
   "boundaryRules": [
     {

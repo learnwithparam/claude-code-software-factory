@@ -49,13 +49,14 @@ const rules: Rule[] = [
     tryNext: "Run bun test ./tests/hooks/guard.test.ts and read the first case that fails",
   },
   {
-    says: "the guard reads its paths from governance.json and names no app folder itself",
-    kind: "presence",
+    says: "the hooks read every path from governance.json, hiddenPaths too, and name no folder",
+    kind: "behavioral",
     test: (dir) => {
-      const guard = read(dir, GUARD);
-      return guard.includes("governance.json") && !/["'`](apps|services|packages)\//.test(guard);
+      const hidden = readJson<{ hiddenPaths?: string[] }>(dir, ".ai-sdlc/governance.json");
+      if (!hidden?.hiddenPaths?.length) return false;
+      return runMainTest(dir, "tests/hooks/no-app-paths.test.ts", 1);
     },
-    tryNext: "Move any folder the guard names into boundaryRules or protectedPaths in governance",
+    tryNext: "Move any folder a hook names into hiddenPaths, boundaryRules or protectedPaths",
   },
   {
     says: "a git pre-commit hook refuses a staged key, and bun run hooks:install turns it on",

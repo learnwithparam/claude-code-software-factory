@@ -66,6 +66,7 @@ export const Governance = z.object({
   tiers: z.array(TierRule),
   approvals: z.record(z.enum(TIERS), wholeNumber.min(0)),
   protectedPaths: z.array(z.string()),
+  hiddenPaths: z.array(z.string()).min(1),
   secretPaths: z.array(z.string()),
   boundaryRules: z.array(BoundaryRule).default([]),
   maxOpenFactoryPRs: z.number().int().min(1),
