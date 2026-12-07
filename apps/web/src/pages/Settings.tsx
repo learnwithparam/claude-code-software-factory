@@ -1,7 +1,6 @@
-// Workspace settings: each workspace's name, slug and webhook signing key.
+// Workspace settings: each workspace's name and slug.
+// The webhook signing key never reaches the browser, so it is not shown here.
 
-// Use the api's own helpers so the masked key here always matches what the api signs with.
-import { maskKey, signingKeyFor } from "../../../../services/api/src/secrets";
 import { fetchWorkspaces } from "../api";
 import { useLoad } from "../hooks";
 
@@ -22,19 +21,12 @@ export function Settings() {
       </header>
       <section className="settings" aria-labelledby="workspaces-heading">
         <h2 id="workspaces-heading">Workspaces</h2>
-        <p className="muted">
-          The signing key proves a webhook came from iLinear. Only the last four characters show.
-        </p>
         <ul className="workspace-list">
           {state.data.map((workspace) => (
             <li key={workspace.id} className="workspace-row">
               <div>
                 <p className="workspace-title">{workspace.name}</p>
                 <p className="muted">{workspace.slug}</p>
-              </div>
-              <div className="key">
-                <span className="field-name">Signing key</span>
-                <code>{maskKey(signingKeyFor(workspace.id))}</code>
               </div>
             </li>
           ))}

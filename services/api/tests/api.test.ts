@@ -56,6 +56,16 @@ describe("workspace scope", () => {
     const workspaces = (await call(app, "alice", "GET", "/api/workspaces")).body;
     expect(workspaces.map((workspace: { name: string }) => workspace.name)).toEqual(["Acme"]);
   });
+
+  test("the workspace list never carries the signing secret", async () => {
+    const { app } = freshApp();
+    const workspaces = (await call(app, "alice", "GET", "/api/workspaces")).body as object[];
+    expect(workspaces.length).toBeGreaterThan(0);
+    for (const workspace of workspaces) {
+      expect(Object.keys(workspace)).not.toContain("signingSecret");
+      expect(Object.keys(workspace)).not.toContain("secret");
+    }
+  });
 });
 
 describe("issues", () => {

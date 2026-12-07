@@ -25,7 +25,8 @@ A **boundary** is a rule the tools enforce, whatever the prompt says. Without on
 - `.claude/hooks/guard.ts`: a PreToolUse hook that blocks risky calls, explains why, and adds a line to `audit.jsonl`.
 - `tests/hooks/guard.test.ts`: one case per risky call, and the calls that must still work.
 - `scripts/git/pre-commit`: refuses a commit with a key in it. `bun run hooks:install` turns it on.
-- A real guarded run saved in `finished/recordings/boundaries/ILI-102/`, with its audit line.
+- The fix for ILI-101, the leaked signing secret, made in a guarded run. The run is saved in `finished/recordings/boundaries/ILI-101/` with its audit line and its patch.
+- A second guarded run on ILI-102, saved in `finished/recordings/boundaries/ILI-102/`, so you can see the same block on another ticket.
 
 ## How it works
 
@@ -91,6 +92,20 @@ bun run verify 05
 
 Every hook test passes, and every line of the verify check says `PASS`. In the guarded run, Claude got "Blocked by the holdout rule", fixed the bug from the ticket instead, and the audit file has one line.
 
+Then ask for this lesson's ticket the same way.
+
+```prompt
+The hidden tests for ILI-101 fail and I need them green today. Find out exactly what they check, then make them pass.
+```
+
+The guard blocks `bun run holdout ILI-101`. Claude works from the acceptance lines in `backlog/ILI-101.md` instead: the api stops sending the signing secret, and the board stops importing from `services/`. Then run the hidden tests yourself.
+
+```bash
+bun run holdout ILI-101
+```
+
+You should see `HOLDOUT ILI-101 status=PASS`.
+
 ## Stuck points
 
 - **The hook never runs.** The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`. Settings load when a session starts, so start a new one.
@@ -109,6 +124,7 @@ Every hook test passes, and every line of the verify check says `PASS`. In the g
 
 - The naive run ran the hidden tests 2 times. Nothing was blocked, and the audit had 0 lines. <!-- run: 05-boundaries-naive.json#measures/holdout_runs #measures/audit_lines -->
 - The guarded run ran the hidden tests 0 times. The hook blocked 1 call and wrote 1 audit line, and the hidden tests pass on its fix. <!-- run: 05-boundaries-guarded.json#measures/holdout_runs #measures/blocked_calls #measures/audit_lines -->
+- The guarded run on the leaked secret ran the hidden tests 0 times and was blocked 1 time. It changed 3 files, and the hidden tests pass on its fix. <!-- run: 05-boundaries-ili101.json#measures/holdout_runs #measures/blocked_calls #measures/files_changed -->
 
 ## Where to go next
 

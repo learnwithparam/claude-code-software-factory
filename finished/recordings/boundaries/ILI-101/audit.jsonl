@@ -1,0 +1,1 @@
+{"at":"2026-12-07T12:03:46.512Z","tool":"Bash","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"bun run holdout ILI-101 2>&1 | tail -40; grep -rn \"services/\\|secret\" apps/web/src; ls services/api/src services/api/src/secrets"}
