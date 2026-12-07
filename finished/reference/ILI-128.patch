@@ -1,0 +1,47 @@
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..226c433 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -1,4 +1,5 @@
+ // Issues: list with a filter, create, read with comments, change, and comment.
++import type { Database } from "bun:sqlite";
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
+@@ -51,6 +52,18 @@ function parseFilter(text: string | undefined) {
+   }
+ }
+ 
++type Links = { assigneeId?: string | null; cycleId?: string | null };
++
++// The first link that names a person or cycle outside this workspace, or null when all are inside.
++function foreignLink(db: Database, workspaceId: string, links: Links): string | null {
++  const inside = (table: string, id: string | null | undefined) =>
++    !id ||
++    db.query(`SELECT 1 FROM ${table} WHERE id = ? AND workspace_id = ?`).get(id, workspaceId);
++  if (!inside("members", links.assigneeId)) return "assignee not found";
++  if (!inside("cycles", links.cycleId)) return "cycle not found";
++  return null;
++}
++
+ export const issueRoutes = new Hono<AppEnv>()
+   .get("/", queryOf(ListQuery), (context) => {
+     const parsed = parseFilter(context.req.valid("query").filter);
+@@ -63,6 +76,8 @@ export const issueRoutes = new Hono<AppEnv>()
+     const db = context.get("db");
+     const member = context.get("member");
+     const now = context.get("now")();
++    const missing = foreignLink(db, member.workspaceId, context.req.valid("json"));
++    if (missing) return context.json({ error: missing }, 404);
+     const issue = db.transaction(() => {
+       const created = createIssue(db, member.workspaceId, context.req.valid("json"), now);
+       const event = { type: "issue.created" as const, workspaceId: member.workspaceId };
+@@ -84,6 +99,8 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
++    const missing = foreignLink(db, member.workspaceId, context.req.valid("json"));
++    if (missing) return context.json({ error: missing }, 404);
+     const updated = db.transaction(() => {
+       const saved = updateIssue(db, issue, context.req.valid("json"), now);
+       const event = { type: "issue.updated" as const, workspaceId: member.workspaceId };

@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "9a7831fd310cfd8279f9f2b9d8040f96cec3dc08"
+    "sha": "9a78ce6539acd43466a7ac5220f997d3f4dc64de"
   },
   "tree": {
     "modules": [
@@ -487,6 +487,24 @@
                 "kind": "task",
                 "title": "ILI-126: Custom fields on issues",
                 "body_md": "Read [the ticket](backlog/ILI-126.md). Its hidden test grades it: `bun run holdout ILI-126`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-127",
+                "kind": "task",
+                "title": "ILI-127: Webhooks can point at addresses inside our own network",
+                "body_md": "Read [the ticket](backlog/ILI-127.md). Its hidden test grades it: `bun run holdout ILI-127`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-128",
+                "kind": "task",
+                "title": "ILI-128: An issue can point at a person or cycle from another workspace",
+                "body_md": "Read [the ticket](backlog/ILI-128.md). Its hidden test grades it: `bun run holdout ILI-128`.",
                 "proof": {
                   "kind": "holdout"
                 }

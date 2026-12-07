@@ -99,6 +99,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-111 fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-111/` | built |
 | ILI-121 fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-121/` | built |
 | ILI-126 fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-126/` | built |
+| ILI-127 (webhook URL inside our network) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-127/` | built |
+| ILI-128 (a person or cycle from another workspace) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-128/` | built |
 | ILI-107 fails at 00 for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107/` | built |
 | ILI-106 fails at 00 for a named AC and passes with its patch | Parallel Sub-Agents with Worktrees | `holdout/ILI-106/` | built |
 | ILI-101 fails at 00 for a named AC and passes with its patch | Tool Boundaries and Safety Hooks | `holdout/ILI-101/` | built |

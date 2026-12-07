@@ -49,8 +49,8 @@ describe("tickets live only in backlog/", () => {
     /^ILI-\d+[a-z]?\.md$/.test(file),
   );
 
-  test("all 19 workshop tickets are there", () => {
-    expect(tickets.filter((file) => /^ILI-\d+\.md$/.test(file)).length).toBe(19);
+  test("all 21 workshop tickets are there", () => {
+    expect(tickets.filter((file) => /^ILI-\d+\.md$/.test(file)).length).toBe(21);
   });
 
   for (const file of tickets) {
