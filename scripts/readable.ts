@@ -22,6 +22,7 @@ const SKIPPED_FOLDERS = new Set([
   ".worktrees",
   "worktrees",
   "target",
+  ".tsbuild",
 ]);
 
 // Short names a beginner already knows. Everything else is a whole word.

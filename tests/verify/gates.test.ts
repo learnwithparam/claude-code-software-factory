@@ -113,6 +113,32 @@ for (const [kind, path, code] of CROSSINGS) {
   });
 }
 
+// Project references are the second wall: tsc refuses a web file that reaches into the api,
+// even when governance.json names no import rule at all.
+test("with no import rule, project references still stop web importing the api", () => {
+  const repo = fixture(["pr-gate"]);
+  const governance = JSON.parse(readFileSync(join(ROOT, ".ai-sdlc/governance.json"), "utf8"));
+  repo.put(".ai-sdlc/governance.json", JSON.stringify({ ...governance, boundaryRules: [] }));
+  const project = (references: string[]) =>
+    JSON.stringify({
+      extends: "../../tsconfig.base.json",
+      compilerOptions: { composite: true, noEmit: false, emitDeclarationOnly: true, outDir: "out" },
+      include: ["src"],
+      references: references.map((path) => ({ path })),
+    });
+  repo.put("tsconfig.base.json", JSON.stringify({ compilerOptions: { strict: true, types: [] } }));
+  repo.put("tsconfig.json", JSON.stringify({ files: [], references: [{ path: "./apps/web" }] }));
+  repo.put("services/api/tsconfig.json", project([]));
+  repo.put("apps/web/tsconfig.json", project([]));
+  repo.put(
+    "apps/web/src/a.ts",
+    'import { secret } from "../../../services/api/src/secrets";\nexport const leaked = secret;\n',
+  );
+  const result = repo.verify();
+  expect(result.output).toContain("TS6307");
+  expect(result.output).toContain("SDLC_GATES status=RED type=bug failed=pr-gate");
+});
+
 test("a gate gates.json names but no code runs is RED, never skipped", () => {
   const repo = fixture(["vibes"]);
   expect(repo.verify().output).toContain("failed=vibes");

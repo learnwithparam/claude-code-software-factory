@@ -16,3 +16,4 @@ CLAUDE.local.md
 .ai-sdlc/runs/audit.jsonl
 *.tsbuildinfo
 .ai-sdlc/replays/
+.tsbuild/

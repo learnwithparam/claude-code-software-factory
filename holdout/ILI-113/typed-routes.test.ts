@@ -83,7 +83,11 @@ test("AC-4: the typed client lists issues from a running api", async () => {
 });
 
 test("AC-3: tsc reports no errors", () => {
-  const check = run([pathIn("node_modules/.bin/tsc"), "--noEmit", "-p", "tsconfig.json"], ROOT);
+  // A tree with project references is checked with -b, which builds each project in order.
+  // A flat tree is checked with --noEmit, so the check writes no file.
+  const config = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
+  const mode = config.includes('"references"') ? ["-b"] : ["--noEmit", "-p", "tsconfig.json"];
+  const check = run([pathIn("node_modules/.bin/tsc"), ...mode], ROOT);
   expect(check.code, `tsc reports errors:\n${check.output}`).toBe(0);
 });
 

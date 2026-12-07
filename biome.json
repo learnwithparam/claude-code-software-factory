@@ -12,6 +12,7 @@
       "!.worktrees",
       "!.claude/worktrees",
       "!apps/web/dist",
+      "!.tsbuild",
       "!fixtures/lint",
       "!**/*.md"
     ]
