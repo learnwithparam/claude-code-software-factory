@@ -528,7 +528,7 @@ button.primary:hover:not(:disabled) {
   grid-template-columns: repeat(5, minmax(180px, 1fr)) auto;
   gap: 8px;
   padding: 12px;
-  align-items: start;
+  align-items: stretch;
   min-height: calc(100% - 49px);
 }
 
