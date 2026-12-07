@@ -391,5 +391,11 @@
     "sha256": "42dbeee198193466b75850cfeb3541919d17b1733e7c1cf7edb61d75057e3001",
     "claudeCodeVersion": "2.1.337",
     "savedAt": "2026-12-06T22:41:26.187220Z"
+  },
+  {
+    "file": "subagents/ILI-106/ordered-run.jsonl",
+    "sha256": "9050406fff9e29a2b78af53f98fa5978f6b5b20b3c0f0f01cfb070f77e0a3d80",
+    "savedAt": "2026-12-07T17:38:37.918Z",
+    "claudeCodeVersion": "2.1.337"
   }
 ]

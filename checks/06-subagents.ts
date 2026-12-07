@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { checkRecording, hashListed, readManifest } from "../factory/recordings";
 import { ROOT } from "../scripts/structure";
 import { type Rule, read, readJson, run } from "./lib/rule";
-import { events, type ToolCall, taskEnds, toolCalls, toolResults } from "./lib/transcript";
+import {
+  type Event,
+  events,
+  type ToolCall,
+  taskEnds,
+  toolCalls,
+  toolResults,
+} from "./lib/transcript";
 
 const RUN = "subagents/ILI-106";
 const PORT = "subagents/ILI-104";
@@ -58,64 +65,108 @@ const readOnly = (front: Front) => {
 };
 
 const typeOf = (call: ToolCall) => String(call.input.subagent_type ?? "");
-const ticketOf = (call: ToolCall) =>
-  String(call.input.description ?? "")
-    .split(" ")
-    .at(-1) ?? "";
 
-type Run = {
+const TICKETS = ["ILI-106a", "ILI-106b", "ILI-106c"];
+const ticketIn = (call: ToolCall) =>
+  TICKETS.find((ticket) => String(call.input.description ?? "").includes(ticket)) ?? "";
+
+// Where each tool call starts and where each background task ends, by event position.
+function positions(list: Event[]) {
+  const started = new Map<string, number>();
+  const ended = new Map<string, number>();
+  list.forEach((event, index) => {
+    for (const call of toolCalls([event])) started.set(call.id, index);
+    const done = event.type === "system" && event.subtype === "task_notification";
+    if (done && event.status === "completed" && !ended.has(event.tool_use_id ?? "")) {
+      ended.set(event.tool_use_id ?? "", index);
+    }
+  });
+  return { started, ended };
+}
+
+type Saved = {
   stream: string;
   calls: ToolCall[];
   results: ReturnType<typeof toolResults>;
   ends: ReturnType<typeof taskEnds>;
+  started: Map<string, number>;
+  ended: Map<string, number>;
 };
 
-// One builder call must have a clean result, have finished, and name its own worktree.
-function builderProblem(run: Run, call: ToolCall): string {
-  const result = run.results.get(call.id);
-  if (!result || result.isError) return `builder call ${call.id} has no result or an error`;
-  if (run.ends.get(call.id)?.status !== "completed") return `builder ${ticketOf(call)} never ended`;
-  if (!run.stream.includes(`.claude/worktrees/agent-${result.agentId ?? "?"}`)) {
-    return `builder ${ticketOf(call)} names no worktree of its own`;
+const agentCalls = (saved: Saved) => saved.calls.filter((call) => call.name === "Agent");
+const outputOf = (saved: Saved, call: ToolCall) => saved.results.get(call.id)?.text ?? "";
+const commandOf = (call: ToolCall) => String(call.input.command ?? "");
+
+// One ticket's builder must finish in its own worktree, and a reviewer must call it clean.
+function ticketProblem(saved: Saved, ticket: string): string {
+  const agents = agentCalls(saved);
+  const mine = (kind: string) =>
+    agents.filter((call) => typeOf(call) === kind && ticketIn(call) === ticket);
+  const builder = mine("builder")[0];
+  if (!builder) return `no builder for ${ticket}`;
+  if (!saved.ended.has(builder.id)) return `builder ${ticket} never finished`;
+  const agentId = saved.results.get(builder.id)?.agentId ?? "?";
+  if (!saved.stream.includes(`.claude/worktrees/agent-${agentId}`)) {
+    return `builder ${ticket} names no worktree of its own`;
   }
-  return "";
+  const verdict = (call: ToolCall) => saved.ends.get(call.id)?.summary ?? "";
+  const clean = mine("reviewer").some((call) => /VERDICT:\W*clean/i.test(verdict(call)));
+  return clean ? "" : `no clean reviewer verdict for ${ticket}`;
 }
 
-// A reviewer call for the same ticket must have ended with a verdict.
-function reviewProblem(run: Run, ticket: string): string {
-  const reviews = run.calls.filter(
-    (call) => typeOf(call) === "reviewer" && ticketOf(call) === ticket,
-  );
-  const verdict = reviews.some((call) =>
-    /VERDICT:\W*(clean|blocking)/i.test(run.ends.get(call.id)?.summary ?? ""),
-  );
-  return verdict ? "" : `no reviewer verdict for ${ticket}`;
+// 106a must finish before 106b and 106c start, and 106b and 106c must overlap.
+function orderProblem(saved: Saved): string {
+  const builder = (ticket: string) =>
+    agentCalls(saved).find((call) => typeOf(call) === "builder" && ticketIn(call) === ticket);
+  const startOf = (ticket: string) => saved.started.get(builder(ticket)?.id ?? "") ?? -1;
+  const endOf = (ticket: string) => saved.ended.get(builder(ticket)?.id ?? "") ?? -1;
+  const first = endOf("ILI-106a");
+  if (startOf("ILI-106b") < first || startOf("ILI-106c") < first) {
+    return "ILI-106b or ILI-106c started before ILI-106a finished";
+  }
+  const overlap =
+    startOf("ILI-106b") < endOf("ILI-106c") && startOf("ILI-106c") < endOf("ILI-106b");
+  return overlap ? "" : "ILI-106b and ILI-106c did not run at the same time";
 }
 
-// What a saved run proves about parallel builders. Empty when it proves all of it, else the
-// first thing missing: 3 builder calls in one message, none an error, each finished in its own
-// worktree, and each built ticket reviewed by a call that ended with a verdict.
-export function parallelBuildProblem(stream: string): string {
+// Both merges show in git log, a conflict went to the merge-resolver, and tests passed after.
+function mergeProblem(saved: Saved): string {
+  const bash = saved.calls.filter((call) => call.name === "Bash");
+  const merges = bash.filter((call) => commandOf(call).includes("git merge "));
+  const both = (text: string) => text.includes("Merge ILI-106b") && text.includes("Merge ILI-106c");
+  if (!bash.some((call) => both(outputOf(saved, call)))) {
+    return "no git log shows both the ILI-106b and ILI-106c merges";
+  }
+  const conflict = merges.some((call) => outputOf(saved, call).includes("CONFLICT"));
+  const resolver = agentCalls(saved).find((call) => typeOf(call) === "merge-resolver");
+  if (conflict && !saved.ended.has(resolver?.id ?? "")) {
+    return "a merge had a conflict and no merge-resolver finished it";
+  }
+  const lastMerge = Math.max(...merges.map((call) => saved.started.get(call.id) ?? -1));
+  const passed = (call: ToolCall) =>
+    commandOf(call).includes("bun test") &&
+    (saved.started.get(call.id) ?? -1) > lastMerge &&
+    saved.results.get(call.id)?.isError === false &&
+    /\b0 fail/.test(outputOf(saved, call));
+  return bash.some(passed) ? "" : "no passing bun test after the last merge";
+}
+
+// What a saved ILI-106 run proves. Empty when it proves all of it, else the first thing missing:
+// a builder per ticket that finished in its own worktree with a clean review, 106a done before
+// 106b and 106c start, 106b and 106c running at the same time, both merged, and tests green after.
+export function orderedBuildProblem(stream: string): string {
   const list = events(stream);
-  const run: Run = {
+  const saved: Saved = {
     stream,
-    calls: toolCalls(list).filter((call) => call.name === "Agent"),
+    calls: toolCalls(list),
     results: toolResults(list),
     ends: taskEnds(list),
+    ...positions(list),
   };
-  const builders = run.calls.filter((call) => typeOf(call) === "builder");
-  const perMessage = new Map<string, ToolCall[]>();
-  for (const call of builders)
-    perMessage.set(call.messageId, [...(perMessage.get(call.messageId) ?? []), call]);
-  const together = [...perMessage.values()].find((group) => group.length >= 3);
-  if (!together) return "no assistant message started 3 builders at once";
-  const agents = new Set(together.map((call) => run.results.get(call.id)?.agentId));
-  if (agents.size !== together.length) return "two builders shared one agent";
-  const problems = together.flatMap((call) => [
-    builderProblem(run, call),
-    reviewProblem(run, ticketOf(call)),
-  ]);
-  return problems.find(Boolean) ?? "";
+  const problems = [...TICKETS.map((ticket) => ticketProblem(saved, ticket))];
+  const first = problems.find(Boolean);
+  if (first) return first;
+  return orderProblem(saved) || mergeProblem(saved);
 }
 
 // What the saved port run proves about the adversarial tester. Empty when it proves all of it,
@@ -240,16 +291,14 @@ export const rules: Rule[] = [
       "Add a .worktreeinclude with no env file, and make bun install the builder's first step",
   },
   {
-    says: `a real run in finished/recordings/${RUN} started 3 builders at once and got verdicts`,
+    says: "106a built first, then 106b and 106c at once, both merged, tests green",
     kind: "behavioral",
     test: (dir) => {
       const folder = join(dir, "finished/recordings");
-      const files = [`${RUN}/guided-run.jsonl`, `${RUN}/approve.jsonl`];
-      if (!files.every((file) => checkRecording(folder, file).ok)) return false;
-      const stream = read(dir, `finished/recordings/${RUN}/guided-run.jsonl`);
-      return parallelBuildProblem(stream) === "";
+      if (!checkRecording(folder, `${RUN}/ordered-run.jsonl`).ok) return false;
+      return orderedBuildProblem(read(dir, `finished/recordings/${RUN}/ordered-run.jsonl`)) === "";
     },
-    tryNext: "Run the guided prompt in a fresh session, then save the run in finished/recordings",
+    tryNext: "Run the ordered ILI-106 prompt in a fresh session, then save the run",
   },
   {
     says: "the engine has filter and parity is 1000/1000",

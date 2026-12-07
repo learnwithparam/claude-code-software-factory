@@ -1,0 +1,21 @@
+{
+  "measures": {
+    "builders": 3,
+    "builders_at_once": 2,
+    "reviews": 3,
+    "merge_resolver_calls": 1,
+    "merges": 3,
+    "merge_conflicts": 1,
+    "api_tests_after_merge": 45,
+    "permission_denials": 5,
+    "turns": 11
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "e89a328d-1a14-4864-b043-08e3e0b53209",
+    "num_turns": 11
+  },
+  "commit": "439e4f2df766c0b6e070801e4ad7a939ce409d6a",
+  "at": "2026-12-07T17:38:37.918Z",
+  "note": "Live claude -p with the ordered prompt in Build it. The planner planned all three. The ILI-106a builder ran alone, was reviewed clean and merged. Then the ILI-106b and ILI-106c builders ran in the background at the same time, each in its own worktree. Both reviews were clean. ILI-106c merged first; ILI-106b conflicted in services/api/src/app.ts and the merge-resolver kept both routes, then 45 api tests passed. ILI-106b touches db.ts (high tier) and the chat session merged it without asking: only the factory's merge gate enforces approvals."
+}

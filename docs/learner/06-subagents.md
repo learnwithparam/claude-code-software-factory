@@ -9,7 +9,7 @@ One agent with walls is safe, but it does one ticket at a time. This lesson spli
 
 ## The problem
 
-Start from `checkpoint/05-boundaries`. ILI-106 is already cut into three child tickets that do not depend on each other. Ask for speed.
+Start from `checkpoint/05-boundaries`. ILI-106 is already cut into three child tickets. Ask for speed.
 
 ```prompt
 Build ILI-106a, ILI-106b and ILI-106c (see backlog/). They do not depend on each other, so use sub-agents to build them at the same time. Then merge the work, run bun run check, and commit.
@@ -84,8 +84,14 @@ In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissi
 Now start a fresh session and run the whole flow.
 
 ```prompt
-Use the planner sub-agent to plan ILI-106a, ILI-106b and ILI-106c (see backlog/). Then start one builder sub-agent per ticket, all in the same turn so they run at once. When a builder finishes, save its branch diff to .ai-sdlc/runs/<id>/diff.patch and give the ticket id and that file to the reviewer sub-agent. Merge each branch whose verdict is clean, one at a time, then run bun run check.
+Use the planner sub-agent to plan ILI-106a, ILI-106b and ILI-106c (see backlog/). Honor blocked_by: start one builder sub-agent for ILI-106a first. When it finishes, save its branch diff to .ai-sdlc/runs/ILI-106a/diff.patch, give the ticket id and that file to the reviewer sub-agent, and merge the branch if the verdict is clean. Then start one builder for ILI-106b and one for ILI-106c, both in the same turn so they run at once. Review each the same way. Merge each clean branch one at a time; if a merge conflicts, give it to the merge-resolver sub-agent. Then run bun run check and say which branches were merged.
 ```
+
+ILI-106b and ILI-106c are blocked by ILI-106a, so ILI-106a goes first, alone.
+Then the other two run at the same time, each in its own worktree.
+In our run, both added a route to `services/api/src/app.ts`, so the second merge had a conflict.
+The merge-resolver kept both routes, and all 45 api tests passed.
+The saved run is in `finished/recordings/subagents/ILI-106/ordered-run.jsonl`.
 
 Next, port a package to Rust, and let a second sub-agent try to break the port.
 The adversarial tester never sees the code base. It gets only the spec and the diff.
@@ -108,7 +114,7 @@ bun run holdout ILI-106
 bun scripts/parity.ts filter --count 1000 --seed 20261212
 ```
 
-Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on the merged work. The saved run shows three builder calls in one turn and one verdict per ticket.
+Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on the merged work. The saved run shows ILI-106a built first, then ILI-106b and ILI-106c built at the same time, with a clean verdict for each.
 
 ## Stuck points
 
@@ -122,17 +128,17 @@ Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on
 
 - Two builders on one file. For example, ILI-106b and ILI-106c both add a line to `services/api/src/app.ts`. The planner's Parallel section names that, so you merge one at a time.
 - An allow rule is also a door. `bun test *` runs code the builder wrote, and that code could read any file. The guard still blocks a direct run of `holdout/`, but the strongest wall is the sandbox from Tool Boundaries and Safety Hooks.
-- A clean review is not an approval. For example, ILI-106b changes `services/api/src/db.ts`, a high risk file. The reviewer passed it, and Claude still waited for you, because governance asks for 2 approvals.
+- A clean review is not an approval. For example, ILI-106b changes `services/api/src/db.ts`, a high risk file, and governance asks for 2 approvals. In our run, Claude merged it anyway. A prompt cannot hold a merge. The factory's merge-approval gate can.
 - A reviewer that can edit. If it can fix what it finds, it stops being a reviewer. Keep its tools to Read, Grep and Glob.
 - Too many agents. Each one costs its own context. Split only work that truly does not depend on other work.
 
 ## Results
 
 - The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied. <!-- run: 06-subagents-naive.json#measures/agents_in_one_turn #measures/reviewer_calls #measures/permission_denials -->
-- The guided run started 3 builders in one turn. The reviewer gave 4 clean verdicts, one per ticket and one after a rebase. <!-- run: 06-subagents-guided.json#measures/builders_in_one_turn #measures/reviews -->
-- One ticket changes `db.ts`, a high risk file, so Claude held it and asked. After 1 human approval it merged, and all 18 check steps passed. <!-- run: 06-subagents-guided.json#measures/human_approvals #measures/check_steps_passed -->
+- The ordered run built the blocking ticket alone, then ran 2 builders at once. The reviewer gave 3 clean verdicts, one per ticket. <!-- run: 06-subagents-ordered.json#measures/builders_at_once #measures/reviews -->
+- 1 of the 3 merges had a conflict. The merge-resolver fixed it, and 45 api tests passed. <!-- run: 06-subagents-ordered.json#measures/merge_conflicts #measures/merges #measures/api_tests_after_merge -->
 - The adversarial tester wrote 28 edge-case tests, and 1 found a real bug. After the fix, all 1000 parity queries matched. <!-- run: 06-subagents-ili104.json#measures/tester_tests #measures/tester_failures_found #measures/parity_matches -->
-- 6 calls were still denied, such as a `sed -i` the allow list does not cover. Claude used Edit instead. <!-- run: 06-subagents-guided.json#measures/permission_denials -->
+- 5 calls were still denied, such as a chained `git checkout` the allow list does not cover. <!-- run: 06-subagents-ordered.json#measures/permission_denials -->
 
 ## Where to go next
 

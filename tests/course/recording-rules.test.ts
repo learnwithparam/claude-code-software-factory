@@ -4,7 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parallelBuildProblem } from "../../checks/06-subagents";
+import { orderedBuildProblem } from "../../checks/06-subagents";
 import { stopGateBlockedThenPassed } from "../../checks/07-gates";
 import { readTheDiff } from "../../checks/08-capstone";
 import { checkRecording, writeLock } from "../../factory/recordings";
@@ -22,15 +22,18 @@ const without = (stream: string, marker: string) =>
 const scratch = mkdtempSync(join(tmpdir(), "recording-rules-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-test("06: the run proves 3 parallel builders, and fails with one builder call removed", () => {
-  const stream = saved("subagents/ILI-106/guided-run.jsonl");
-  expect(parallelBuildProblem(stream)).toBe("");
-  const builder = stream.match(
-    /"type":"tool_use","id":"(toolu_\w+)","name":"Agent","input":\{"subagent_type":"builder"/,
-  );
+test("06: the ordered run proves 106a first, then b and c at once; tampering fails it", () => {
+  const stream = saved("subagents/ILI-106/ordered-run.jsonl");
+  expect(orderedBuildProblem(stream)).toBe("");
+  const call = /"id":"(toolu_\w+)","name":"Agent","input":\{[^}]*"Build ILI-106b"/;
+  const builder = stream.match(call);
   expect(builder?.[1]).toBeTruthy();
-  const tampered = without(stream, `"id":"${builder?.[1]}"`);
-  expect(parallelBuildProblem(tampered)).toBe("no assistant message started 3 builders at once");
+  const noBuilder = without(stream, `"id":"${builder?.[1]}"`);
+  expect(orderedBuildProblem(noBuilder)).toBe("no builder for ILI-106b");
+  const noMerge = stream.replaceAll("Merge ILI-106c", "Merge ILI-106x");
+  expect(orderedBuildProblem(noMerge)).toBe(
+    "no git log shows both the ILI-106b and ILI-106c merges",
+  );
 });
 
 test("07: a Stop gate that blocked then passed holds; one that never blocked fails", () => {
