@@ -24,6 +24,13 @@ describe("checkSpec", () => {
     expect(checkSpec(SPEC, ACS)).toEqual([]);
   });
 
+  test("a reply with text before the title is named, as in a denied write", () => {
+    const spec = `I couldn't write spec.md.\n\n${SPEC}`;
+    expect(checkSpec(spec, ACS)).toEqual([
+      `spec must open with its "# " title, not "I couldn't write spec.md."`,
+    ]);
+  });
+
   test("an AC whose line names no test is named", () => {
     expect(checkSpec(withSecondLine("AC-2: Hidden"), ACS)).toEqual(["AC-2 names no test"]);
   });

@@ -72,6 +72,9 @@ export function stagePrompt(request: StageRequest): string {
   lines.push("No person can answer questions in this run. Put each open choice under Assumptions.");
   if (savesReply(request)) {
     lines.push(`Your last reply is saved as ${output}. Make it only the content of that file.`);
+    lines.push(
+      "Skip any step that writes a file or runs a command. The factory checks your reply.",
+    );
   } else {
     lines.push(`Write your result to ${output} and nothing else in that folder.`);
   }

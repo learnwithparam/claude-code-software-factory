@@ -28,8 +28,12 @@ function criterionProblem(
 
 // Every problem with one spec, given the AC ids its ticket lists. Empty means it passes.
 export function checkSpec(spec: string, acs: string[]): string[] {
+  const first = spec.split("\n").find((line) => line.trim() !== "") ?? "";
+  const opening = first.startsWith("# ")
+    ? []
+    : [`spec must open with its "# " title, not "${first}"`];
   const missing = SPEC_SECTIONS.filter((heading) => !hasSection(spec, heading));
-  const problems = missing.map((heading) => `spec has no "## ${heading}" section`);
+  const problems = opening.concat(missing.map((heading) => `spec has no "## ${heading}" section`));
   const lines = sectionLines(spec, "Acceptance");
   const tests = testsFromSpec(lines.join("\n"));
   for (const criterion of acs) {

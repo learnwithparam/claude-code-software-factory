@@ -48,6 +48,7 @@ test("the read-only planner and reviewer are told their reply is the file", () =
     expect(savesReply(asked)).toBe(true);
     expect(stagePrompt(asked)).toContain("Your last reply is saved as");
     expect(stagePrompt(asked)).not.toContain("Write your result");
+    expect(stagePrompt(asked)).toContain("Skip any step that writes a file or runs a command.");
   }
 });
 
@@ -55,6 +56,7 @@ test("the builder can write, so it is told to write the file", () => {
   const asked = request("build");
   expect(savesReply(asked)).toBe(false);
   expect(stagePrompt(asked)).toContain("Write your result to build.md");
+  expect(stagePrompt(asked)).not.toContain("Skip any step that writes a file");
 });
 
 test("triage, whose input is the ticket, is told to start from the ticket once", () => {
