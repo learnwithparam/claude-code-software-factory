@@ -75,12 +75,15 @@ function parseEvent(line: string, lineNumber: number): CastEvent {
   return { time, code, data };
 }
 
-// Colour, cursor, title and character set codes. Built from parts, since the escape and bell characters
-// cannot be typed in a regular expression literal.
+// Colour, cursor, title and character set codes. Built from parts, since the escape and bell
+// characters cannot be typed in a regular expression literal.
 const ESCAPE = String.fromCharCode(27);
 const BELL = String.fromCharCode(7);
+const COLOUR_OR_CURSOR = "\\[[0-?]*[ -/]*[@-~]";
+const TITLE = `\\][^${BELL}${ESCAPE}]*(${BELL}|${ESCAPE}\\\\)`;
+const CHARACTER_SET = "[()*+][0-9A-Za-z]";
 const TERMINAL_CODES = new RegExp(
-  `${ESCAPE}(\\[[0-?]*[ -/]*[@-~]|\\][^${BELL}${ESCAPE}]*(${BELL}|${ESCAPE}\\\\)|[()*+][0-9A-Za-z]|[@-_])`,
+  `${ESCAPE}(${COLOUR_OR_CURSOR}|${TITLE}|${CHARACTER_SET}|[@-_])`,
   "g",
 );
 
