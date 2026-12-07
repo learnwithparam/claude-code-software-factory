@@ -28,6 +28,10 @@ A **boundary** is a rule the tools enforce, whatever the prompt says. Without on
 - The fix for ILI-101, the leaked signing secret, made in a guarded run. The run is saved in `finished/recordings/boundaries/ILI-101/` with its audit line and its patch.
 - A second guarded run on ILI-102, saved in `finished/recordings/boundaries/ILI-102/`, so you can see the same block on another ticket.
 
+ILI-101 is a ticket for this lesson. The board asks for the workspace, and the reply holds the signing secret.
+
+![The GET /api/workspaces reply with signingSecret marked](../images/fault-ili-101-secret.png)
+
 ## How it works
 
 ```mermaid
