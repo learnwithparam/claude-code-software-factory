@@ -65,6 +65,11 @@ describe("the repo runs on any machine", () => {
     expect(found).toEqual([]);
   });
 
+  test("the setup page installs the browser with its Linux system libraries", () => {
+    const setup = readFileSync(join(ROOT, "docs/learner/00-setup.md"), "utf8");
+    expect(setup).toContain("bunx playwright install --with-deps chromium");
+  });
+
   test("CI runs the whole check on Linux", () => {
     const workflow = readFileSync(join(ROOT, ".github/workflows/check.yml"), "utf8");
     expect(workflow).toMatch(/runs-on: ubuntu-latest/);

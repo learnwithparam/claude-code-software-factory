@@ -28,6 +28,16 @@ cd claude-code-software-factory
 bun install
 ```
 
+Then get the browser that the browser tests use:
+
+```bash
+bunx playwright install --with-deps chromium
+```
+
+On Linux, `--with-deps` also adds the system libraries the browser needs.
+A fresh VPS or container has none of them. On a Mac the flag does nothing extra.
+On Linux it may ask for your sudo password.
+
 ## Run the doctor
 
 The doctor checks each tool and prints one line per check.
