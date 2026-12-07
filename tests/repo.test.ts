@@ -64,3 +64,10 @@ describe("tickets live only in backlog/", () => {
     });
   }
 });
+
+test("the optional label workflow waits for factory:ready", () => {
+  const optional = readFileSync(join(ROOT, "assignment/optional/factory-triage.yml"), "utf8");
+  expect(optional).toContain("github.event.label.name == 'factory:ready'");
+  expect(optional).toContain("bin/factory run");
+  expect(existsSync(join(ROOT, ".github/workflows/factory-triage.yml"))).toBe(false);
+});

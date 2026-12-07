@@ -179,8 +179,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The 07 page has the two-minute review drill on a saved PR body | Deterministic Verification Gates | `tests/docs/review-drill.test.ts::the gates page teaches a two-minute review on a saved PR body` | built |
 | The 08 page has the same review drill on its own PR body | Capstone Sprint from Issue to PR | `tests/docs/review-drill.test.ts::the capstone page teaches the same review on its own PR body` | built |
 | A stage prompt names the ticket file once | Capstone Sprint from Issue to PR | `factory/tests/executors.test.ts::triage, whose input is the ticket, is told to start from the ticket once` | built |
-| The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | planned |
-| The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | planned |
+| The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | built |
+| The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | built |
 | The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |
 | ILI-106a, b and c each have their own hidden tests, graded on top of their parents | Homework | `tests/docs/holdout-proof.test.ts::a child ticket is graded on top of its parents' patches` | built |
 | Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 21 workshop tickets are there` | built |

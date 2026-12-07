@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "62ec9212c79aeb0cc61a9119b66f0ed704f6cc05"
+    "sha": "4dddf828bed36c1ccdab42f12f87230b0487595d"
   },
   "tree": {
     "modules": [

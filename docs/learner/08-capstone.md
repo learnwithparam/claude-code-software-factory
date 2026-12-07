@@ -135,3 +135,7 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 ## Where to go next
 
 You ran one ticket from the backlog to a draft PR, with proof a reviewer can check in two minutes. Now point the factory at your own repo. Copy six folders: `.ai-sdlc/`, `.claude/`, `verify/`, `factory/`, `bin/` and `config/`. Run `bun add zod`, since the factory reads its files with it. Then edit only `.ai-sdlc/governance.json` so its tiers name your own folders. The hooks need no edits. Hand in one real run folder for the assignment.
+
+You do: pick one ticket and take it to a draft PR. If your own repo is not ready, use ILI-125, the cycle burndown chart. Its hidden tests are in `holdout/ILI-125/`, so `bun run verify ILI-125` grades it.
+
+To start runs from GitHub, copy `assignment/optional/factory-triage.yml` into `.github/workflows/`. The `factory:triage` label asks Claude to triage the issue and reply. A person reads that reply. Only when they add the `factory:ready` label does the factory run, and it still stops at plan-approval.

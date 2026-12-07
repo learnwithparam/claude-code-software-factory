@@ -75,4 +75,12 @@ describe("assignment check", () => {
     writeFileSync(audit, "");
     expect(line).toBe("FAIL no .ai-sdlc/runs/ILI-900/audit.jsonl");
   });
+  test("a change.diff that differs from the real diff fails", () => {
+    const diffPath = join(sample, ".ai-sdlc/runs/ILI-900/change.diff");
+    const original = readFileSync(diffPath, "utf8");
+    writeFileSync(diffPath, original.replace(/^\+(?!\+\+).*$/m, "+a line nobody committed"));
+    const line = checkAssignment(sample).line;
+    writeFileSync(diffPath, original);
+    expect(line).toStartWith("FAIL change.diff does not match git diff");
+  });
 });

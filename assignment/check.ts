@@ -14,7 +14,14 @@ import { GOVERNANCE, loadGovernance, loadWorkflow, RUNS, WORKFLOWS } from "../fa
 import { changedFiles, git, isGitRepo } from "../factory/git";
 import type { Evidence } from "../factory/verify";
 
-const RUN_FILES = ["triage.json", "spec.md", "evidence.json", "audit.jsonl", "pr-body.md"];
+const RUN_FILES = [
+  "triage.json",
+  "spec.md",
+  "evidence.json",
+  "change.diff",
+  "audit.jsonl",
+  "pr-body.md",
+];
 
 export type Verdict = { ok: true; line: string } | { ok: false; line: string };
 const fail = (line: string): Verdict => ({ ok: false, line: `FAIL ${line}` });
@@ -49,6 +56,22 @@ function sameList(first: string[], second: string[]): boolean {
   return left.length === right.length && left.every((path, index) => path === right[index]);
 }
 
+// git patch-id gives the same id to two diffs that change the same lines, whatever their order.
+function patchId(dir: string, diff: string): string {
+  const result = Bun.spawnSync(["git", "patch-id", "--stable"], {
+    cwd: dir,
+    stdin: new TextEncoder().encode(diff),
+  });
+  return result.stdout.toString().split(" ")[0] ?? "";
+}
+
+function diffProblem(dir: string, runDir: string, evidence: Evidence): string | null {
+  const saved = readFileSync(join(runDir, "change.diff"), "utf8");
+  const real = git(dir, "diff", evidence.base, evidence.head).output;
+  if (patchId(dir, saved) === patchId(dir, real)) return null;
+  return `change.diff does not match git diff ${evidence.base}..${evidence.head}`;
+}
+
 function evidenceProblem(dir: string, runDir: string, id: string): string | null {
   const evidence = readEvidence(runDir);
   if (typeof evidence === "string") return evidence;
@@ -66,7 +89,7 @@ function evidenceProblem(dir: string, runDir: string, id: string): string | null
     const listed = evidence.files.join(", ");
     return `evidence.json lists files ${listed}, but git shows ${actual.join(", ")}`;
   }
-  return null;
+  return diffProblem(dir, runDir, evidence);
 }
 
 // The parts of a hand-in that need no git: every run file, GREEN evidence, a PR body that passes.
