@@ -2,7 +2,7 @@
 //
 // A recording counts only when both hold:
 // 1. its first line is the stream-json init event Claude Code prints, with claude_code_version,
-//    session_id, and apiKeySource "none" (made on a signed-in plan, not an API key);
+//    session_id and apiKeySource (any login counts: a plan or an API key);
 // 2. its sha256 is listed in finished/recordings/manifest.json, which save-session writes.
 // A hand-written file has no manifest entry, and an edited file no longer matches its hash.
 // The manifest's own sha256 sits in docs/recordings.lock, outside finished/, so a changed
@@ -85,8 +85,8 @@ export function readInit(text: string): Checked {
   if (/^\/(private\/)?tmp\/claude-\d+\//.test(event.cwd ?? "")) {
     return { ok: false, why: `it ran in ${event.cwd}, where Claude Code loads no project memory` };
   }
-  if (event.apiKeySource !== "none") {
-    return { ok: false, why: `apiKeySource is ${event.apiKeySource ?? "missing"}, not none` };
+  if (!event.apiKeySource) {
+    return { ok: false, why: "the init event has no apiKeySource" };
   }
   return { ok: true, sessionId: event.session_id, version: event.claude_code_version };
 }

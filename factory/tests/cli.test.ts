@@ -48,3 +48,11 @@ test("bin/factory triage on a ticket with no recording stops at triage", () => {
   rmSync(scratch, { recursive: true, force: true });
   expect(triage.stdout.toString()).toContain("no recording ILI-105/triage.jsonl");
 }, 60_000);
+
+test("bin/factory refuses an epic before any stage and says to split it", () => {
+  const run = Bun.spawnSync(["bun", "bin/factory", "run", "ILI-106", "--offline"], { cwd: ROOT });
+  const output = run.stdout.toString();
+  expect(output).toContain(
+    "stopped at triage: an epic is never built: split ILI-106 into features",
+  );
+}, 60_000);

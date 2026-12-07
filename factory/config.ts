@@ -98,7 +98,6 @@ export function stageNeeds(stage: Stage, ticket: Ticket): string[] {
 
 function verifyMissing(root: string, ticket: Ticket, gates: Parsed<Gates>): string | null {
   if (!gates.ok) return gates.why;
-  if (ticket.type === "epic") return `an epic is never built: split ${ticket.id} into features`;
   const entry = gateSetFor(gates.value, ticket.type);
   if (!entry) return `${GATES} has no "${ticket.type}" type`;
   if (!existsSync(join(root, entry.script))) return `no ${entry.script}`;
@@ -121,6 +120,10 @@ export function loadFactory(root: string, id: string): Parsed<Factory> | Missing
   if (!governance.ok) return { stage: "blueprint", why: governance.why };
   const ticket = loadTicket(root, id);
   if (!ticket.ok) return { stage: workflow.value.stages[0].id, why: ticket.why };
+  if (ticket.value.type === "epic") {
+    const why = `an epic is never built: split ${ticket.value.id} into features`;
+    return { stage: workflow.value.stages[0].id, why };
+  }
   const base = { workflow: workflow.value, governance: governance.value, ticket: ticket.value };
   for (const stage of workflow.value.stages) {
     const why = stageMissing(root, stage, base);

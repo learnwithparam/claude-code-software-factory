@@ -50,4 +50,4 @@ Stop. Tell me what you changed so far, what is left, and what you are not sure a
 | What you see | What to do |
 | --- | --- |
 | `pathspec 'checkpoint/...' did not match` | Run `git fetch --tags`, then try again. |
-| Local changes block a checkout | Run `git stash`, check out the tag, then `git stash pop` if you need them. |
+| Local changes block a checkout | Save them on a branch: `git switch -c my-work`, then `git commit -am "my work"`. Then check out the tag. |

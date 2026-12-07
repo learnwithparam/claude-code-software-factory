@@ -56,11 +56,16 @@ describe("checkRecording", () => {
     });
   });
 
-  test("a run made with an API key is refused", () => {
+  test("a run made with an API key counts like one made on a plan", () => {
     record("ILI-1/triage.jsonl", initLine("ANTHROPIC_API_KEY"));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl").ok).toBe(true);
+  });
+
+  test("an init event with no key source is refused", () => {
+    record("ILI-1/triage.jsonl", initLine(""));
     expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
       ok: false,
-      why: "ILI-1/triage.jsonl: apiKeySource is ANTHROPIC_API_KEY, not none",
+      why: "ILI-1/triage.jsonl: the init event has no apiKeySource",
     });
   });
 
