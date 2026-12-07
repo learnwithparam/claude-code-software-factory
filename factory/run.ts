@@ -10,6 +10,7 @@ import { dirname, join, relative } from "node:path";
 import { type Factory, isMissing, loadFactory, RUNS } from "./config";
 import { CHANGE_DIFF, roundFile, type StageExecutor, type StageRequest } from "./executors";
 import { git, headSha, runCommand, upToDate } from "./git";
+import { judgeSection, webDiff } from "./judge";
 import { composeBody, prBodyProblems } from "./pr-body";
 import {
   type HumanGate,
@@ -38,6 +39,9 @@ export type RunOptions = {
   // Stop once this stage is done, as bin/factory triage does. A later run picks up from there.
   stopAfter?: string;
   log?: (line: string) => void;
+  // The advisory UI judge: gets the spec and the web diff, gives back the saved judge output.
+  // Live runs call claude -p; a replay reads the recorded judge.json. Unset means no judge.
+  judge?: (spec: string, shown: string) => string | null;
 };
 
 export type RunEnd = { line: string; state: RunState | null; code: number };
@@ -306,6 +310,21 @@ function openDraftPr(run: Run, bodyFile: string): string | null {
   return null;
 }
 
+// When the change touches apps/web, the judge scores it and the body gets its advice.
+// It writes judge.json and never changes the run's outcome.
+function judgeUi(run: Run): string {
+  const diffFile = join(run.runDir, CHANGE_DIFF);
+  const specFile = join(run.runDir, "spec.md");
+  if (!run.options.judge || !existsSync(diffFile) || !existsSync(specFile)) return "";
+  const shown = webDiff(readFileSync(diffFile, "utf8"));
+  if (shown === "") return "";
+  const saved = run.options.judge(readFileSync(specFile, "utf8"), shown);
+  if (saved === null) return "";
+  writeFileSync(join(run.runDir, "judge.json"), saved);
+  run.log("  ui judge: advice written to judge.json");
+  return `\n${judgeSection(saved)}`;
+}
+
 function runPrStage(run: Run, stage: Stage): Step {
   const evidence = readEvidence(run);
   if (!evidence)
@@ -322,7 +341,7 @@ function runPrStage(run: Run, stage: Stage): Step {
     governance: run.factory.governance,
   });
   const bodyFile = join(run.runDir, stage.output);
-  writeFileSync(bodyFile, body);
+  writeFileSync(bodyFile, body + judgeUi(run));
   const check = { acs: ticket.acs, evidence, governance: run.factory.governance };
   const problems = prBodyProblems(body, check);
   if (problems.length > 0) {

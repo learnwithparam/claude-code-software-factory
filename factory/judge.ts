@@ -47,6 +47,23 @@ export function judgeArguments(spec: string, shown: string): string[] {
   ];
 }
 
+// The part of a git diff that touches the web app. The judge reads only this and the spec.
+export function webDiff(diff: string): string {
+  const files = diff.split(/^(?=diff --git )/m);
+  return files.filter((part) => part.startsWith("diff --git a/apps/web/")).join("");
+}
+
+// The pr-body section a human reads. The score is advice: no gate, check or test reads it.
+export function judgeSection(saved: string): string {
+  const read = readVerdict(saved);
+  const lines = ["## UI judge (advisory)", ""];
+  if (!read.ok) return [...lines, `The judge gave no verdict: ${read.why}.`, ""].join("\n");
+  lines.push(`Score ${read.verdict.score}/10. A small model read the spec and the apps/web diff.`);
+  lines.push("No gate reads this score.", "");
+  for (const reason of read.verdict.reasons) lines.push(`- ${reason}`);
+  return [...lines, ""].join("\n");
+}
+
 // Reads what Claude Code prints with --output-format json.
 // Its structured_output field holds the verdict.
 export function readVerdict(

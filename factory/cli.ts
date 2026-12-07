@@ -15,7 +15,8 @@ import { openDb, seed } from "../services/api/src/db";
 import { createBoard } from "./board";
 import { isMissing, loadFactory, loadGovernance, REPLAYS, RUNS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
-import { lineCounts } from "./git";
+import { lineCounts, runCommand } from "./git";
+import { judgeArguments } from "./judge";
 import { RECORDINGS } from "./recordings";
 import { raise, rateChange } from "./risk";
 import { approveMerge, checkMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
@@ -85,6 +86,10 @@ function replaySetup(id: string, finished: boolean): Setup {
     base: BASE_TAG,
     mode: "replay",
     executor: replayExecutor(join(root, RECORDINGS)),
+    judge: () => {
+      const saved = join(root, RECORDINGS, id, "judge.json");
+      return existsSync(saved) ? readFileSync(saved, "utf8") : null;
+    },
     approve: gates,
     fresh: true,
   };
@@ -113,6 +118,7 @@ function liveSetup(id: string): Setup {
     base: loaded.value.governance.baseBranch,
     mode: "live",
     executor: liveExecutor,
+    judge: (spec, shown) => runCommand(judgeArguments(spec, shown), root).output,
     approve: approvals(),
     openPr: has("--open-pr"),
     fresh: has("--fresh"),

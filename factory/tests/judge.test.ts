@@ -1,9 +1,11 @@
 // The judge is advice. Tests read saved output only; nothing here calls claude.
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { judgeArguments, readVerdict } from "../judge";
+import { judgeArguments, readVerdict, webDiff } from "../judge";
+import { runTicket } from "../run";
+import { makeRepo, options, removeRepo, runFolder, scriptedExecutor } from "./fixture";
 
 describe("judge", () => {
   test("reads the structured verdict from saved output", () => {
@@ -43,5 +45,51 @@ describe("judge", () => {
     rmSync(folder, { recursive: true, force: true });
     expect(ran.stdout.toString()).toBe("judge (advice only, never a gate): 8/10\n  - Clear.\n");
     expect(ran.exitCode).toBe(0);
+  });
+});
+
+const SAVED = JSON.stringify({
+  type: "result",
+  structured_output: { score: 6, reasons: ["The button has no label for a screen reader."] },
+});
+
+describe("the judge in the pr stage", () => {
+  test("webDiff keeps only the apps/web files of a diff", () => {
+    const diff = [
+      "diff --git a/apps/web/src/a.ts b/apps/web/src/a.ts\n+web\n",
+      "diff --git a/services/api/src/b.ts b/services/api/src/b.ts\n+api\n",
+    ].join("");
+    expect(webDiff(diff)).toBe("diff --git a/apps/web/src/a.ts b/apps/web/src/a.ts\n+web\n");
+  });
+
+  test("a web change gets judge.json and an advisory section in pr-body.md", async () => {
+    const root = makeRepo();
+    const asked: string[] = [];
+    const judge = (_spec: string, shown: string) => {
+      asked.push(shown);
+      return SAVED;
+    };
+    const run = { ...options(root, scriptedExecutor({ builds: ["ready"] })), judge };
+    const end = await runTicket({ ...run, approve: ["plan-approval" as const] });
+    const body = readFileSync(join(runFolder(root), "pr-body.md"), "utf8");
+    removeRepo(root);
+    expect(end.state?.state).toBe("draft_pr");
+    expect(asked[0]).toContain("apps/web/src/feature.ts");
+    expect(asked[0]).not.toContain("src/feature.txt");
+    expect(body).toContain("## UI judge (advisory)\n\nScore 6/10.");
+    expect(body).toContain("- The button has no label for a screen reader.");
+  });
+
+  test("a low score never changes the outcome, and no judge means no section", async () => {
+    const low = JSON.stringify({ structured_output: { score: 0, reasons: ["Wrong page."] } });
+    for (const judge of [() => low, undefined]) {
+      const root = makeRepo();
+      const run = { ...options(root, scriptedExecutor({ builds: ["ready"] })), judge };
+      const end = await runTicket({ ...run, approve: ["plan-approval" as const] });
+      const body = readFileSync(join(runFolder(root), "pr-body.md"), "utf8");
+      removeRepo(root);
+      expect(end.state?.state).toBe("draft_pr");
+      expect(body.includes("## UI judge (advisory)")).toBe(judge !== undefined);
+    }
   });
 });
