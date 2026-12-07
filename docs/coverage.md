@@ -154,7 +154,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-116 goes stale when ILI-115 merges, and a conflict parks for a human | Deterministic Verification Gates | `factory/tests/stale.test.ts::ILI-116 goes stale when ILI-115 merges, and its conflict parks for a human` | built |
 | A hand rebase is verified again before the merge approval | Deterministic Verification Gates | `factory/tests/stale.test.ts::a hand rebase is verified again before approval, and its lint slip is caught` | built |
 | The merge approval is pinned to the head the gates saw | Deterministic Verification Gates | `factory/tests/stale.test.ts::once the slip is fixed, ILI-116 is approved at the head the gates saw` | built |
-| The screencast recorder stops on any permission question it does not expect | Pre-work | `tests/record/approve.test.ts::an unexpected shell command stops the recording` | built |
+| The screencast recorder stops on any permission question it does not expect | Pre-work | `tests/record/approve.test.ts::a shell command question always stops the recording` | built |
 | A merge at an old head is refused | Deterministic Verification Gates | `factory/tests/stale.test.ts::a commit after the merge approval makes it stale: rebase and re-verify` | built |
 | The open PR limit holds online and offline, and a stale base is refused | Deterministic Verification Gates | `factory/tests/cli.test.ts::offline, three open runs refuse a fourth` | planned |
 | The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |

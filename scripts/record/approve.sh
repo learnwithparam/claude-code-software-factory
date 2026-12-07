@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
 # Decides how the recorder answers a permission question on the recorded Claude's screen.
-# It prints "none" (no question), "yes", or "stop". Only two things get a yes: an edit to a
-# file inside the throwaway tree, and a shell command that starts with a safe word and has no
-# chaining, redirect, push, force or delete. Anything else stops the recording.
+# It prints "none" (no question), "yes", or "stop". Shell commands are never approved here:
+# the ones a scene needs are allowed by the tree's own .claude/settings.json, so Claude Code
+# itself decides. The only yes is an edit to a plain relative path inside the throwaway tree.
+# Dot folders are refused, except .ai-sdlc where the factory keeps its run files.
 
-SAFE_WORDS='bun|bunx|cargo|ls|cat|head|wc|grep|mkdir'
-SAFE_GIT='git (add|commit|status|diff|log|show|switch|checkout|branch|worktree|rev-parse|merge)'
-UNSAFE='[;&|`$<>]|push|--force|(^| )rm( |$)'
+plain_path() {
+  local path=$1
+  [[ $path =~ ^[A-Za-z0-9._/-]+$ ]] || return 1
+  [[ $path != /* && $path != *..* ]] || return 1
+  [[ $path == .ai-sdlc/* || ${path:0:1} != "." ]]
+}
 
 permission_answer() {
-  local shown=$1 command
-  if ! grep -Eq 'Do you want to (proceed|make this edit|create|allow)' <<<"$shown"; then
+  local question path
+  question=$(grep -E 'Do you want to (proceed|make this edit|create|allow)' <<<"$1" | tail -n 1)
+  if [[ -z $question ]]; then
     echo none
     return
   fi
-  if grep -Eq 'Do you want to (make this edit to|create) [^/]' <<<"$shown"; then
-    echo yes
-    return
-  fi
-  command=$(awk '/Bash command/ { found = 1; next } found && NF { print; exit }' <<<"$shown")
-  command=${command#"${command%%[![:space:]]*}"}
-  if grep -Eq 'Do you want to proceed' <<<"$shown" &&
-    grep -Eq "^($SAFE_WORDS|$SAFE_GIT)( |$)" <<<"$command" &&
-    ! grep -Eq "$UNSAFE" <<<"$command"; then
+  path=$(sed -nE 's/.*Do you want to (make this edit to|create) ([^ ?]+)\?.*/\2/p' <<<"$question")
+  if [[ -n $path ]] && plain_path "$path"; then
     echo yes
     return
   fi

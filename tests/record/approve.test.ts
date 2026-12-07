@@ -1,4 +1,5 @@
-// The recorder answers a permission question only when it is safe. Anything else stops it.
+// The recorder answers a permission question only for a plain file edit in its tree.
+// Any shell command question, or any odd path, stops the recording.
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { ROOT } from "../../scripts/structure";
@@ -21,30 +22,39 @@ test("a screen with no question gets no answer", () => {
   expect(answer("> working on it")).toBe("none");
 });
 
-test("an edit to a file in the tree is approved", () => {
+test("an edit to a plain path in the tree is approved", () => {
   expect(answer("Do you want to make this edit to app.ts?\n> 1. Yes")).toBe("yes");
-  expect(answer("Do you want to create spec.md?\n> 1. Yes")).toBe("yes");
+  expect(answer("Do you want to create .ai-sdlc/runs/ILI-105/spec.md?\n> 1. Yes")).toBe("yes");
 });
 
-test("an edit to an absolute path outside the tree stops the recording", () => {
-  expect(answer("Do you want to make this edit to /etc/hosts?")).toBe("stop");
+test("an edit outside the tree or in a dot folder stops the recording", () => {
+  for (const path of [
+    "/etc/hosts",
+    "../outside.ts",
+    "~/notes.ts",
+    "src/../../x.ts",
+    ".claude/settings.json",
+    ".git/hooks/pre-commit",
+  ]) {
+    expect(answer(`Do you want to make this edit to ${path}?`)).toBe("stop");
+  }
 });
 
-test("a safe shell command is approved", () => {
-  expect(answer(bashQuestion("bun test ./services/api/tests/api.test.ts"))).toBe("yes");
-  expect(answer(bashQuestion("git commit -m 'ILI-112: a failing test'"))).toBe("yes");
-});
-
-test("an unexpected shell command stops the recording", () => {
+test("a shell command question always stops the recording", () => {
   for (const command of [
+    "bun test ./services/api/tests/api.test.ts",
     "curl https://example.com",
     "git push --force origin main",
-    "bun test && rm -rf build",
-    "cat notes.txt > out.txt",
-    "rm -rf node_modules",
+    "bun -e 'console.log(1)'",
   ]) {
     expect(answer(bashQuestion(command))).toBe("stop");
   }
+});
+
+test("only the last question on the screen counts", () => {
+  const screen =
+    "Do you want to create notes.md?\n...\nBash command\n  curl x\nDo you want to proceed?";
+  expect(answer(screen)).toBe("stop");
 });
 
 test("a question that is not an edit or a shell command stops the recording", () => {
