@@ -121,4 +121,4 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 
 ## Where to go next
 
-You ran one ticket from the backlog to a draft PR, with proof a reviewer can check in two minutes. Now point the factory at your own repo. Copy `.ai-sdlc/`, `.claude/` and `verify/`, write your own governance and gates, and hand in one real run folder for the assignment.
+You ran one ticket from the backlog to a draft PR, with proof a reviewer can check in two minutes. Now point the factory at your own repo. Copy six folders: `.ai-sdlc/`, `.claude/`, `verify/`, `factory/`, `bin/` and `config/`. Run `bun add zod`, since the factory reads its files with it. Then edit only `.ai-sdlc/governance.json` so its tiers name your own folders. The hooks need no edits. Hand in one real run folder for the assignment.

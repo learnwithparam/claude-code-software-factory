@@ -282,8 +282,9 @@ function runLocked(
   stage = "",
   tool = "Edit",
   input: Record<string, unknown> = { file_path: filePath, new_string: "x" },
+  cwd = ROOT,
 ) {
-  const call = { tool_name: tool, tool_input: input, cwd: ROOT };
+  const call = { tool_name: tool, tool_input: input, cwd };
   return Bun.spawnSync(["bun", GUARD], {
     cwd: ROOT,
     stdin: new TextEncoder().encode(JSON.stringify(call)),
@@ -294,6 +295,7 @@ function runLocked(
       FACTORY_RUN_DIR: mkdtempSync(join(tmpdir(), "lock-")),
       SDLC_CHANGE_TYPE: changeType,
       FACTORY_STAGE: stage,
+      FACTORY_TICKET: "ILI-102",
     },
   });
 }
@@ -334,6 +336,25 @@ test("on a bug ticket running the tests is still allowed", () => {
 
 test("after triage a missing ticket type locks old tests: the lock fails closed", () => {
   expect(runLocked("", "services/api/tests/api.test.ts", "build").exitCode).toBe(2);
+});
+
+test("a session in a subfolder cannot reach an old test by a shorter path", () => {
+  const input = { file_path: "tests/api.test.ts", new_string: "x" };
+  const inApi = join(ROOT, "services", "api");
+  expect(runLocked("bug", "", "build", "Edit", input, inApi).exitCode).toBe(2);
+});
+
+test("an old test named in other letter case is still locked", () => {
+  expect(runLocked("bug", "services/api/tests/API.TEST.TS", "build").exitCode).toBe(2);
+  const command = "sed -i 's/a/b/' services/api/tests/API.TEST.TS";
+  expect(runLocked("bug", "", "build", "Bash", { command }).exitCode).toBe(2);
+});
+
+test("no stage may change the ticket file its type comes from", () => {
+  const input = { file_path: "backlog/ILI-102.md", new_string: "type: feature" };
+  expect(runLocked("feature", "", "build", "Edit", input).exitCode).toBe(2);
+  const command = "sed -i 's/bug/feature/' BACKLOG/ili-102.md";
+  expect(runLocked("feature", "", "build", "Bash", { command }).exitCode).toBe(2);
 });
 
 test("after triage Claude may not rewrite triage.json to unlock the tests", () => {

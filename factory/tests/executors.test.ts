@@ -30,6 +30,7 @@ function request(stageId: string): StageRequest {
     stage,
     round: 1,
     ticketId: "ILI-107",
+    changeType: "feature",
     runDir,
     workDir: runDir,
     configRoot: ROOT,
@@ -112,9 +113,9 @@ test("the prompt comes after --, so --allowedTools never swallows it", () => {
   expect(marker).toBe(argv.length - 2);
 });
 
-test("each claude -p child is told the ticket type, so the guard can lock old tests", () => {
-  const build = request("build");
-  expect(stageEnv(build).SDLC_CHANGE_TYPE).toBe("");
-  writeFileSync(join(build.runDir, "triage.json"), JSON.stringify({ id: "ILI-102", type: "bug" }));
+test("each claude -p child is told the backlog type, and triage.json cannot change it", () => {
+  const build = { ...request("build"), changeType: "bug" };
+  writeFileSync(join(build.runDir, "triage.json"), JSON.stringify({ type: "feature" }));
   expect(stageEnv(build).SDLC_CHANGE_TYPE).toBe("bug");
+  expect(stageEnv(build).FACTORY_TICKET).toBe("ILI-107");
 });

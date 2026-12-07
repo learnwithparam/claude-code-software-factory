@@ -65,6 +65,12 @@ test("a bug fix that renames an old test and weakens it is refused", () => {
   expect(repo.verify().output).toContain("tests changed: services/api/tests/one.test.ts");
 });
 
+test("a bug fix that edits its own ticket file is refused", () => {
+  const repo = fixture(["test-lock"]);
+  repo.put("backlog/ILI-1.md", "---\ntype: feature\n---\n");
+  expect(repo.verify().output).toContain("backlog/ILI-1.md changed");
+});
+
 test("a bug fix that only adds a test passes the lock", () => {
   const repo = fixture(["test-lock"]);
   repo.put("services/api/tests/one.test.ts", `${OLD_TEST}test("two", () => expect(2).toBe(2));\n`);

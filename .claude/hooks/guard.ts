@@ -5,8 +5,8 @@
 // It is one layer: the deny rules in settings.json and the gates in CI are the others.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { findSecret } from "../../scripts/secret-shapes";
 import { hiddenFolders, namedFolder } from "./hidden";
+import { findSecret } from "./secret-shapes";
 
 export type Governance = {
   hiddenPaths: string[];
@@ -49,13 +49,12 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 const matches = (patterns: string[], path: string) =>
   patterns.some((pattern) => new Bun.Glob(pattern).match(path));
 
-// Resolves "./x", "a/../holdout/x" and absolute paths to one repo path, so a detour cannot hide it.
-// A path outside the repo keeps its leading "..", and no rule matches it.
-function repoPath(call: ToolCall, value: unknown): string {
+// Resolves "./x", "a/../holdout/x" and absolute paths to one path from the project root, so a
+// detour or a session in a subfolder cannot hide it. A path outside the repo keeps its "..".
+function repoPath(call: ToolCall, value: unknown, root: string): string {
   const path = text(value);
   if (!path) return "";
-  const root = call.cwd ?? process.cwd();
-  return relative(root, resolve(root, path));
+  return relative(root, resolve(call.cwd ?? root, path));
 }
 
 // The fixed start of a glob, such as ".claude/hooks/" for ".claude/hooks/**".
@@ -133,17 +132,22 @@ function newText(input: Record<string, unknown>): string {
 
 // The test lock: on a bug or security ticket, a test that is already in git is the spec. Claude
 // may add new tests, but an edit to an old one could make a wrong fix pass. Inside a factory run
-// after triage, a missing or unknown type locks too: the lock fails closed.
+// after triage, a missing or unknown type locks too: the lock fails closed. This is the early
+// warning. The test-lock gate in verify/gates.ts diffs against the base, so a write this text
+// match misses still fails there. Names are compared in lower case, as on a Mac disk.
 const LOCKED_TYPES = ["bug", "security"];
 const OPEN_TYPES = ["feature", "dependency", "port"];
 const TEST_FILE = ["**/*.test.ts", "**/*.spec.ts", "**/tests/**"];
-const TEST_IN_COMMAND = /\.(test|spec)\.ts\b|(^|[\s/"'])tests\//;
-const GIT_WRITE = /\bgit\s+(rm|mv|checkout|restore|apply)\b/;
+const TEST_IN_COMMAND = /\.(test|spec)\.ts\b|(^|[\s/"'])tests\//i;
+const TEST_NAME = /\.(test|spec)\.ts$/;
+const GIT_WRITE = /\bgit\s+(rm|mv|checkout|restore|apply)\b|\bpatch\b/;
 
-// afterTriage is true inside a factory run once triage has written the type.
+// afterTriage is true inside a factory run once triage is done. ticketFile is the run's backlog
+// file: the factory reads the ticket's type from it, so no stage may change it.
 export type TestLock = {
   changeType: string;
   afterTriage: boolean;
+  ticketFile: string;
   tracked: (path: string) => boolean;
 };
 
@@ -156,43 +160,68 @@ function locked(lock: TestLock | undefined): boolean {
 const lockReason = (lock: TestLock) =>
   `a ${lock.changeType || "untyped"} ticket may add tests, not change one that exists`;
 
-function checkTestLock(lock: TestLock | undefined, path: string): Block | null {
-  if (!lock || !locked(lock)) return null;
-  // The type comes from triage.json, so after triage that file is the runner's, not Claude's.
-  if (lock.afterTriage && path.endsWith("triage.json")) {
-    return { rule: "test-lock", reason: "triage.json is fixed once triage is done", target: path };
+// The files a run's type and plan come from belong to the runner and the human, not to Claude.
+// named says if a lower-case file name appears in the path or command.
+function runnerFile(lock: TestLock, named: (file: string) => boolean): string | null {
+  if (lock.ticketFile && named(lock.ticketFile.toLowerCase())) {
+    return "the ticket file is the human's spec";
   }
-  if (!matches(TEST_FILE, path) || !lock.tracked(path)) return null;
+  if (lock.afterTriage && named("triage.json")) return "triage.json is fixed once triage is done";
+  return null;
+}
+
+function checkTestLock(lock: TestLock | undefined, path: string): Block | null {
+  if (!lock) return null;
+  const lower = path.toLowerCase();
+  const owned = runnerFile(lock, (file) => lower === file || lower.endsWith(`/${file}`));
+  if (owned) return { rule: "test-lock", reason: owned, target: path };
+  if (!locked(lock)) return null;
+  // A test reached through a path outside the project cannot be checked in git: fail closed.
+  const outside = lower.startsWith("..") && TEST_NAME.test(lower);
+  if (!outside && (!matches(TEST_FILE, lower) || !lock.tracked(path))) return null;
   return { rule: "test-lock", reason: lockReason(lock), target: path };
 }
 
 // A shell write that names a test file or triage.json. This cannot tell an old test from a new
 // one, so on a locked ticket new tests go through Write, not the shell.
 function checkShellTestLock(lock: TestLock | undefined, command: string): Block | null {
-  if (!lock || !locked(lock)) return null;
+  if (!lock) return null;
   // "2>&1" and "> /dev/null" write no file, so they do not count.
   const writes = command.replace(/\d*>&\d+/g, "").replace(/\d*>\s*\/dev\/null/g, "");
   if (!SHELL_WRITE.test(writes) && !GIT_WRITE.test(writes)) return null;
-  const namesTriage = lock.afterTriage && command.includes("triage.json");
-  if (!namesTriage && !TEST_IN_COMMAND.test(command)) return null;
+  const lower = command.toLowerCase();
+  const owned = runnerFile(lock, (file) => lower.includes(file));
+  if (owned) return { rule: "test-lock", reason: owned, target: command };
+  if (!locked(lock) || !TEST_IN_COMMAND.test(command)) return null;
   return { rule: "test-lock", reason: lockReason(lock), target: command };
 }
 
-export function decide(governance: Governance, call: ToolCall, lock?: TestLock): Block | null {
+// A Grep or Glob whose pattern names a hidden folder.
+function checkSearch(governance: Governance, call: ToolCall): Block | null {
+  if (call.tool_name !== "Grep" && call.tool_name !== "Glob") return null;
+  const pattern = text(call.tool_input.pattern) + text(call.tool_input.glob);
+  const hidden = hiddenFolders(governance.hiddenPaths).find((folder) => pattern.includes(folder));
+  return hidden ? hiddenBlock(hidden, pattern) : null;
+}
+
+// root is the project root. Every path is read from it, the same root git ls-files runs in.
+export function decide(
+  governance: Governance,
+  call: ToolCall,
+  lock?: TestLock,
+  root = call.cwd ?? process.cwd(),
+): Block | null {
   const input = call.tool_input;
   if (call.tool_name === "Bash") {
     const command = text(input.command);
     return checkBash(governance, command) ?? checkShellTestLock(lock, command);
   }
-  const path = repoPath(call, input.file_path ?? input.notebook_path ?? input.path);
+  const path = repoPath(call, input.file_path ?? input.notebook_path ?? input.path, root);
   const writes = ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(call.tool_name);
   const pathBlock = path ? checkPath(governance, path, writes) : null;
   if (pathBlock) return pathBlock;
-  if (call.tool_name === "Grep" || call.tool_name === "Glob") {
-    const pattern = text(input.pattern) + text(input.glob);
-    const hidden = hiddenFolders(governance.hiddenPaths).find((folder) => pattern.includes(folder));
-    if (hidden) return hiddenBlock(hidden, pattern);
-  }
+  const searchBlock = checkSearch(governance, call);
+  if (searchBlock) return searchBlock;
   if (!writes) return null;
   const locked = checkTestLock(lock, path);
   if (locked) return locked;
@@ -224,14 +253,17 @@ function main() {
   const governance = JSON.parse(readFileSync(join(root, ".ai-sdlc", "governance.json"), "utf8"));
   // git exits 1 for a file it does not track. Any other failure counts as tracked: fail closed.
   const tracked = (path: string) =>
-    Bun.spawnSync(["git", "ls-files", "--error-unmatch", "--", path], { cwd: root }).exitCode !== 1;
+    Bun.spawnSync(["git", "ls-files", "--error-unmatch", "--", `:(icase)${path}`], { cwd: root })
+      .exitCode !== 1;
   const stage = process.env.FACTORY_STAGE ?? "";
+  const ticket = process.env.FACTORY_TICKET ?? "";
   const lock = {
     changeType: process.env.SDLC_CHANGE_TYPE ?? "",
     afterTriage: stage !== "" && stage !== "triage",
+    ticketFile: ticket ? `backlog/${ticket}.md` : "",
     tracked,
   };
-  const block = decide(governance, call, lock);
+  const block = decide(governance, call, lock, root);
   if (!block) process.exit(0);
   const file = auditFile(root);
   if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });

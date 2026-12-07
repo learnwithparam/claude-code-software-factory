@@ -201,6 +201,7 @@ function stageRequest(run: Run, stage: Stage, round: number): StageRequest {
     stage,
     round,
     ticketId: run.options.id,
+    changeType: run.factory.ticket.type,
     runDir: run.runDir,
     workDir: run.options.workDir,
     configRoot: run.options.configRoot,

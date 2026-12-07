@@ -46,8 +46,13 @@ function tail(text: string, lines = 30): string {
 const existedAt = (base: string, file: string) =>
   runCommand(["git", "cat-file", "-e", `${base}:${file}`], ROOT).code === 0;
 
-// A bug fix may add tests. It may not change or delete a test that was already there.
-function testLock(base: string, files: string[]): Result {
+// A bug fix may add tests. It may not change or delete a test that was already there, nor the
+// ticket file its type comes from.
+function testLock(base: string, files: string[], id: string): Result {
+  const ticket = `backlog/${id}.md`;
+  if (files.some((file) => file.toLowerCase() === ticket.toLowerCase())) {
+    return { pass: false, detail: `${ticket} changed: the ticket is the human's spec` };
+  }
   const touched = files.filter((file) => TEST.test(file));
   const changed = touched.filter((file) => {
     if (!existedAt(base, file)) return false;
@@ -136,7 +141,7 @@ function holdout(id: string): Result {
 function firstFailure(gates: string[], base: string, id: string): string {
   const files = changedFiles(base);
   const run: Record<string, () => Result> = {
-    "test-lock": () => testLock(base, files),
+    "test-lock": () => testLock(base, files, id),
     "fast-tests": fastTests,
     "pr-gate": () => prGate(files),
     holdout: () => holdout(id),
