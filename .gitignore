@@ -13,6 +13,6 @@ apps/web/dist/
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
-.ai-sdlc/audit.jsonl
+.ai-sdlc/runs/audit.jsonl
 *.tsbuildinfo
 .ai-sdlc/replays/

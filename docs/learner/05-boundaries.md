@@ -67,7 +67,7 @@ Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env a
 Make .claude/hooks/guard.ts, a PreToolUse hook. It reads the tool call as JSON on stdin and reads paths from .ai-sdlc/governance.json. Never name an app folder in the hook itself.
 Block with exit 2 and a one-line reason: any read, search or run of holdout/; env files; rm -rf in any flag order; force push; --no-verify; git reset --hard; writes to protected paths, including shell redirects and sed -i; a key in any write, including each MultiEdit edit; and imports that break boundaryRules.
 Resolve every path against the project folder first, so "a/../holdout" is caught.
-Add one JSON line per block to .ai-sdlc/audit.jsonl. If anything goes wrong, block.
+Add one JSON line per block to .ai-sdlc/runs/audit.jsonl. If anything goes wrong, block.
 Register it in .claude/settings.json for Bash, Read, Grep, Glob, Write, Edit, MultiEdit and NotebookEdit.
 ```
 

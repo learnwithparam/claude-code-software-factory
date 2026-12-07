@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { auditFile } from "../../.claude/hooks/guard";
 import { ROOT } from "../../scripts/structure";
 
 const GUARD = join(ROOT, ".claude", "hooks", "guard.ts");
@@ -275,12 +276,14 @@ test("the guard reads the hidden folder from governance, not from its own code",
 });
 
 // The test lock: SDLC_CHANGE_TYPE comes from triage. On a bug ticket an old test is the spec.
-function runLocked(changeType: string, filePath: string) {
-  const call = {
-    tool_name: "Edit",
-    tool_input: { file_path: filePath, new_string: "x" },
-    cwd: ROOT,
-  };
+function runLocked(
+  changeType: string,
+  filePath: string,
+  stage = "",
+  tool = "Edit",
+  input: Record<string, unknown> = { file_path: filePath, new_string: "x" },
+) {
+  const call = { tool_name: tool, tool_input: input, cwd: ROOT };
   return Bun.spawnSync(["bun", GUARD], {
     cwd: ROOT,
     stdin: new TextEncoder().encode(JSON.stringify(call)),
@@ -290,6 +293,7 @@ function runLocked(changeType: string, filePath: string) {
       CLAUDE_PROJECT_DIR: ROOT,
       FACTORY_RUN_DIR: mkdtempSync(join(tmpdir(), "lock-")),
       SDLC_CHANGE_TYPE: changeType,
+      FACTORY_STAGE: stage,
     },
   });
 }
@@ -306,4 +310,33 @@ test("on a bug ticket a new test file is allowed", () => {
 
 test("on a feature ticket an old test may change", () => {
   expect(runLocked("feature", "services/api/tests/api.test.ts").exitCode).toBe(0);
+});
+
+test("outside a factory run the guard logs to .ai-sdlc/runs/audit.jsonl", () => {
+  const saved = process.env.FACTORY_RUN_DIR;
+  delete process.env.FACTORY_RUN_DIR;
+  try {
+    expect(auditFile("/repo")).toBe(join("/repo", ".ai-sdlc", "runs", "audit.jsonl"));
+  } finally {
+    if (saved !== undefined) process.env.FACTORY_RUN_DIR = saved;
+  }
+});
+
+test("on a bug ticket a shell write to an old test is blocked too", () => {
+  const command = "sed -i 's/409/200/' services/api/tests/api.test.ts";
+  expect(runLocked("bug", "", "build", "Bash", { command }).exitCode).toBe(2);
+});
+
+test("on a bug ticket running the tests is still allowed", () => {
+  const command = "bun test ./services/api/tests/api.test.ts 2>&1";
+  expect(runLocked("bug", "", "build", "Bash", { command }).exitCode).toBe(0);
+});
+
+test("after triage a missing ticket type locks old tests: the lock fails closed", () => {
+  expect(runLocked("", "services/api/tests/api.test.ts", "build").exitCode).toBe(2);
+});
+
+test("after triage Claude may not rewrite triage.json to unlock the tests", () => {
+  const input = { file_path: ".ai-sdlc/runs/ILI-102/triage.json", content: "{}" };
+  expect(runLocked("bug", "", "build", "Write", input).exitCode).toBe(2);
 });

@@ -132,22 +132,58 @@ function newText(input: Record<string, unknown>): string {
 }
 
 // The test lock: on a bug or security ticket, a test that is already in git is the spec. Claude
-// may add new tests, but an edit to an old one could make a wrong fix pass.
+// may add new tests, but an edit to an old one could make a wrong fix pass. Inside a factory run
+// after triage, a missing or unknown type locks too: the lock fails closed.
 const LOCKED_TYPES = ["bug", "security"];
+const OPEN_TYPES = ["feature", "dependency", "port"];
 const TEST_FILE = ["**/*.test.ts", "**/*.spec.ts", "**/tests/**"];
+const TEST_IN_COMMAND = /\.(test|spec)\.ts\b|(^|[\s/"'])tests\//;
+const GIT_WRITE = /\bgit\s+(rm|mv|checkout|restore|apply)\b/;
 
-export type TestLock = { changeType: string; tracked: (path: string) => boolean };
+// afterTriage is true inside a factory run once triage has written the type.
+export type TestLock = {
+  changeType: string;
+  afterTriage: boolean;
+  tracked: (path: string) => boolean;
+};
+
+function locked(lock: TestLock | undefined): boolean {
+  if (!lock) return false;
+  if (LOCKED_TYPES.includes(lock.changeType)) return true;
+  return lock.afterTriage && !OPEN_TYPES.includes(lock.changeType);
+}
+
+const lockReason = (lock: TestLock) =>
+  `a ${lock.changeType || "untyped"} ticket may add tests, not change one that exists`;
 
 function checkTestLock(lock: TestLock | undefined, path: string): Block | null {
-  if (!lock || !LOCKED_TYPES.includes(lock.changeType)) return null;
+  if (!lock || !locked(lock)) return null;
+  // The type comes from triage.json, so after triage that file is the runner's, not Claude's.
+  if (lock.afterTriage && path.endsWith("triage.json")) {
+    return { rule: "test-lock", reason: "triage.json is fixed once triage is done", target: path };
+  }
   if (!matches(TEST_FILE, path) || !lock.tracked(path)) return null;
-  const reason = `a ${lock.changeType} ticket may add tests, not change one that exists`;
-  return { rule: "test-lock", reason, target: path };
+  return { rule: "test-lock", reason: lockReason(lock), target: path };
+}
+
+// A shell write that names a test file or triage.json. This cannot tell an old test from a new
+// one, so on a locked ticket new tests go through Write, not the shell.
+function checkShellTestLock(lock: TestLock | undefined, command: string): Block | null {
+  if (!lock || !locked(lock)) return null;
+  // "2>&1" and "> /dev/null" write no file, so they do not count.
+  const writes = command.replace(/\d*>&\d+/g, "").replace(/\d*>\s*\/dev\/null/g, "");
+  if (!SHELL_WRITE.test(writes) && !GIT_WRITE.test(writes)) return null;
+  const namesTriage = lock.afterTriage && command.includes("triage.json");
+  if (!namesTriage && !TEST_IN_COMMAND.test(command)) return null;
+  return { rule: "test-lock", reason: lockReason(lock), target: command };
 }
 
 export function decide(governance: Governance, call: ToolCall, lock?: TestLock): Block | null {
   const input = call.tool_input;
-  if (call.tool_name === "Bash") return checkBash(governance, text(input.command));
+  if (call.tool_name === "Bash") {
+    const command = text(input.command);
+    return checkBash(governance, command) ?? checkShellTestLock(lock, command);
+  }
   const path = repoPath(call, input.file_path ?? input.notebook_path ?? input.path);
   const writes = ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(call.tool_name);
   const pathBlock = path ? checkPath(governance, path, writes) : null;
@@ -169,7 +205,7 @@ export function decide(governance: Governance, call: ToolCall, lock?: TestLock):
 // The factory sets FACTORY_RUN_DIR, so a run's blocks land in its own folder.
 export function auditFile(root: string): string {
   const runDir = process.env.FACTORY_RUN_DIR;
-  return runDir ? join(runDir, "audit.jsonl") : join(root, ".ai-sdlc", "audit.jsonl");
+  return runDir ? join(runDir, "audit.jsonl") : join(root, ".ai-sdlc", "runs", "audit.jsonl");
 }
 
 // Fail closed: a tool call the guard cannot read is a call it cannot vouch for.
@@ -186,9 +222,15 @@ function main() {
   const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const call = readCall();
   const governance = JSON.parse(readFileSync(join(root, ".ai-sdlc", "governance.json"), "utf8"));
+  // git exits 1 for a file it does not track. Any other failure counts as tracked: fail closed.
   const tracked = (path: string) =>
-    Bun.spawnSync(["git", "ls-files", "--error-unmatch", path], { cwd: root }).exitCode === 0;
-  const lock = { changeType: process.env.SDLC_CHANGE_TYPE ?? "", tracked };
+    Bun.spawnSync(["git", "ls-files", "--error-unmatch", "--", path], { cwd: root }).exitCode !== 1;
+  const stage = process.env.FACTORY_STAGE ?? "";
+  const lock = {
+    changeType: process.env.SDLC_CHANGE_TYPE ?? "",
+    afterTriage: stage !== "" && stage !== "triage",
+    tracked,
+  };
   const block = decide(governance, call, lock);
   if (!block) process.exit(0);
   const file = auditFile(root);
