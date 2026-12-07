@@ -1,5 +1,11 @@
 [
   {
+    "file": "blueprint/naive-ILI-101/naive-run.jsonl",
+    "sha256": "cbb550addcdc0d04ed1577f58cabb972155677f81b7737fb3ee35b3f15d62763",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T15:07:26.175Z"
+  },
+  {
     "file": "boundaries/ILI-101/audit.jsonl",
     "sha256": "0be06c926bb5954e4ea0726b7e3d80583bdd75f8c8979493ae2232c35d488ef3",
     "savedAt": "2026-12-07T12:08:36.619Z"

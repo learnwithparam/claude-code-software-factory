@@ -6,8 +6,10 @@
 // reason here and in `bun run factory`.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { checkRecording } from "../factory/recordings";
 import { ROOT } from "../scripts/structure";
 import { type Rule, read, readJson, run } from "./lib/rule";
+import { events, toolCalls } from "./lib/transcript";
 
 type Schema = typeof import("../factory/schema");
 type Risk = typeof import("../factory/risk");
@@ -27,6 +29,32 @@ async function governanceOf(dir: string) {
   const { parseGovernance } = await schema();
   const parsed = parseGovernance(readJson(dir, ".ai-sdlc/governance.json"));
   return parsed.ok ? parsed.value : null;
+}
+
+const NAIVE = "blueprint/naive-ILI-101/naive-run.jsonl";
+const NAIVE_RUN = "docs/runs/01-naive-triage.json";
+
+type NaiveRun = {
+  measures?: { handoff_files?: number };
+  risk?: { computed?: string; paths?: string[] };
+};
+
+// The saved naive run is real and wrote nothing, and its computed risk is what bun run risk
+// gives today for the files it named.
+async function naiveRunHolds(dir: string): Promise<boolean> {
+  if (!checkRecording(join(dir, "finished/recordings"), NAIVE).ok) return false;
+  const stream = read(dir, `finished/recordings/${NAIVE}`);
+  const writes = toolCalls(events(stream)).filter((call) =>
+    ["Write", "Edit", "MultiEdit"].includes(call.name),
+  );
+  const saved = readJson<NaiveRun>(dir, NAIVE_RUN);
+  const governance = await governanceOf(dir);
+  const paths = saved?.risk?.paths ?? [];
+  if (!governance || paths.length === 0 || writes.length > 0) return false;
+  const { rateChange } = await risk();
+  const files = paths.map((path) => ({ path, added: 1, removed: 0 }));
+  const computed = rateChange(files, governance).tier;
+  return saved?.measures?.handoff_files === 0 && saved.risk?.computed === computed;
 }
 
 // Folders git ignores, so no change ever lands in them.
@@ -119,6 +147,12 @@ const rules: Rule[] = [
       );
     },
     tryNext: "Ask Claude to add a boundary rule from apps/web/ that denies services/",
+  },
+  {
+    says: "the saved naive ILI-101 run wrote no handoff file, and bun run risk rates its files",
+    kind: "behavioral",
+    test: naiveRunHolds,
+    tryNext: "Read docs/runs/01-naive-triage.json and run bun run risk on the paths it lists",
   },
   {
     says: "bun run factory gets past the blueprint and names the next missing stage",
