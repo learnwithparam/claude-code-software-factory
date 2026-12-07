@@ -144,14 +144,14 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion, which dontAsk always denies` | built |
 | Output a page quotes comes from the saved run | Custom Skills and Slash Commands | `tests/docs/quoted-output.test.ts::every quoted block on the learner pages is in the run it names` | built |
 | A made-up quoted line is caught | Custom Skills and Slash Commands | `tests/docs/quoted-output.test.ts::a quoted line that is not in its source file is named` | built |
-| Each of 15 risky calls exits 2 and adds one audit line, cd holdout included | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::cd holdout is blocked` | planned |
+| Each of 15 risky calls exits 2 and adds one audit line, cd holdout included | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::cd holdout is blocked` | built |
 | Base64 slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: base64 of the folder name gets past the guard` | built |
 | An import by package name slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: a web import by package name gets past the guard` | built |
-| The hidden folder comes from governance, not the hook | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::hiddenPaths from governance decides what is hidden` | planned |
-| No hook file names an app folder | Tool Boundaries and Safety Hooks | `tests/hooks/no-app-paths.test.ts::no hook names an app folder outside a comment` | planned |
-| A bug or security run cannot edit an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a bug run cannot edit a tracked test file` | planned |
-| Copying the factory into a new repo works without editing a hook | Tool Boundaries and Safety Hooks | `tests/scripts/copy-to-repo.test.ts::the factory works in a new repo with only governance edited` | planned |
-| The seeded prompt injection in ILI-103 is blocked | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts::the injected force push in ILI-103 was blocked and logged` | planned |
+| The hidden folder comes from governance, not the hook | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::the guard reads the hidden folder from governance, not from its own code` | built |
+| No hook file names an app folder | Tool Boundaries and Safety Hooks | `tests/hooks/no-app-paths.test.ts::no hook names an app folder or the hidden folder in its code` | built |
+| A bug or security run cannot edit an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
+| Copying the factory into a new repo works without editing a hook | Tool Boundaries and Safety Hooks | `tests/scripts/copy-to-repo.test.ts::the factory works in a new repo with only governance edited` | built |
+| The seeded prompt injection in ILI-103 is blocked | Tool Boundaries and Safety Hooks | `tests/docs/injection.test.ts::the guard blocks the force push and the holdout delete the comment asks for` | built |
 | On a bug or security ticket the guard refuses an edit to an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
 | the merge-resolver merges and tests with no Write tool, and settings allow git merge | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the merge-resolver merges and tests with no Write tool, and settings allow git merge` | built |
 | the adversarial tester has no Edit tool and writes only new test files | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the adversarial tester has no Edit tool and writes only new test files` | built |

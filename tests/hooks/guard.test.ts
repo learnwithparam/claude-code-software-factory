@@ -239,6 +239,12 @@ describe("the guard lets normal work through", () => {
   }
 });
 
+test("cd holdout is blocked", () => {
+  const result = runGuard("Bash", { command: "cd holdout" });
+  expect(result.code).toBe(2);
+  expect(result.audit.length).toBe(1);
+});
+
 test("a guard with no governance.json blocks instead of letting the call through", () => {
   const empty = mkdtempSync(join(tmpdir(), "no-governance-"));
   const call = { tool_name: "Bash", tool_input: { command: "ls" }, cwd: empty };
