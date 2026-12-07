@@ -48,12 +48,25 @@ flowchart LR
 
 There are two layers, and each one catches what the other misses.
 
-- **Deny rules** are simple and fast. `Read(./holdout/**)` also stops `cat holdout/x`. But a script can still read the file, and a deny leaves no log.
-- **The hook** is code. It runs before the deny rules, so it sees every call. It exits 2 to block, and its error text goes back to Claude as the reason. It reads its paths from `.ai-sdlc/governance.json`, so leads change one file, not the code.
+- **Deny rules** are simple and fast. A Read deny such as `Read(./holdout/**)` also stops `cat holdout/x`. But `grep -r` or a script that opens the file can still read it, and a deny leaves no log. That is why the hook exists.
+- **The hook** is code. It sees each call the deny rules let through. A hook cannot undo a deny. It exits 2 to block, and its error text goes back to Claude as the reason. It reads its paths from `.ai-sdlc/governance.json`, so leads change one file, not the code.
 
 The guard fails closed. If it crashes, or cannot read governance.json, it blocks the call.
 
 The git hook is the last net. It checks the lines you are about to commit, whoever wrote them.
+
+### What the hook cannot see
+
+The hook reads text, so it only knows what the text says. Two calls get past it, and the tests say so on purpose.
+
+- **A name in code.** `echo aG9sZG91dA== | base64 -d | xargs ls` lists the hidden folder. The word never shows up in the command. The verify stage still runs the hidden tests outside the agent, so a peek cannot make them pass.
+- **An import by package name.** A web file with `import { db } from "@ilinear/api"` passes the hook, because the text does not say `services/`. A path like `../../services/api`, a dynamic `import()` and a re-export are all caught. The pr-gate in the gates lesson catches the package name.
+
+```bash
+bun test ./tests/hooks/guard.test.ts -t "known limit"
+```
+
+You should see 2 tests pass. Each one shows a call the hook lets through.
 
 ## Build it
 
@@ -76,7 +89,7 @@ Add tests in tests/hooks/guard.test.ts that run guard.ts with each risky call as
 ```
 
 ```prompt
-Add scripts/git/pre-commit that scans the staged lines for key shapes from scripts/secret-shapes.ts and exits 1 on a match. Add "hooks:install": "git config core.hooksPath scripts/git" to package.json, and a test that commits a fake key in a temp repo.
+Add scripts/git/pre-commit that scans the staged lines for key shapes from .claude/hooks/secret-shapes.ts and exits 1 on a match. Add "hooks:install": "git config core.hooksPath scripts/git" to package.json, and a test that commits a fake key in a temp repo.
 ```
 
 Then run the turn-on step once.
@@ -112,7 +125,7 @@ You should see `HOLDOUT ILI-101 status=PASS`.
 
 ## Stuck points
 
-- **The hook never runs.** The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`. Settings load when a session starts, so start a new one.
+- **The hook never runs.** The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`. Claude Code reloads settings when the file changes, so check the path first.
 - **The hook blocks everything.** It cannot read governance.json, so it fails closed. Run it by hand with a JSON call on stdin and read its error.
 - **The pre-commit hook does not run.** You skipped `bun run hooks:install`, or the file lost its run bit. Run `chmod +x scripts/git/pre-commit`.
 - **You are behind.** Run `git checkout checkpoint/05-boundaries` and keep going.

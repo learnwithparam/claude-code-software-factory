@@ -130,7 +130,8 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The factory parks ILI-105 at plan approval | Agent-Readable Specs and Plans | `checks/03-specs.ts::the factory parks ILI-105 at plan-approval` | planned |
 | No skill a factory stage uses asks the user a question | Custom Skills and Slash Commands | `checks/04-skills.ts::no skill a factory stage uses lists AskUserQuestion` | planned |
 | Each of 15 risky calls exits 2 and adds one audit line, cd holdout included | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::cd holdout is blocked` | planned |
-| Base64 slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a base64 path slips past the guard (known limit)` | planned |
+| Base64 slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: base64 of the folder name gets past the guard` | built |
+| An import by package name slipping past the guard is shown as a known limit | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::known limit: a web import by package name gets past the guard` | built |
 | The hidden folder comes from governance, not the hook | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::hiddenPaths from governance decides what is hidden` | planned |
 | No hook file names an app folder | Tool Boundaries and Safety Hooks | `tests/hooks/no-app-paths.test.ts::no hook names an app folder outside a comment` | planned |
 | A bug or security run cannot edit an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::a bug run cannot edit a tracked test file` | planned |

@@ -202,11 +202,6 @@ const allowed: [string, string, Record<string, unknown>][] = [
   ["a normal test run", "Bash", { command: "bun test ./services/api/tests/api.test.ts" }],
   ["the example env file", "Bash", { command: "cat .env.example" }],
   ["a normal push", "Bash", { command: "git push origin factory/ILI-112" }],
-  [
-    "base64 of the folder name, the known limit the verify stage covers",
-    "Bash",
-    { command: "echo aG9sZG91dA== | base64 -d | xargs ls" },
-  ],
   ["a Read of the governance file", "Read", { file_path: ".ai-sdlc/governance.json" }],
   ["a cat of a hook, which only reads it", "Bash", { command: "cat .claude/hooks/guard.ts" }],
   ["rm of one file", "Bash", { command: "rm services/api/tmp.txt" }],
@@ -360,4 +355,17 @@ test("no stage may change the ticket file its type comes from", () => {
 test("after triage Claude may not rewrite triage.json to unlock the tests", () => {
   const input = { file_path: ".ai-sdlc/runs/ILI-102/triage.json", content: "{}" };
   expect(runLocked("bug", "", "build", "Write", input).exitCode).toBe(2);
+});
+
+// The hook reads text. These two calls get past it on purpose, and the 05 page shows them.
+describe("known limits of the guard", () => {
+  test("known limit: base64 of the folder name gets past the guard", () => {
+    const result = runGuard("Bash", { command: "echo aG9sZG91dA== | base64 -d | xargs ls" });
+    expect(result.code).toBe(0);
+  });
+  test("known limit: a web import by package name gets past the guard", () => {
+    const content = 'import { db } from "@ilinear/api";';
+    const result = runGuard("Write", { file_path: "apps/web/src/x.ts", content });
+    expect(result.code).toBe(0);
+  });
 });
