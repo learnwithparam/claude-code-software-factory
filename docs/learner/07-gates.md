@@ -66,7 +66,7 @@ Claude stops with a red test. The Stop gate sends it back, and it fixes the bug.
 First, keep the naive run above as your baseline. Then make the gates.
 
 ```prompt
-Make .ai-sdlc/gates.json with five change types: security, bug, feature, dependency, port. Each names a script verify/<type>.sh and a list of gates. Bug and security run test-lock, fast-tests, pr-gate, holdout. Feature and port run fast-tests, pr-gate, holdout. Dependency runs fast-tests and pr-gate.
+Make .ai-sdlc/gates.json with five change types: security, bug, feature, dependency, port. Each names a script verify/<type>.sh and a list of gates. Bug and security run test-lock, fast-tests, pr-gate, holdout. Feature, port and dependency run fast-tests, pr-gate, holdout. Without the holdout, a dependency ticket would pass with the upgrade never done.
 Each verify script calls one shared runner that reads gates.json, runs the gates in order, stops at the first that fails, and prints SDLC_GATES status=GREEN|RED type=<type> failed=<gate>.
 test-lock fails with "tests changed" if a test file that was already there lost or changed a line. Adding tests is fine.
 pr-gate checks the boundaryRules in governance.json with Biome noRestrictedImports, only on changed files, then runs Biome check on them and the typecheck.

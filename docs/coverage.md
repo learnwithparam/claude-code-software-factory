@@ -142,7 +142,11 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |
 | A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | planned |
-| Each verify script is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::each change type is RED before and GREEN after its ticket` | planned |
+| security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |
+| bug.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::bug.sh is RED on ILI-102 and GREEN with its patch` | built |
+| feature.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::feature.sh is RED on ILI-105 and GREEN with its patch` | built |
+| dependency.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::dependency.sh is RED on ILI-103 and GREEN with its patch` | built |
+| port.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::port.sh is RED on ILI-104 and GREEN with its patch` | built |
 | Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::with no import rule, project references still stop web importing the api` | built |
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
 | The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |

@@ -9,7 +9,10 @@
       "gates": ["test-lock", "fast-tests", "pr-gate", "holdout"]
     },
     "feature": { "script": "verify/feature.sh", "gates": ["fast-tests", "pr-gate", "holdout"] },
-    "dependency": { "script": "verify/dependency.sh", "gates": ["fast-tests", "pr-gate"] },
+    "dependency": {
+      "script": "verify/dependency.sh",
+      "gates": ["fast-tests", "pr-gate", "holdout"]
+    },
     "port": { "script": "verify/port.sh", "gates": ["fast-tests", "pr-gate", "holdout"] }
   }
 }
