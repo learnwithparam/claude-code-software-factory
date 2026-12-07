@@ -62,6 +62,10 @@ There is one more setting worth knowing: `context: fork` runs the skill in a fre
 
 ## Build it
 
+The skill fixes ILI-112 test first: a red test, then the fix, then green.
+
+![The reproduce-bug skill at work](../recordings/04-skills.gif)
+
 First, keep the naive run above as your baseline. A skill is only worth it if it beats that run on a number you can check.
 
 Then ask Claude for the skills, one at a time. Here is the one that matters most.

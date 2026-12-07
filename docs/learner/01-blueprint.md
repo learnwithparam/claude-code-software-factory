@@ -54,6 +54,10 @@ Each arrow is a file. A red verify or a review that asks for changes goes back t
 
 ## Build it
 
+The factory stops where its first skill is missing. The risk command calls the secrets file high.
+
+![The factory stops and the risk command](../recordings/01-blueprint.gif)
+
 Ask Claude to write the blueprint. Leaders on the call own `governance.json`: read the tiers out loud and change any you disagree with.
 
 ```prompt

@@ -52,6 +52,10 @@ The git hook is the last net. It checks the lines you are about to commit, whoev
 
 ## Build it
 
+Claude tries to look in holdout/ and the guard hook blocks it with a reason.
+
+![The guard hook blocks Claude](../recordings/05-boundaries.gif)
+
 First, keep the naive run above as your baseline.
 
 ```prompt

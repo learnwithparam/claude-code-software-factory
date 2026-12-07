@@ -57,6 +57,10 @@ Memory is guidance, not a lock. Claude usually follows it, but nothing stops it.
 
 ## Build it
 
+Claude answers a repo question from its memory files, without opening a file.
+
+![Claude answers from memory](../recordings/02-memory.gif)
+
 Ask Claude to split the memory. The old file stays in git, so nothing is lost.
 
 ```prompt

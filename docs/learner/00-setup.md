@@ -70,6 +70,10 @@ unset ANTHROPIC_API_KEY
 
 ## Run every check
 
+The doctor checks your machine. Then the lint and test checks pass.
+
+![The doctor, then the checks](../recordings/00-setup.gif)
+
 ```bash
 bun run check
 ```

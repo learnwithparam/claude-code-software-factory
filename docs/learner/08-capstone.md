@@ -54,6 +54,10 @@ Each part follows the official Claude Code docs.
 
 ## Build it
 
+The factory runs ILI-107 live. It waits for plan approval, goes back once when the hidden tests fail, then reaches a draft pull request.
+
+![The factory runs ILI-107](../recordings/08-capstone.gif)
+
 First, keep the naive run above as your baseline. Then run the factory on the same ticket.
 
 ```bash

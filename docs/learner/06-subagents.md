@@ -55,6 +55,10 @@ The main session is the only one that merges. Each part follows the official Cla
 
 ## Build it
 
+The planner plans three tickets, then three builders run at the same time.
+
+![Three builders at once](../recordings/06-subagents.gif)
+
 First, keep the naive run above as your baseline. Then make the three roles.
 
 ```prompt
