@@ -32,6 +32,16 @@ type TagRow = {
 
 const numberOf = (tag: string) => tag.split("/")[1]?.slice(0, 2) ?? "";
 
+function giveTags(dir: string): void {
+  for (const command of [
+    ["git", "init", "-q"],
+    ["git", "fetch", "-q", "--no-tags", ROOT, "refs/tags/checkpoint/*:refs/tags/checkpoint/*"],
+  ]) {
+    const result = Bun.spawnSync(command, { cwd: dir, stdout: "pipe", stderr: "pipe" });
+    if (result.exitCode !== 0) throw new Error(`${command.join(" ")}: ${result.stderr.toString()}`);
+  }
+}
+
 // Where a replay of ILI-107 ends in this tree: a stage name, draft_pr, or what went wrong.
 function replayStop(dir: string): string {
   if (!existsSync(join(dir, "bin", "factory"))) return "no factory";
@@ -97,6 +107,9 @@ export async function walk(): Promise<TagRow[]> {
       const dir = join(scratch, tag.replace("/", "-"));
       mkdirSync(dir, { recursive: true });
       exportTree(tag, dir);
+      // A learner's clone has the checkpoint tags, and the replay's tests export older ones.
+      // The rules never read git, so an empty repo that holds the tags changes nothing else.
+      giveTags(dir);
       trees.set(tag, dir);
     }
     const rows: TagRow[] = [];

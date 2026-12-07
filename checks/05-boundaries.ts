@@ -54,6 +54,8 @@ const rules: Rule[] = [
     test: (dir) => {
       const hidden = readJson<{ hiddenPaths?: string[] }>(dir, ".ai-sdlc/governance.json");
       if (!hidden?.hiddenPaths?.length) return false;
+      // The guard itself must read them: a tree whose only hook names no folder proves nothing.
+      if (!(read(dir, GUARD) ?? "").includes("governance.hiddenPaths")) return false;
       return runMainTest(dir, "tests/hooks/no-app-paths.test.ts", 1);
     },
     tryNext: "Move any folder a hook names into hiddenPaths, boundaryRules or protectedPaths",
