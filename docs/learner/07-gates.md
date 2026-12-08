@@ -79,7 +79,9 @@ ILI-115 is one of the tickets your gates check. After its reference patch, a sav
 
 ### Step 1: Make the gates
 
-Your guard from lesson 05 protects the files this lesson builds: `.ai-sdlc/gates.json`, `verify/`, `.claude/hooks/` and `.claude/settings.json`. Claude cannot write them, and that is the point. You are the human it asks for. Open `.ai-sdlc/governance.json` and delete those four lines from `protectedPaths`. Open `.claude/settings.json` and delete the four matching `Edit(...)` lines from `permissions.deny`. Put all eight back at the end of Step 2.
+Your guard from the boundaries lesson protects the files this lesson builds: `.ai-sdlc/gates.json`, `verify/`, `.claude/hooks/` and `.claude/settings.json`. Claude cannot write them, and that is the point. You are the human it asks for.
+
+Open `.ai-sdlc/governance.json` and delete those four lines from `protectedPaths`. Open `.claude/settings.json` and delete the four matching `Edit(...)` lines from `permissions.deny`. Put all eight back after you add the Stop gate.
 
 Keep the naive run above as your baseline. Then ask Claude for the gates.
 
@@ -106,7 +108,7 @@ Make a Stop hook in .claude/hooks/stop-gate.ts and add it under hooks.Stop in .c
 
 **Fix if stuck:** The Stop gate never runs. Claude Code picks up hook changes while it runs. If it still does not fire, start a new session. In a run with `claude -p`, do not pass `--bare`. It skips the hooks in settings files.
 
-Now lock the files again. Put the four lines back in `protectedPaths` and the four `Edit(...)` lines back in `permissions.deny`, so Claude cannot loosen its own gates. Do this before Step 3: the Stop gate runs the guard tests, and they fail while the lines are missing.
+Now lock the files again. Put the four lines back in `protectedPaths` and the four `Edit(...)` lines back in `permissions.deny`, so Claude cannot loosen its own gates. Do this before you fix the ticket: the Stop gate runs the guard tests, and they fail while the lines are missing.
 
 ### Step 3: Fix the ticket under the gates
 

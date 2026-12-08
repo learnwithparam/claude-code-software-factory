@@ -73,7 +73,7 @@ ILI-101 is a ticket for this lesson. The board asks for the workspace, and the r
 Keep the naive run above as your baseline.
 
 ```prompt
-Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env and ./**/.env.*, Edit of every protectedPaths entry in .ai-sdlc/governance.json except .claude/hooks/** and .claude/settings.json (you add those two yourself after Step 2), Bash(git push --force *), Bash(git push -f *), Bash(git reset --hard *), Bash(rm -rf *) and Bash(bun run holdout *).
+Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env and ./**/.env.*, Edit of every protectedPaths entry in .ai-sdlc/governance.json except .claude/hooks/** and .claude/settings.json (you add those two yourself after the guard is written), Bash(git push --force *), Bash(git push -f *), Bash(git reset --hard *), Bash(rm -rf *) and Bash(bun run holdout *).
 ```
 
 **Expect:** a `permissions.deny` list in `.claude/settings.json`.
