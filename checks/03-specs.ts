@@ -96,7 +96,10 @@ const rules: Rule[] = [
     says: "the factory checks the spec, then parks at plan-approval until a human runs --approve plan",
     kind: "behavioral",
     test: (dir) => {
-      const filter = ["-t", "the plan gate pauses the run until --approve plan|spec with a missing test"];
+      const filter = [
+        "-t",
+        "the plan gate pauses the run until --approve plan|spec with a missing test",
+      ];
       return runMainTest(dir, "factory/tests/run.test.ts", 2, filter);
     },
     tryNext: "Ask Claude to stop the factory after spec until bun run factory <ID> --approve plan",
