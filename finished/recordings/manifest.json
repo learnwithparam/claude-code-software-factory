@@ -28,5 +28,53 @@
     "sha256": "7cf9e804c81302249367d0519d1be3ce47112f3c553d0fc7510c51a22a2393f6",
     "claudeCodeVersion": "2.1.337",
     "savedAt": "2026-12-07T15:19:23.390Z"
+  },
+  {
+    "file": "skills/ILI-112/reproduce-bug.jsonl",
+    "sha256": "5c68d8ba478ef9855158f8366bb20ce02683ce2dc8691bda52188559c70a5fe6",
+    "savedAt": "2026-12-07T16:17:28.968Z",
+    "claudeCodeVersion": "2.1.337"
+  },
+  {
+    "file": "skills/ILI-112/reproduce-bug.patch",
+    "sha256": "81f961600f0c84e4408f521892b0c04e76c0a1a20abebf450b6de774552f3a92",
+    "savedAt": "2026-12-07T16:17:28.968Z"
+  },
+  {
+    "file": "skills/ILI-112/reproduce.md",
+    "sha256": "dcadd86226b33d90f33728dd6ca2ce0f575991d70110356c0ce1d4ac30f9858a",
+    "savedAt": "2026-12-07T16:17:28.968Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-2/reproduce-bug.jsonl",
+    "sha256": "6b3de480c89903c5915b67a00a3d8aa91aad5c7018ab63ecb142c539b2703c98",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T20:43:51.669Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-2/reproduce-bug.patch",
+    "sha256": "159cdc17dbce20519d98076e8822b656ed34d42d93bd450223fb5f67947d53d2",
+    "savedAt": "2026-12-07T20:43:51.669Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-2/reproduce.md",
+    "sha256": "a77b4b0973f396e329f7c126d4221731559afe727c91843af1e8b64c6a5de9f6",
+    "savedAt": "2026-12-07T20:43:51.669Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-3/reproduce-bug.jsonl",
+    "sha256": "883c0acf8f3ca378cc705bf282b433f93851087d848806c1fe8fdb0fdcbb2a79",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T22:13:47.152Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-3/reproduce-bug.patch",
+    "sha256": "b28e54f973a23d861aab02d58e0eff161d6846de4366f88bfde87aa61b74e6c3",
+    "savedAt": "2026-12-07T22:13:47.152Z"
+  },
+  {
+    "file": "skills/ILI-112/variance/run-3/reproduce.md",
+    "sha256": "3d1196cb5112a417c848b3a878d58611adf0b12838d9cb193f192c4909650cb9",
+    "savedAt": "2026-12-07T22:13:47.152Z"
   }
 ]

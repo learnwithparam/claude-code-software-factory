@@ -1,5 +1,9 @@
 name: check
-on: [push, pull_request]
+# Tags are not built on their own: main's checkpoint walk checks every tag against main's rules.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
 jobs:
   check:
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "6004e4ada8ab5824f386225789ff979de91fa6f5"
+    "sha": "ef4801dd9c2d0af9acb57eb23961bc471ddb672c"
   },
   "tree": {
     "modules": [
@@ -142,6 +142,27 @@
         "key": "m04",
         "title": "Custom Skills and Slash Commands",
         "units": [
+          {
+            "key": "m04-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-04-skills",
+                "kind": "lab",
+                "title": "Custom Skills and Slash Commands",
+                "minutes": 40,
+                "body_md": "Read [the lesson](docs/learner/04-skills.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/04-skills`.",
+                "lab": {
+                  "slug": "04-skills",
+                  "repo_path": "checkpoint/04-skills"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m04-tickets",
             "title": "Tickets",
