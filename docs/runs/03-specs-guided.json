@@ -1,0 +1,17 @@
+{
+  "measures": {
+    "spec_lines": 48,
+    "check_spec_problems": 0,
+    "acs_naming_a_test": 4,
+    "acs": 4
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "1c7a1499-07c0-40a3-a4b6-9f2038926540",
+    "apiKeySource": "none",
+    "num_turns": 9
+  },
+  "commit": "8b4caedaee070ce6e6322bff22ed3f047045b6ed",
+  "at": "2026-12-06T20:53:53+00:00",
+  "note": "guided prompt with the three sections and the product owner answers; Claude ran bun run check-spec itself"
+}

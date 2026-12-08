@@ -1,0 +1,16 @@
+{
+  "measures": {
+    "child_tickets": 3,
+    "children_blocked": 0,
+    "epic_acs_covered": 3
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "0fbdf379-cde4-4708-8437-33a83db2eb73",
+    "apiKeySource": "none",
+    "num_turns": 11
+  },
+  "commit": "8b4caedaee070ce6e6322bff22ed3f047045b6ed",
+  "at": "2026-12-06T20:53:53+00:00",
+  "note": "claude -p split ILI-106 after the factory refused the epic"
+}

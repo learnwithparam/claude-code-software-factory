@@ -4,7 +4,12 @@
 import { join } from "node:path";
 import { unfairFailure } from "../scripts/holdout";
 import { ROOT } from "../scripts/structure";
-import { has, type Rule, run } from "./lib/rule";
+import { has, type Rule, read, run } from "./lib/rule";
+
+// The holdout: field of a ticket. Child tickets of an epic share their parent's holdout folder.
+function holdoutFolder(ticket: string): string {
+  return ticket.match(/^holdout: (\S+)$/m)?.[1] ?? "";
+}
 
 // The grader's own holdout runner, pointed at the tree under test. A planted defect counts only
 // when its hidden test fails fairly (an AC- test, no crash) with the defect's own message.
@@ -34,8 +39,8 @@ const rules: Rule[] = [
     kind: "presence",
     test: (dir) => {
       const tickets = run(dir, ["ls", "backlog"]).output.split("\n").filter(Boolean);
-      const ids = tickets.map((name) => name.replace(/\.md$/, ""));
-      return ids.length > 0 && ids.every((id) => has(dir, `holdout/${id}`));
+      const folders = tickets.map((name) => holdoutFolder(read(dir, `backlog/${name}`)));
+      return folders.length > 0 && folders.every((folder) => folder && has(dir, folder));
     },
     tryNext: "Check out checkpoint/00-start again with git checkout",
   },

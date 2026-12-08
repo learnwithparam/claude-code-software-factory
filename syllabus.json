@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "af98a6861d19b97e7e8b8a102e5c079f778f7404"
+    "sha": "6004e4ada8ab5824f386225789ff979de91fa6f5"
   },
   "tree": {
     "modules": [
@@ -91,6 +91,27 @@
         "key": "m03",
         "title": "Agent-Readable Specs and Plans",
         "units": [
+          {
+            "key": "m03-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-03-specs",
+                "kind": "lab",
+                "title": "Agent-Readable Specs and Plans",
+                "minutes": 50,
+                "body_md": "Read [the lesson](docs/learner/03-specs.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/03-specs`.",
+                "lab": {
+                  "slug": "03-specs",
+                  "repo_path": "checkpoint/03-specs"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m03-tickets",
             "title": "Tickets",
@@ -199,6 +220,33 @@
                 "kind": "task",
                 "title": "ILI-104: Port the issue filter evaluator from TypeScript to Rust",
                 "body_md": "Read [the ticket](backlog/ILI-104.md). Its hidden test grades it: `bun run holdout ILI-104`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-106a",
+                "kind": "task",
+                "title": "ILI-106a: Guests cannot change issues",
+                "body_md": "Read [the ticket](backlog/ILI-106a.md). Its hidden test grades it: `bun run holdout ILI-106a`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-106b",
+                "kind": "task",
+                "title": "ILI-106b: Change a member's role, with an audit log",
+                "body_md": "Read [the ticket](backlog/ILI-106b.md). Its hidden test grades it: `bun run holdout ILI-106b`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-106c",
+                "kind": "task",
+                "title": "ILI-106c: Rotate my API token",
+                "body_md": "Read [the ticket](backlog/ILI-106c.md). Its hidden test grades it: `bun run holdout ILI-106c`.",
                 "proof": {
                   "kind": "holdout"
                 }

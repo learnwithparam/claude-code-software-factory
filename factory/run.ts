@@ -20,6 +20,7 @@ import {
   type RunState,
   type Stage,
 } from "./schema";
+import { checkSpec } from "./spec";
 import { type Evidence, runVerify, VERIFY_LOG } from "./verify";
 
 export type RunOptions = {
@@ -213,6 +214,13 @@ const parkHere = (stage: Stage, failure: string, question: string): Step => ({
   park: { failure, question, resumeAt: stage.id },
 });
 
+// Right after the spec stage writes spec.md, a weak spec parks the run before any code is written.
+function specProblems(run: Run, stage: Stage, outputFile: string): string | null {
+  if (stage.output !== "spec.md") return null;
+  const problems = checkSpec(readFileSync(outputFile, "utf8"), run.factory.ticket.acs);
+  return problems.length > 0 ? `spec check: ${problems.join("; ")}` : null;
+}
+
 async function runAgentStage(
   run: Run,
   stage: Stage,
@@ -233,6 +241,13 @@ async function runAgentStage(
     return parkHere(stage, failure, `What should ${stage.id} put in ${stage.output}?`);
   }
   keepRoundCopy(run, stage, round);
+  const weak = specProblems(run, stage, request.outputFile);
+  if (weak) {
+    const question = /^spec check: AC-/.test(weak)
+      ? "Which test proves each acceptance line?"
+      : "What should the spec change so check-spec passes?";
+    return { ...parkHere(stage, weak, question), sessionId: result.sessionId };
+  }
   return { outcome: outcomeOf(request.outputFile), sessionId: result.sessionId };
 }
 
