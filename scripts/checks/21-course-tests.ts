@@ -10,8 +10,10 @@ const run = Bun.spawnSync(["bun", "test", "--timeout", "300000", "./"], {
   env: { ...process.env, CI: "1" },
 });
 const output = `${run.stdout.toString()}${run.stderr.toString()}`;
-const lastLines = output.trim().split("\n").slice(-4);
-console.log(lastLines.join("\n"));
+const lines = output.trim().split("\n");
+// Name every failing test, not only the totals, so a red step says what to open.
+for (const line of lines.filter((line) => line.startsWith("(fail)"))) console.log(line);
+console.log(lines.slice(-4).join("\n"));
 if (!/ [1-9]\d* pass/.test(output)) {
   console.log("course tests: no test ran in tests/course");
   process.exit(1);

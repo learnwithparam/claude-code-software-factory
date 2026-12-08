@@ -92,8 +92,8 @@ const rules: Rule[] = [
     tryNext: "Add blocked_by: ILI-106a to ILI-106b and ILI-106c, then ask Claude to honor it",
   },
   {
-    // The plan gate itself ships with the factory. What 03 adds is that the gate only sees a checked spec.
-    says: "the factory checks the spec, then parks at plan-approval until a human runs --approve plan",
+    // The plan gate ships with the factory. What 03 adds: the gate only sees a checked spec.
+    says: "the factory checks the spec, then parks at plan-approval until --approve plan",
     kind: "behavioral",
     test: (dir) => {
       const filter = [
