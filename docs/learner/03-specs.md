@@ -7,6 +7,8 @@ description: "Give the factory a spec a machine can reject. Then cut an epic int
 
 ## 1. Hook & Goal
 
+**Where you are:** Claude now loads only the rules that fit the task. Next, each ticket needs a spec that a script can check before any code.
+
 **The problem:** A long spec that names no tests lets the builder guess what done means. Choices get made with no person in the room.
 
 **Your goal:** A short spec where each acceptance line names its test, and a check that rejects a weak spec before any code.
