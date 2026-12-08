@@ -10,7 +10,7 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Maven promise | Lesson | Proved by | Status |
 | --- | --- | --- | --- |
 | Five-stage pipeline | Factory Blueprint; Capstone Sprint from Issue to PR | `checks/01-blueprint.ts`, the capstone grader | built |
-| CLAUDE.md memory | Project Memory with CLAUDE.md | `checks/02-memory.ts`, line cap and path rules | planned |
+| CLAUDE.md memory | Project Memory with CLAUDE.md | `checks/02-memory.ts`, line cap, path rules, real paths, glossary, rationalizations | built |
 | Agent-readable specs | Agent-Readable Specs and Plans | `checks/03-specs.ts`, the spec check | planned |
 | Skills with scoped tools | Custom Skills and Slash Commands | `checks/04-skills.ts`, no open Bash grant | planned |
 | Pre-commit hooks | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a staged fake key fails | planned |
@@ -51,7 +51,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | every path the memory files name really exists | Project Memory with CLAUDE.md | `checks/02-memory.ts::every path the memory files name really exists` | built |
 | the root CLAUDE.md gives the exact command to run one test file | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md gives the exact command to run one test file` | built |
 | personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json | Project Memory with CLAUDE.md | `checks/02-memory.ts::personal files stay out of git: CLAUDE.local.md and .claude/settings.local.json` | built |
-| .ai-sdlc/GLOSSARY.md defines all 6 terms, one ## heading each | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 6 terms, one ## heading each` | built |
+| .ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
 | .ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/CODING_STANDARDS.md has a Rationalizations table with at least 3 excuses` | built |
 | bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test" | Agent-Readable Specs and Plans | `checks/03-specs.ts::bun run check-spec rejects fixtures/specs/broken-spec.md and names "AC-2 names no test"` | built |
 | the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md | Agent-Readable Specs and Plans | `checks/03-specs.ts::the ILI-105 spec passes check-spec: .ai-sdlc/runs/ILI-105/spec.md` | built |
@@ -122,13 +122,17 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A tree cannot pass by faking its own copy of a test | Pre-work | `tests/checks/main-tests.test.ts::a faked guard test with a broken guard still fails the guard rule` | built |
 | Doctor finds a missing tool and never tells you to unset a key | Pre-work | `tests/scripts/doctor.test.ts::with no cargo on the PATH, Rust is a FAIL line`, `tests/scripts/doctor.test.ts::a key in the shell is an info line that never says unset`, `tests/docs/key-wording.test.ts::no learner page, script or README tells a learner to unset their key` | built |
 | The checkpoint of a tree is found from its tag | Pre-work | `tests/scripts/checkpoint.test.ts::a commit after checkpoint/03-specs is at 03` | built |
-| A naive run of ILI-101 is measured: no handoff files, wrong risk | Factory Blueprint | `checks/01-blueprint.ts::the naive run named a risk lower than bun run risk computes` | planned |
-| Every top folder of the repo has a risk tier | Factory Blueprint | `checks/01-blueprint.ts::every top folder has a risk tier in governance.json` | planned |
-| Every loop is bounded and every failure edge ends in needs_human | Factory Blueprint | `factory/tests/config.test.ts::every loop has maxRounds and every failure ends in needs_human` | planned |
-| Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns` | planned |
-| The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions that keep the spec, the failure and the decisions` | planned |
-| The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | planned |
-| Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::at 02 no apps/web rule loads for an api edit, and fewer lines load than at 01` | planned |
+| A naive run of ILI-101 is measured: no handoff files, risk only in prose | Factory Blueprint | `checks/01-blueprint.ts::the saved naive ILI-101 run wrote no handoff file, and bun run risk rates its files` | built |
+| Every top folder of the repo has a risk tier | Factory Blueprint | `checks/01-blueprint.ts::governance.json gives every top folder a tier, so none falls to the default` | built |
+| Every loop is bounded and every failure edge ends in needs_human | Factory Blueprint | `factory/tests/schema.test.ts::a loop with no maxRounds is refused` | built |
+| The graph's end state for a failure is needs_human | Factory Blueprint | `factory/tests/schema.test.ts::the end state must be needs_human` | built |
+| Leaders get a risk and merge policy sheet | Factory Blueprint | `checks/01-blueprint.ts::docs/leaders/risk-and-merge-policy.md has the five columns leaders fill in` | built |
+| The factory's work copy is a full tree with the checkpoint tags | Factory Blueprint | `factory/tests/workcopy.test.ts::the copy keeps recordings folders and the checkpoint tags, like a learner's clone` | built |
+| The 01 page shows the end state: the replay at 08 reaches draft_pr | Factory Blueprint | `tests/docs/replay-end-state.test.ts::the 01 page quotes the replay line that step 25 accepts at 08` | built |
+| The root CLAUDE.md says what to keep when the chat is compacted | Project Memory with CLAUDE.md | `checks/02-memory.ts::the root CLAUDE.md has Compact instructions: spec, failing output, decisions` | built |
+| The glossary holds the domain words as well as the course words | Project Memory with CLAUDE.md | `checks/02-memory.ts::.ai-sdlc/GLOSSARY.md defines all 12 terms, one ## heading each` | built |
+| Fewer rule lines load at 02 than at 01 for the same api edit | Project Memory with CLAUDE.md | `checks/02-memory.ts::for the same api edit, 02 loads no apps/web memory and fewer lines than 01's root` | built |
+| The instructions log writes one line per loaded memory file | Project Memory with CLAUDE.md | `tests/hooks/instructions-log.test.ts::the hook appends one line to the run folder's instructions.jsonl` | built |
 | A child ticket waits for the ticket it is blocked by | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::a ticket blocked by a ticket with no PR yet is refused before any stage` | built |
 | A blocked ticket runs once its blocker reached a draft PR | Agent-Readable Specs and Plans | `factory/tests/blocked.test.ts::once the blocker reached a draft PR, the blocked ticket runs` | built |
 | ILI-106b and ILI-106c are blocked by ILI-106a | Agent-Readable Specs and Plans | `checks/03-specs.ts::ILI-106b and ILI-106c are blocked by ILI-106a, and the factory waits for its PR` | built |

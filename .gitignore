@@ -10,6 +10,8 @@ crates/*/target/
 .worktrees/
 assignment/result.json
 apps/web/dist/
+CLAUDE.local.md
+.claude/settings.local.json
 .claude/worktrees/
 # Run folders stay out of git, so a git stash -u in a build cannot take them away.
 .ai-sdlc/runs/*

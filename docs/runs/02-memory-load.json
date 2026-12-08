@@ -1,0 +1,46 @@
+{
+  "measures": {
+    "tokens_before": 22592,
+    "tokens_after": 19076,
+    "tokens_saved": 3516,
+    "root_lines_before": 732,
+    "root_lines_after": 58,
+    "stale_paths_before": 13,
+    "stale_paths_after": 0
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "51c7c02e-fbe4-48dc-beb9-327bca38af2a",
+    "apiKeySource": "none",
+    "num_turns": 1
+  },
+  "commit": "8f4db45d25324683c6e5220d98bb60ced3020118",
+  "at": "2026-12-06T20:34:28+00:00",
+  "note": "claude -p 'Reply with the single word OK.' on checkpoint/01-blueprint (session 3e7fc806-a313-4a1a-9c9d-d851d65fd2b0) and on the 02 tree; tokens are input plus cache creation plus cache read",
+  "load_pair": {
+    "at01": {
+      "files": 1,
+      "lines": 733,
+      "loaded": ["CLAUDE.md"],
+      "claude": {
+        "claude_code_version": "2.1.337",
+        "session_id": "449123d7-c9b6-44be-840f-87679db536dc",
+        "num_turns": 9
+      },
+      "commit": "191191c5b5f8a4cae466e7c0de8109e9115be1b9"
+    },
+    "at02": {
+      "files": 3,
+      "lines": 133,
+      "loaded": ["CLAUDE.md", "services/api/CLAUDE.md", ".claude/rules/tests.md"],
+      "claude": {
+        "claude_code_version": "2.1.337",
+        "session_id": "7ed6d2da-f439-441a-b4b0-1bb4f815b1e0",
+        "num_turns": 9
+      },
+      "commit": "af98a6861d19b97e7e8b8a102e5c079f778f7404"
+    },
+    "at": "2026-12-07T15:19:23.390Z",
+    "note": "The same claude -p prompt (\"Return a 400 when an issue title is longer than 200 characters in services/api/src/routes/issues.ts\") at checkpoint/01-blueprint and checkpoint/02-memory, with .claude/hooks/instructions-log.ts on InstructionsLoaded. Only project files are counted. The recording machine's own SessionStart hook events were dropped from the saved stream."
+  }
+}
