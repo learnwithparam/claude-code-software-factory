@@ -27,9 +27,12 @@ export function sectionLines(markdown: string, heading: string): string[] {
   return body.map((line) => line.trim()).filter(Boolean);
 }
 
-function bullets(lines: string[]): string[] {
-  const listed = lines.filter((line) => line.startsWith("- "));
-  return listed.map((line) => line.slice(2).trim());
+// A list item is "- text", "* text" or "1. text". A spec may use any of them.
+const LIST_ITEM = /^(?:[-*]|\d+\.)\s+/;
+
+export function bullets(lines: string[]): string[] {
+  const listed = lines.filter((line) => LIST_ITEM.test(line));
+  return listed.map((line) => line.replace(LIST_ITEM, "").trim());
 }
 
 // "- AC-2: Only matching issues. Test: services/api/tests/export.test.ts" gives AC-2 -> that path.

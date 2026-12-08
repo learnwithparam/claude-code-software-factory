@@ -1,0 +1,7 @@
+GATE test-lock PASS: 1 test files only grew
+GATE fast-tests PASS:  0 fail
+ 973 expect() calls
+Ran 428 tests across 62 files. [210.64s]
+GATE pr-gate PASS: 3 changed files lint clean, types check
+GATE holdout PASS: HOLDOUT ILI-107r status=PASS
+SDLC_GATES status=GREEN type=security failed=

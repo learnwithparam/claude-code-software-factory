@@ -1,0 +1,155 @@
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..1e8eead
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,12 @@
++// CSV text for the issue export. Escaping follows RFC 4180.
++
++export function escapeCell(value: string | number | null): string {
++  if (value === null) return "";
++  const text = String(value);
++  if (!/[",\r\n]/.test(text)) return text;
++  return `"${text.replaceAll('"', '""')}"`;
++}
++
++export function buildCsv(header: string[], rows: (string | number | null)[][]): string {
++  return [header, ...rows].map((row) => `${row.map(escapeCell).join(",")}\r\n`).join("");
++}
+diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
+index af9d6a5..66aa363 100644
+--- a/services/api/src/issues.ts
++++ b/services/api/src/issues.ts
+@@ -79,6 +79,21 @@ export function listIssues(db: Database, workspaceId: string): Issue[] {
+   return rows.map(issueFromRow);
+ }
+ 
++// Lists a workspace's issues, each with the name of its assignee (null when unassigned).
++export function listIssuesWithAssigneeName(
++  db: Database,
++  workspaceId: string,
++): { issue: Issue; assigneeName: string | null }[] {
++  const rows = db
++    .query(
++      `SELECT issues.*, members.name AS assignee_name FROM issues
++       LEFT JOIN members ON members.id = issues.assignee_id
++       WHERE issues.workspace_id = ? ORDER BY issues.number`,
++    )
++    .all(workspaceId) as (IssueRow & { assignee_name: string | null })[];
++  return rows.map((row) => ({ issue: issueFromRow(row), assigneeName: row.assignee_name }));
++}
++
+ // Finds an issue by its id or its key, such as ACME-1.
+ export function findIssue(db: Database, workspaceId: string, idOrKey: string): Issue | null {
+   const row = db
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..cb76425 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -2,6 +2,7 @@
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { buildCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -10,6 +11,7 @@ import {
+   findIssue,
+   listComments,
+   listIssues,
++  listIssuesWithAssigneeName,
+   updateIssue,
+ } from "../issues";
+ import { enqueueEvent } from "../outbox";
+@@ -59,6 +61,30 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const filter = parsed.filter;
++    const entries = listIssuesWithAssigneeName(
++      context.get("db"),
++      context.get("member").workspaceId,
++    );
++    const rows = entries
++      .filter(({ issue }) => !filter || matches(issue, filter))
++      .map(({ issue, assigneeName }) => [
++        issue.key,
++        issue.title,
++        issue.state,
++        issue.priority,
++        assigneeName,
++        issue.estimate,
++      ]);
++    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
++    return context.body(buildCsv(header, rows), 200, {
++      "Content-Type": "text/csv; charset=utf-8",
++      "Content-Disposition": 'attachment; filename="issues.csv"',
++    });
++  })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+diff --git a/services/api/tests/issues-export.test.ts b/services/api/tests/issues-export.test.ts
+new file mode 100644
+index 0000000..c415038
+--- /dev/null
++++ b/services/api/tests/issues-export.test.ts
+@@ -0,0 +1,54 @@
++// Tests for GET /api/issues/export.csv: header, filter, escaping and workspace scope.
++import { describe, expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++type App = ReturnType<typeof freshApp>["app"];
++
++async function exportCsv(app: App, who: string, filter?: unknown) {
++  const query = filter === undefined ? "" : `?filter=${encodeURIComponent(JSON.stringify(filter))}`;
++  const response = await app.request(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer demo-${who}` },
++  });
++  return { response, text: await response.text() };
++}
++
++describe("issue export", () => {
++  test("the file starts with the header and writes the assignee name", async () => {
++    const { app } = freshApp();
++    const { response, text } = await exportCsv(app, "alice");
++    const lines = text.split("\r\n");
++    expect(response.status).toBe(200);
++    expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
++    expect(lines[0]).toBe("key,title,state,priority,assignee,estimate");
++    expect(lines[1]).toBe(
++      "ACME-1,Login fails on Safari after password reset,backlog,none,Alice Park,1",
++    );
++    expect(text).not.toContain("alice,");
++  });
++
++  test("only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const { text } = await exportCsv(app, "alice", { field: "state", op: "eq", value: "done" });
++    const rows = text.split("\r\n").filter(Boolean).slice(1);
++    expect(rows.length).toBeGreaterThan(0);
++    expect(rows.every((row) => row.split(",").includes("done"))).toBe(true);
++    expect(rows.length).toBeLessThan(24);
++  });
++
++  test("commas, quotes and new lines in a title are escaped", async () => {
++    const { app } = freshApp();
++    const title = 'Fix "a, b"\nnow';
++    await call(app, "alice", "POST", "/api/issues", { title });
++    const { text } = await exportCsv(app, "alice", { field: "key", op: "eq", value: "ACME-25" });
++    expect(text).toContain('ACME-25,"Fix ""a, b""\nnow",backlog,none,,\r\n');
++  });
++
++  test("issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const { text } = await exportCsv(app, "carol");
++    const rows = text.split("\r\n").filter(Boolean).slice(1);
++    expect(rows.length).toBe(8);
++    expect(rows.every((row) => row.startsWith("GLOBEX-"))).toBe(true);
++    expect(text).not.toContain("ACME-");
++  });
++});

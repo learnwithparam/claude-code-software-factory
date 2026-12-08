@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "7b2659add8da05302ddab747829086cbbaa14dad"
+    "sha": "bba2a8be6e7dc24cc6a0e4ff32ce762ce28a5090"
   },
   "tree": {
     "modules": [
@@ -392,6 +392,27 @@
         "title": "Capstone Sprint from Issue to PR",
         "units": [
           {
+            "key": "m08-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-08-capstone",
+                "kind": "lab",
+                "title": "Capstone Sprint from Issue to PR",
+                "minutes": 80,
+                "body_md": "Read [the lesson](docs/learner/08-capstone.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/08-capstone`.",
+                "lab": {
+                  "slug": "08-capstone",
+                  "repo_path": "checkpoint/08-capstone"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
+          {
             "key": "m08-tickets",
             "title": "Tickets",
             "items": [
@@ -400,6 +421,15 @@
                 "kind": "task",
                 "title": "ILI-107: Export filtered issues to CSV",
                 "body_md": "Read [the ticket](backlog/ILI-107.md). Its hidden test grades it: `bun run holdout ILI-107`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-107r",
+                "kind": "task",
+                "title": "ILI-107r: A CSV title must never run as a spreadsheet formula",
+                "body_md": "Read [the ticket](backlog/ILI-107r.md). Its hidden test grades it: `bun run holdout ILI-107r`.",
                 "proof": {
                   "kind": "holdout"
                 }

@@ -6,14 +6,16 @@
 //   bin/factory verify <ID> [--base <ref>]  the gates for the ticket's change type
 //   bin/factory seed [--db <file>]          a fresh demo database
 //   bin/factory steer <ID> "<hint>"
-//   bin/factory board [--port 4100]
+//   bin/factory board [--port 8822]
 //   bin/factory risk [paths...] [--base <ref>] [--claimed <tier>]
+
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { canRunLive } from "../config/claude-code";
 import { openDb, seed } from "../services/api/src/db";
 import { createBoard } from "./board";
-import { isMissing, loadFactory, loadGovernance, RUNS } from "./config";
+import { isMissing, loadFactory, loadGovernance, REPLAYS, RUNS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
 import { lineCounts } from "./git";
 import { askJudge } from "./judge";
@@ -81,6 +83,7 @@ function replaySetup(id: string, finished: boolean): Setup {
     id,
     configRoot: finished ? workDir : root,
     runsRoot: root,
+    runsFolder: REPLAYS,
     workDir,
     base: BASE_TAG,
     mode: "replay",
@@ -213,11 +216,28 @@ function riskCommandLine(): never {
   process.exit(0);
 }
 
+// The name an approval is saved under: the git user of this checkout.
+function approverName(): string {
+  const result = Bun.spawnSync(["git", "config", "user.name"], { cwd: root });
+  return result.stdout.toString().trim() || "a signed-in human";
+}
+
+// Approve merge from the board: the same live setup and checks as --approve merge.
+function mergeFromBoard(id: string): { line: string; code: number } {
+  const setup = liveSetup(id);
+  if ("stopped" in setup) return { line: setup.stopped, code: 1 };
+  const end = approveMerge(setup.options);
+  return { line: end.line, code: end.code };
+}
+
 function boardCommandLine(): void {
-  const port = Number(flag("--port") ?? 4100);
-  const board = createBoard(root);
+  const port = Number(flag("--port") ?? 8822);
+  // A fresh token each start. Only the person who sees this terminal can sign in and approve.
+  const token = randomBytes(18).toString("hex");
+  const board = createBoard(root, { token, approver: approverName(), merge: mergeFromBoard });
   Bun.serve({ port, fetch: board.fetch });
   console.log(`board: http://localhost:${port} (reads ${join(root, ".ai-sdlc", "runs")})`);
+  console.log(`sign in to approve: http://localhost:${port}/signin?token=${token}`);
 }
 
 function steerCommandLine(): never {

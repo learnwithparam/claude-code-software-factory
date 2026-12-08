@@ -97,7 +97,7 @@ function writeOutput(request: StageRequest, script: Script): void {
   const id = request.stage.id;
   if (id === "triage") writeFileSync(request.outputFile, '{"type":"feature"}\n');
   if (id === "spec") writeFileSync(request.outputFile, script.spec ?? SPEC);
-  if (id === "review") writeFileSync(request.outputFile, "verdict: approve\n");
+  if (id === "review") writeFileSync(request.outputFile, "No problems.\n\nVERDICT: clean\n");
   if (id !== "build") return;
   const text = builds[request.round - 1] ?? builds.at(-1) ?? "";
   commitFile(

@@ -37,20 +37,63 @@ export function roundFile(name: string, round: number): string {
   return round === 1 ? name : `round${round}/${name}`;
 }
 
+// A stage whose agent has no Write tool cannot save a file. The factory saves its last reply.
+export function savesReply(request: StageRequest): boolean {
+  if (!request.stage.agent) return false;
+  const tools = readAgent(request.configRoot, request.stage.agent).tools;
+  return !/\bWrite\b/.test(tools);
+}
+
+// Skills the stage needs. Agent files are not listed: they already are the system prompt.
+const skillFiles = (stage: Stage) =>
+  stage.needs.filter((file) => file.startsWith(".claude/skills/"));
+
 export function stagePrompt(request: StageRequest): string {
   const where = (file: string) => relative(request.workDir, file);
   const ticketFile = where(join(request.runDir, "ticket.md"));
+  const output = where(request.outputFile);
+  const input = where(request.inputFile);
+  const start =
+    input === ticketFile
+      ? `Start from ${ticketFile}.`
+      : `Start from these two files: ${ticketFile} and ${input}.`;
   const lines = [
     `You are the ${request.stage.id} stage of the factory, working on ticket ${request.ticketId}.`,
-    `Read only these two files: ${ticketFile} and ${where(request.inputFile)}.`,
-    `Write your result to ${where(request.outputFile)} and nothing else in that folder.`,
+    start,
   ];
+  const skills = skillFiles(request.stage);
+  if (skills.length > 0) {
+    lines.push(
+      `Follow the steps in ${skills.join(" and ")}, with ${request.ticketId} as the ticket.`,
+    );
+  }
+  const diff = join(request.runDir, CHANGE_DIFF);
+  if (existsSync(diff)) lines.push(`The code change so far is in ${where(diff)}.`);
+  lines.push("No person can answer questions in this run. Put each open choice under Assumptions.");
+  if (savesReply(request)) {
+    lines.push(`Your last reply is saved as ${output}. Make it only the content of that file.`);
+    lines.push(
+      "Skip any step that writes a file or runs a command. The factory checks your reply.",
+    );
+  } else {
+    lines.push(`Write your result to ${output} and nothing else in that folder.`);
+  }
   if (request.feedbackFile) {
     lines.push(`The last round did not pass. Read ${where(request.feedbackFile)} to see why.`);
   }
   if (request.hints) lines.push(`A human left these hints:\n${request.hints}`);
   lines.push("If you change code, commit it on this branch before you finish.");
   return lines.join("\n");
+}
+
+// The text of the last result event in a stream-json transcript.
+export function lastReply(transcript: string): string {
+  const results = transcript
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as { type?: string; result?: string })
+    .filter((event) => event.type === "result" && typeof event.result === "string");
+  return results.at(-1)?.result?.trim() ?? "";
 }
 
 type AgentFile = { body: string; tools: string; model: string };
@@ -64,14 +107,35 @@ function readAgent(configRoot: string, agent: string): AgentFile {
   return { body: (match?.[2] ?? text).trim(), tools: field("tools"), model: field("model") };
 }
 
+// The allowed-tools list in a skill's frontmatter, one "  - Tool" line each.
+export function skillTools(configRoot: string, file: string): string[] {
+  const text = readFileSync(join(configRoot, file), "utf8");
+  const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const list = front.match(/^allowed-tools:\n((?:\s+- .+\n?)+)/m)?.[1] ?? "";
+  const lines = list.split("\n");
+  const tools = lines.map((line) => line.replace(/^\s+- /, "").trim());
+  return tools.filter(Boolean);
+}
+
+// dontAsk denies every tool nobody named. An agent stage gets its agent's tools.
+// A stage with no agent gets the tools its skills name, and nothing more.
+export function stageTools(request: StageRequest): string {
+  const stage = request.stage;
+  if (stage.agent) return readAgent(request.configRoot, stage.agent).tools;
+  const tools = skillFiles(stage).flatMap((file) => skillTools(request.configRoot, file));
+  return [...new Set(tools)].join(",");
+}
+
 export function claudeArguments(request: StageRequest): string[] {
   const stage = request.stage;
   const agent = stage.agent ? readAgent(request.configRoot, stage.agent) : null;
   const model = agent?.model || ALIAS[stage.role];
   const argv = ["claude", ...headless(stage.maxTurns), "--model", model];
-  if (agent?.tools) argv.push("--allowedTools", agent.tools);
+  const tools = stageTools(request);
+  if (tools) argv.push("--allowedTools", tools);
   if (agent?.body) argv.push("--append-system-prompt", agent.body);
-  argv.push(stagePrompt(request));
+  // --allowedTools takes many values. Without "--" the CLI reads the prompt as one more tool.
+  argv.push("--", stagePrompt(request));
   return argv;
 }
 
@@ -110,6 +174,8 @@ export const liveExecutor: StageExecutor = async (request) => {
   await claude.exited;
   writeFileSync(request.transcriptFile, transcript);
   savePatch(request, before);
+  const reply = savesReply(request) ? lastReply(transcript) : "";
+  if (reply) writeFileSync(request.outputFile, `${reply}\n`);
   const init = readInit(transcript);
   if (!init.ok) {
     const errorText = (await new Response(claude.stderr).text()).trim();
