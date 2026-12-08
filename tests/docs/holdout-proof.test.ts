@@ -53,11 +53,11 @@ describe("holdout proof", () => {
   test("every ticket gets a line, and any miss fails the run", () => {
     const run = prove([]);
     expect(run.lines).toEqual([
-      "PROOF FIX-1 fails-before=yes passes-after=yes",
-      "PROOF FIX-2 fails-before=yes passes-after=no  (no finished/reference/FIX-2.patch)",
-      "PROOF FIX-3 fails-before=yes passes-after=no",
-      "PROOF FIX-4 fails-before=no passes-after=no  (a package did not load)",
-      "holdout-proof: 1/4 tickets proven on HEAD",
+      "PROOF FIX-1 on HEAD fails-before=yes passes-after=yes",
+      "PROOF FIX-2 on HEAD fails-before=yes passes-after=no  (no finished/reference/FIX-2.patch)",
+      "PROOF FIX-3 on HEAD fails-before=yes passes-after=no",
+      "PROOF FIX-4 on HEAD fails-before=no passes-after=no  (a package did not load)",
+      "holdout-proof: 1/4 proven, default base HEAD",
     ]);
     expect(run.code).toBe(1);
   });
@@ -66,8 +66,8 @@ describe("holdout proof", () => {
     git(["tag", "checkpoint/00-start"]);
     const run = prove(["FIX-1"]);
     expect(run.lines).toEqual([
-      "PROOF FIX-1 fails-before=yes passes-after=yes",
-      "holdout-proof: 1/1 tickets proven on checkpoint/00-start",
+      "PROOF FIX-1 on checkpoint/00-start fails-before=yes passes-after=yes",
+      "holdout-proof: 1/1 proven, default base checkpoint/00-start",
     ]);
     expect(run.code).toBe(0);
   });
@@ -76,7 +76,7 @@ describe("holdout proof", () => {
     git(["apply", "finished/reference/FIX-1.patch"]);
     git(["commit", "-qam", "fixed already"]);
     const run = prove(["--base", "HEAD", "FIX-1"]);
-    expect(run.lines[0]).toStartWith("PROOF FIX-1 fails-before=no passes-after=no");
+    expect(run.lines[0]).toStartWith("PROOF FIX-1 on HEAD fails-before=no passes-after=no");
     expect(run.code).toBe(1);
   });
 });
