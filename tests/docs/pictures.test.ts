@@ -41,7 +41,8 @@ describe("pictures check", () => {
 
   test("a picture with no caption under it fails", () => {
     expect(pictureProblems(fixture("no-caption"))).toEqual([
-      'docs/learner/01-one.md: the picture "![The board](../images/board.png)" needs a "> **Shows:**" caption under it',
+      'docs/learner/01-one.md: the picture "![The board](../images/board.png)" ' +
+        'needs a "> **Shows:**" caption under it',
     ]);
   });
 
