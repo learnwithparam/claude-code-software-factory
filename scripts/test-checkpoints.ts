@@ -32,10 +32,14 @@ type TagRow = {
 
 const numberOf = (tag: string) => tag.split("/")[1]?.slice(0, 2) ?? "";
 
-function giveTags(dir: string): void {
+function giveTags(dir: string, tag: string): void {
   for (const command of [
-    ["git", "init", "-q"],
+    ["git", "init", "-q", "-b", "main"],
     ["git", "fetch", "-q", "--no-tags", ROOT, "refs/tags/checkpoint/*:refs/tags/checkpoint/*"],
+    // HEAD and the index point at the tag, so git knows which files are tracked. The guard's
+    // test lock asks git, and it fails closed in a repo that tracks nothing.
+    ["git", "update-ref", "refs/heads/main", `refs/tags/${tag}^{commit}`],
+    ["git", "read-tree", "HEAD"],
   ]) {
     const result = Bun.spawnSync(command, { cwd: dir, stdout: "pipe", stderr: "pipe" });
     if (result.exitCode !== 0) throw new Error(`${command.join(" ")}: ${result.stderr.toString()}`);
@@ -108,8 +112,7 @@ export async function walk(): Promise<TagRow[]> {
       mkdirSync(dir, { recursive: true });
       exportTree(tag, dir);
       // A learner's clone has the checkpoint tags, and the replay's tests export older ones.
-      // The rules never read git, so an empty repo that holds the tags changes nothing else.
-      giveTags(dir);
+      giveTags(dir, tag);
       trees.set(tag, dir);
     }
     const rows: TagRow[] = [];

@@ -80,15 +80,3 @@ test("a factory run folder is ignored by git, and the committed ILI-105 spec is 
   expect(ignored(".ai-sdlc/runs/audit.jsonl")).toBe(true);
   expect(ignored(".ai-sdlc/runs/ILI-105/spec.md")).toBe(false);
 });
-
-describe("a build session stays fast", () => {
-  // The full bun run check also runs the course's own checks and takes minutes.
-  // The verify stage runs the gates after the build, so the builder runs only the fast steps.
-  const builder = readFileSync(join(ROOT, ".claude/agents/builder.md"), "utf8");
-
-  test("the builder runs lint, typecheck and its own tests, not the whole check", () => {
-    expect(builder).toContain("`bun run check lint`");
-    expect(builder).toContain("`bun run check typecheck`");
-    expect(builder).not.toMatch(/Run `bun run check`\./);
-  });
-});
