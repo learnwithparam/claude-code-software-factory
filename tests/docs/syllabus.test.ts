@@ -32,6 +32,7 @@ describe("syllabus", () => {
       "ili-126",
       "ili-127",
       "ili-128",
+      "ili-129",
     ]);
   });
 

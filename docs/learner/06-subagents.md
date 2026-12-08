@@ -160,6 +160,7 @@ Watch for these:
 - An allow rule is also a door. `bun test *` runs code the builder wrote. The strongest wall is the sandbox from Tool Boundaries and Safety Hooks.
 - A clean review is not an approval. ILI-106b changes `services/api/src/db.ts`, a high risk file. In our run, Claude merged it anyway. Only the factory's merge-approval gate can hold a merge.
 - A reviewer that can edit stops being a reviewer. Keep its tools to Read, Grep and Glob.
+- Passing hidden tests is not the same as safe code. Our recorded fix lets an admin take the owner's role away, and lets a guest read the audit log. No test checked either one. The homework ticket [ILI-129](../../backlog/ILI-129.md) turns both into tests.
 
 ## 5. Self-Check
 
