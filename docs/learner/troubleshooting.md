@@ -45,6 +45,7 @@ flowchart LR
 | `FAIL tests` | Run `bun test` and read the first failing test. |
 | `FAIL plain-english` | Split the long sentence, or swap the hard word it names. |
 | `FAIL readable` | Rename the short name, or split the long line it names. |
+| `FAIL pictures`, and it says a picture needs a caption | Add a line under the picture that starts with `> **Shows:**` and says what it shows. |
 | `FAIL 50-e2e`, and it says the host system is missing dependencies | Run `bunx playwright install --with-deps chromium`. Linux needs the browser's system libraries. |
 
 For example, a long sentence in a page fails like this.

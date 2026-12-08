@@ -7,6 +7,8 @@ description: "Split one long memory file into short files. Claude then loads onl
 
 ## 1. Hook & Goal
 
+**Where you are:** The factory now lives in two files: its stages, and the risk of each folder. Next, Claude needs the right rules for each part of the app.
+
 **The problem:** Claude Code reads CLAUDE.md at the start of every session. A long one costs every session, and stale paths send Claude to look in places that are gone.
 
 **Your goal:** A short, true root file, with the rest split by area, so each task loads only what it needs.

@@ -145,6 +145,38 @@ describe("variance: min / median / max over three runs", () => {
     expect(checkMeasures(files, root)).toEqual([]);
   });
 
+  test("a link to one stream counts only that stream and its patch in each run", () => {
+    const other = join(root, "finished", "mixed");
+    // Each run folder holds the ordered job and, in the first run, a second job of another kind.
+    const saveOrdered = (folder: string, turns: number, files: string[]) => {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "ordered.jsonl"),
+        `${JSON.stringify({ type: "result", num_turns: turns })}\n`,
+      );
+      const headers = files.map((file) => `diff --git a/${file} b/${file}\n`).join("");
+      writeFileSync(join(folder, "ordered.patch"), headers);
+    };
+    saveOrdered(other, 14, ["a.ts"]);
+    writeFileSync(
+      join(other, "guided.jsonl"),
+      `${JSON.stringify({ type: "result", num_turns: 90 })}\n`,
+    );
+    writeFileSync(
+      join(other, "guided.patch"),
+      "diff --git a/x.ts b/x.ts\ndiff --git a/y.ts b/y.ts\n",
+    );
+    saveOrdered(join(other, "variance", "run-2"), 10, ["a.ts", "b.ts"]);
+    saveOrdered(join(other, "variance", "run-3"), 12, ["a.ts", "b.ts", "c.ts"]);
+    const link = "[mixed](../finished/mixed/ordered.jsonl)";
+    const turns = table(`| \`mixed.turns\` | turns per run | Capstone | 10 / 12 / 14 | ${link} |`);
+    const files = table(
+      `| \`mixed.files_changed\` | files per run | Capstone | 1 / 2 / 3 | ${link} |`,
+    );
+    expect(checkMeasures(turns, root)).toEqual([]);
+    expect(checkMeasures(files, root)).toEqual([]);
+  });
+
   test("a spread that differs from the runs fails", () => {
     expect(checkMeasures(row("12 / 15 / 20"), root)).toEqual([
       'docs/measures.md "job.turns": says 12 / 15 / 20, but the runs say 12 / 16 / 20',
