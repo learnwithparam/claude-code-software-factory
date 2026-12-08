@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "9bbebf9571db4f2f3d7356aadea38369de675973"
+    "sha": "e8ed0f2a9a51a254250c268bfb0cdf25a4f07993"
   },
   "tree": {
     "modules": [
@@ -253,6 +253,27 @@
         "key": "m06",
         "title": "Parallel Sub-Agents with Worktrees",
         "units": [
+          {
+            "key": "m06-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-06-subagents",
+                "kind": "lab",
+                "title": "Parallel Sub-Agents with Worktrees",
+                "minutes": 50,
+                "body_md": "Read [the lesson](docs/learner/06-subagents.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/06-subagents`.",
+                "lab": {
+                  "slug": "06-subagents",
+                  "repo_path": "checkpoint/06-subagents"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m06-tickets",
             "title": "Tickets",

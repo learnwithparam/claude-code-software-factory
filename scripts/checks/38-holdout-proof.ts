@@ -17,6 +17,23 @@ if (patches.length === 0) {
   console.log("holdout-proof skipped: finished/reference/ has no .patch file yet.");
   process.exit(0);
 }
+// The proof needs the start tree. Without the tag, HEAD holds your own work and the
+// reference fixes no longer apply, so a fork or a copy with no tags skips. CI must have it.
+const tag = Bun.spawnSync([
+  "git",
+  "rev-parse",
+  "--verify",
+  "--quiet",
+  "refs/tags/checkpoint/00-start",
+]);
+if (tag.exitCode !== 0) {
+  if (process.env.GITHUB_ACTIONS) {
+    console.error("holdout-proof: CI has no checkpoint/00-start tag. Fetch tags in check.yml.");
+    process.exit(1);
+  }
+  console.log("holdout-proof skipped: no checkpoint/00-start tag here. Run git fetch --tags.");
+  process.exit(0);
+}
 const run = Bun.spawnSync(["bun", "scripts/holdout-proof.ts"], {
   stdout: "inherit",
   stderr: "inherit",

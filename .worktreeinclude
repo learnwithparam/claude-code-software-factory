@@ -1,0 +1,4 @@
+# Gitignored files Claude Code copies into each new worktree it makes.
+# Only safe files go here. Never list an env file: a builder needs no secret.
+# Packages are not copied either: the builder runs bun install first.
+CLAUDE.local.md

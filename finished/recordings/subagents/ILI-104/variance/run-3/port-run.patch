@@ -1,0 +1,455 @@
+diff --git a/crates/ilinear-engine/src/filter.rs b/crates/ilinear-engine/src/filter.rs
+new file mode 100644
+index 0000000..271bcee
+--- /dev/null
++++ b/crates/ilinear-engine/src/filter.rs
+@@ -0,0 +1,399 @@
++//! The `filter` command: a port of `packages/filter/src/index.ts`.
++use crate::EngineError;
++use serde_json::Value;
++
++use serde_json::Map;
++use std::cmp::Ordering;
++
++/// Read `{"filter": ..., "issues": [...]}` and print the ids of the matching issues.
++pub fn run(document: &Value) -> Result<String, EngineError> {
++    let bad = |detail: &str| EngineError::BadInput(detail.to_string());
++    let top = document.as_object().ok_or_else(|| bad("the input must be a JSON object"))?;
++    let issues = top
++        .get("issues")
++        .and_then(Value::as_array)
++        .ok_or_else(|| bad("`issues` must be a list"))?;
++    let filter = top
++        .get("filter")
++        .filter(|node| node.is_object())
++        .ok_or_else(|| bad("`filter` must be an object"))?;
++    let matches = issues.iter().filter(|issue| evaluate(filter, issue));
++    let ids: Vec<Value> = matches.map(issue_id).collect();
++    let mut output = String::from("{\"ids\":");
++    write_json(&Value::Array(ids), &mut output)?;
++    output.push('}');
++    Ok(output)
++}
++
++/// The issue's id as JSON; a missing id prints as null, as JSON.stringify does.
++fn issue_id(issue: &Value) -> Value {
++    match issue.get("id") {
++        Some(id) => id.clone(),
++        None => Value::Null,
++    }
++}
++
++/// Write a value as JSON.stringify would. Numbers need care: JavaScript prints 1.0 as 1 and
++/// 1e21 as 1e+21, and rounds every number to a double first. An object's keys come out in
++/// serde_json's sorted order, which can differ from JavaScript's insertion order.
++fn write_json(value: &Value, output: &mut String) -> Result<(), EngineError> {
++    match value {
++        Value::Number(number) => output.push_str(&javascript_number(number_value(number))),
++        Value::Array(items) => {
++            output.push('[');
++            for (index, item) in items.iter().enumerate() {
++                if index > 0 {
++                    output.push(',');
++                }
++                write_json(item, output)?;
++            }
++            output.push(']');
++        }
++        Value::Object(fields) => {
++            output.push('{');
++            for (index, (key, item)) in fields.iter().enumerate() {
++                if index > 0 {
++                    output.push(',');
++                }
++                output.push_str(&quoted(key)?);
++                output.push(':');
++                write_json(item, output)?;
++            }
++            output.push('}');
++        }
++        Value::String(text) => output.push_str(&quoted(text)?),
++        Value::Null | Value::Bool(_) => output.push_str(&value.to_string()),
++    }
++    Ok(())
++}
++
++fn quoted(text: &str) -> Result<String, EngineError> {
++    serde_json::to_string(text)
++        .map_err(|problem| EngineError::BadInput(format!("cannot write the ids: {problem}")))
++}
++
++/// A JSON number as the double JavaScript would hold.
++fn number_value(number: &serde_json::Number) -> f64 {
++    number.as_f64().unwrap_or(f64::NAN)
++}
++
++/// Number.prototype.toString for a finite double (ECMAScript Number::toString, radix 10).
++fn javascript_number(value: f64) -> String {
++    if value == 0.0 {
++        return "0".to_string();
++    }
++    if value < 0.0 {
++        return format!("-{}", javascript_number(-value));
++    }
++    // Rust's {:e} gives the shortest digits that round-trip, which is what JavaScript uses.
++    let scientific = format!("{value:e}");
++    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
++    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
++    let exponent: i64 = exponent.parse().unwrap_or(0);
++    let count = i64::try_from(digits.len()).unwrap_or(i64::MAX);
++    let point = exponent + 1;
++    if count <= point && point <= 21 {
++        let zeros = usize::try_from(point - count).unwrap_or(0);
++        return format!("{digits}{}", "0".repeat(zeros));
++    }
++    if 0 < point && point <= 21 {
++        let (whole, fraction) = digits.split_at(usize::try_from(point).unwrap_or(0));
++        return format!("{whole}.{fraction}");
++    }
++    if -6 < point && point <= 0 {
++        return format!("0.{}{digits}", "0".repeat(usize::try_from(-point).unwrap_or(0)));
++    }
++    let sign = if point - 1 < 0 { '-' } else { '+' };
++    let power = (point - 1).abs();
++    let (first, rest) = digits.split_at(1.min(digits.len()));
++    if rest.is_empty() {
++        format!("{first}e{sign}{power}")
++    } else {
++        format!("{first}.{rest}e{sign}{power}")
++    }
++}
++
++/// The property key JavaScript makes from a filter's `field` (String(field); missing is
++/// "undefined").
++fn property_key(field: Option<&Value>) -> String {
++    match field {
++        None => "undefined".to_string(),
++        Some(value) => javascript_string(value),
++    }
++}
++
++/// String(value) for a JSON value: lists join with commas, null inside a list is empty.
++fn javascript_string(value: &Value) -> String {
++    match value {
++        Value::String(text) => text.clone(),
++        Value::Number(number) => javascript_number(number_value(number)),
++        Value::Array(items) => items
++            .iter()
++            .map(|item| if item.is_null() { String::new() } else { javascript_string(item) })
++            .collect::<Vec<_>>()
++            .join(","),
++        Value::Object(_) => "[object Object]".to_string(),
++        Value::Null | Value::Bool(_) => value.to_string(),
++    }
++}
++
++fn evaluate(node: &Value, issue: &Value) -> bool {
++    let Some(fields) = node.as_object() else { return false };
++    if let Some(children) = fields.get("and") {
++        let list = children.as_array().map(Vec::as_slice).unwrap_or_default();
++        return list.iter().all(|child| evaluate(child, issue));
++    }
++    if let Some(children) = fields.get("or") {
++        let list = children.as_array().map(Vec::as_slice).unwrap_or_default();
++        return list.iter().any(|child| evaluate(child, issue));
++    }
++    check_field(fields, issue)
++}
++
++fn check_field(check: &Map<String, Value>, issue: &Value) -> bool {
++    let key = property_key(check.get("field"));
++    let actual = issue.get(key.as_str()).unwrap_or(&Value::Null);
++    let expected = check.get("value").unwrap_or(&Value::Null);
++    match check.get("op").and_then(Value::as_str) {
++        Some("eq") => equal(actual, expected),
++        Some("neq") => !equal(actual, expected),
++        Some("in") => match expected.as_array() {
++            Some(items) => items.iter().any(|item| equal(actual, item)),
++            None => false,
++        },
++        Some("gt") => is_ordered(expected, actual),
++        Some("lt") => is_ordered(actual, expected),
++        Some("contains") => contains(actual, expected),
++        _ => false,
++    }
++}
++
++fn equal(left: &Value, right: &Value) -> bool {
++    match (left, right) {
++        (Value::Array(lefts), Value::Array(rights)) => {
++            let same_length = lefts.len() == rights.len();
++            same_length && lefts.iter().zip(rights).all(|(one, other)| equal(one, other))
++        }
++        (Value::Object(_), _) | (_, Value::Object(_)) => false,
++        (Value::Number(one), Value::Number(other)) => one.as_f64() == other.as_f64(),
++        (one, other) => one == other,
++    }
++}
++
++/// True when smaller < larger, for two numbers or two strings only.
++fn is_ordered(smaller: &Value, larger: &Value) -> bool {
++    match (smaller, larger) {
++        (Value::Number(a), Value::Number(b)) => {
++            matches!((a.as_f64(), b.as_f64()), (Some(x), Some(y)) if x < y)
++        }
++        (Value::String(a), Value::String(b)) => {
++            a.encode_utf16().cmp(b.encode_utf16()) == Ordering::Less
++        }
++        _ => false,
++    }
++}
++
++fn contains(actual: &Value, expected: &Value) -> bool {
++    match actual {
++        Value::String(text) => expected.as_str().is_some_and(|part| text.contains(part)),
++        Value::Array(items) => items.iter().any(|item| equal(item, expected)),
++        _ => false,
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::json;
++
++    fn ids(filter: Value, issues: Value) -> String {
++        run(&json!({"filter": filter, "issues": issues})).expect("the input is valid")
++    }
++
++    fn check(field_value: Value, op: &str, value: Value) -> bool {
++        let filter = json!({"field": "f", "op": op, "value": value});
++        ids(filter, json!([{"id": "a", "f": field_value}])) == r#"{"ids":["a"]}"#
++    }
++
++    #[test]
++    fn matching_ids_keep_input_order() {
++        let issues = json!([{"id": "b", "n": 1}, {"id": "a", "n": 2}, {"id": "c", "n": 1}]);
++        let filter = json!({"field": "n", "op": "eq", "value": 1});
++        assert_eq!(ids(filter, issues), r#"{"ids":["b","c"]}"#);
++    }
++
++    #[test]
++    fn ids_escape_like_json_stringify() {
++        let filter = json!({"and": []});
++        assert_eq!(ids(filter, json!([{"id": "a\u{1}\"🎉"}])), r#"{"ids":["a\u0001\"🎉"]}"#);
++    }
++
++    #[test]
++    fn empty_and_matches_and_empty_or_does_not() {
++        let issues = json!([{"id": "a"}]);
++        assert_eq!(ids(json!({"and": []}), issues.clone()), r#"{"ids":["a"]}"#);
++        assert_eq!(ids(json!({"or": []}), issues), r#"{"ids":[]}"#);
++    }
++
++    #[test]
++    fn and_wins_over_or() {
++        let issues = json!([{"id": "a"}]);
++        assert_eq!(ids(json!({"and": [], "or": []}), issues), r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn and_and_or_combine_children() {
++        let yes = json!({"field": "n", "op": "eq", "value": 1});
++        let miss = json!({"field": "n", "op": "eq", "value": 2});
++        let issues = json!([{"id": "a", "n": 1}]);
++        assert_eq!(ids(json!({"and": [yes, miss]}), issues.clone()), r#"{"ids":[]}"#);
++        assert_eq!(ids(json!({"or": [yes, miss]}), issues), r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn a_missing_field_or_value_is_null() {
++        assert!(check(json!(null), "eq", json!(null)));
++        let filter = json!({"field": "nope", "op": "eq", "value": null});
++        assert_eq!(ids(filter, json!([{"id": "a"}])), r#"{"ids":["a"]}"#);
++        let filter = json!({"field": "f", "op": "eq"});
++        assert_eq!(ids(filter, json!([{"id": "a", "f": null}])), r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn numbers_compare_as_doubles() {
++        assert!(check(json!(1), "eq", json!(1.0)));
++        assert!(check(json!(9007199254740993u64), "eq", json!(9007199254740992.0)));
++        assert!(check(json!(-0.0), "eq", json!(0)));
++    }
++
++    #[test]
++    fn different_types_are_not_equal() {
++        assert!(!check(json!(1), "eq", json!("1")));
++        assert!(!check(json!(true), "eq", json!(1)));
++        assert!(!check(json!(null), "eq", json!(false)));
++    }
++
++    #[test]
++    fn lists_compare_elementwise() {
++        assert!(check(json!([1, ["a"]]), "eq", json!([1.0, ["a"]])));
++        assert!(!check(json!([1, 2]), "eq", json!([1])));
++        assert!(!check(json!([1, 2]), "eq", json!([2, 1])));
++    }
++
++    #[test]
++    fn an_object_equals_nothing() {
++        assert!(!check(json!({"a": 1}), "eq", json!({"a": 1})));
++        assert!(!check(json!([{"a": 1}]), "eq", json!([{"a": 1}])));
++        assert!(check(json!({"a": 1}), "neq", json!({"a": 1})));
++    }
++
++    #[test]
++    fn neq_is_the_opposite_of_eq() {
++        assert!(check(json!(1), "neq", json!(2)));
++        assert!(!check(json!(1), "neq", json!(1)));
++    }
++
++    #[test]
++    fn in_needs_a_list_with_an_equal_item() {
++        assert!(check(json!("a"), "in", json!(["b", "a"])));
++        assert!(!check(json!("a"), "in", json!(["b"])));
++        assert!(!check(json!("a"), "in", json!("a")));
++    }
++
++    #[test]
++    fn gt_and_lt_order_numbers() {
++        assert!(check(json!(2), "gt", json!(1)));
++        assert!(!check(json!(1), "gt", json!(1)));
++        assert!(check(json!(1), "lt", json!(2)));
++        assert!(!check(json!(2), "lt", json!(2)));
++    }
++
++    #[test]
++    fn strings_order_by_utf16_code_units() {
++        // "🎉" is the pair D83C DF89 and "ｱ" is FF71, so the emoji is smaller.
++        assert!(check(json!("ｱ"), "gt", json!("🎉")));
++        assert!(check(json!("🎉"), "lt", json!("ｱ")));
++        assert!(!check(json!("🎉"), "gt", json!("ｱ")));
++    }
++
++    #[test]
++    fn ordering_other_pairs_is_false() {
++        assert!(!check(json!(1), "gt", json!("0")));
++        assert!(!check(json!(null), "lt", json!(1)));
++        assert!(!check(json!(true), "gt", json!(false)));
++    }
++
++    #[test]
++    fn contains_finds_substrings_case_sensitively() {
++        assert!(check(json!("Hello"), "contains", json!("ell")));
++        assert!(check(json!("Hello"), "contains", json!("")));
++        assert!(!check(json!("Hello"), "contains", json!("hello")));
++        assert!(!check(json!("Hello"), "contains", json!(1)));
++    }
++
++    #[test]
++    fn contains_on_a_list_looks_for_an_equal_item() {
++        assert!(check(json!(["a", 1]), "contains", json!(1.0)));
++        assert!(!check(json!(["a"]), "contains", json!("b")));
++        assert!(!check(json!(5), "contains", json!(5)));
++    }
++
++    #[test]
++    fn number_ids_print_as_json_stringify_does() {
++        let issues = json!([
++            {"id": 1.0}, {"id": -0.0}, {"id": 1e21}, {"id": 1.5e-7}, {"id": 0.000001},
++            {"id": 123.456}, {"id": 9007199254740993u64}, {"id": 18446744073709551615u64},
++            {"id": 5e-324}, {"id": -2.5e30}
++        ]);
++        let expected = [
++            "1",
++            "0",
++            "1e+21",
++            "1.5e-7",
++            "0.000001",
++            "123.456",
++            "9007199254740992",
++            "18446744073709552000",
++            "5e-324",
++            "-2.5e+30",
++        ];
++        let expected = format!("{{\"ids\":[{}]}}", expected.join(","));
++        assert_eq!(ids(json!({"and": []}), issues), expected);
++    }
++
++    #[test]
++    fn number_ids_inside_lists_print_as_json_stringify_does() {
++        let issues = json!([{"id": [1.0, null, "a", [true]]}]);
++        assert_eq!(ids(json!({"and": []}), issues), r#"{"ids":[[1,null,"a",[true]]]}"#);
++    }
++
++    #[test]
++    fn a_field_name_that_is_not_a_string_is_made_into_one() {
++        let issues = json!([{"id": "a", "5": 1, "true": 1, "null": 1, "1,x": 1, "undefined": 1}]);
++        for field in [json!(5.0), json!(true), json!(null), json!([1, "x"])] {
++            let filter = json!({"field": field, "op": "eq", "value": 1});
++            assert_eq!(ids(filter, issues.clone()), r#"{"ids":["a"]}"#, "{field}");
++        }
++        let filter = json!({"op": "eq", "value": 1});
++        assert_eq!(ids(filter, issues), r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn an_unknown_op_is_false() {
++        assert!(!check(json!(1), "bogus", json!(1)));
++    }
++
++    #[test]
++    fn a_bad_shape_is_bad_input() {
++        let bad = [
++            json!([]),
++            json!({"filter": {"and": []}, "issues": {}}),
++            json!({"filter": {"and": []}}),
++            json!({"filter": [], "issues": []}),
++            json!({"issues": []}),
++        ];
++        for document in bad {
++            assert!(matches!(run(&document), Err(EngineError::BadInput(_))), "{document}");
++        }
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..530db2d 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -2,6 +2,7 @@
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
+ mod error;
++mod filter;
+ 
+ pub use error::EngineError;
+ use serde_json::Value;
+@@ -10,7 +11,7 @@ use serde_json::Value;
+ type Handler = fn(&Value) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("filter", filter::run)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {
+diff --git a/crates/ilinear-engine/tests/cli.rs b/crates/ilinear-engine/tests/cli.rs
+index bfb578c..cbb5a37 100644
+--- a/crates/ilinear-engine/tests/cli.rs
++++ b/crates/ilinear-engine/tests/cli.rs
+@@ -42,6 +42,24 @@ fn no_command_exits_2_with_usage() {
+     assert!(outcome.stderr.starts_with("usage: ilinear-engine <command>"), "{}", outcome.stderr);
+ }
+ 
++#[test]
++fn filter_prints_the_matching_ids() {
++    let filter = r#"{"field":"n","op":"gt","value":1}"#;
++    let issues = r#"[{"id":"a","n":2},{"id":"b","n":1}]"#;
++    let input = format!(r#"{{"filter":{filter},"issues":{issues}}}"#);
++    let outcome = engine(&["filter"], &input);
++    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "{\"ids\":[\"a\"]}\n");
++}
++
++#[test]
++fn filter_with_a_bad_shape_exits_1() {
++    let outcome = engine(&["filter"], r#"{"filter":{"and":[]},"issues":5}"#);
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.starts_with("bad input:"), "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "");
++}
++
+ #[test]
+ fn commands_prints_the_table_as_json() {
+     let outcome = engine(&["commands"], "");

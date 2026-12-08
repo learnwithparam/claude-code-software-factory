@@ -1,0 +1,572 @@
+diff --git a/crates/ilinear-engine/Cargo.lock b/crates/ilinear-engine/Cargo.lock
+index f195428..f474c08 100644
+--- a/crates/ilinear-engine/Cargo.lock
++++ b/crates/ilinear-engine/Cargo.lock
+@@ -6,6 +6,7 @@ version = 4
+ name = "ilinear-engine"
+ version = "0.1.0"
+ dependencies = [
++ "serde",
+  "serde_json",
+ ]
+ 
+diff --git a/crates/ilinear-engine/Cargo.toml b/crates/ilinear-engine/Cargo.toml
+index f8ab74f..7dc0110 100644
+--- a/crates/ilinear-engine/Cargo.toml
++++ b/crates/ilinear-engine/Cargo.toml
+@@ -6,4 +6,9 @@ publish = false
+ description = "Fast paths for iLinear: one command per run, JSON on stdin, JSON on stdout."
+ 
+ [dependencies]
+-serde_json = "1.0.140"
++# unbounded_depth: serde_json stops at 128 levels, but JSON.parse in the TypeScript truth does not.
++# `run` sets its own limit, MAX_DEPTH, instead.
++serde_json = { version = "1.0.140", features = ["unbounded_depth"] }
++# serde: already pulled in by serde_json; named here only for the Deserialize trait that
++# parsing with the recursion limit off needs.
++serde = "1"
+diff --git a/crates/ilinear-engine/src/filter.rs b/crates/ilinear-engine/src/filter.rs
+new file mode 100644
+index 0000000..dd05a9f
+--- /dev/null
++++ b/crates/ilinear-engine/src/filter.rs
+@@ -0,0 +1,191 @@
++//! The `filter` command: a port of packages/filter/src/index.ts.
++//! Input is `{"filter": <Filter>, "issues": [<Issue>...]}`; output is `{"ids":[...]}`.
++//! Every rule is spelled out in the comment at the top of the TypeScript file.
++use serde_json::{Map, Value};
++
++use crate::EngineError;
++
++fn bad(detail: &str) -> EngineError {
++    EngineError::BadInput(detail.to_string())
++}
++
++/// Run the filter over every issue and print the matching ids, in input order.
++pub fn command(document: &Value) -> Result<String, EngineError> {
++    let filter = document.get("filter").ok_or_else(|| bad("`filter` is missing"))?;
++    let issues = document
++        .get("issues")
++        .and_then(Value::as_array)
++        .ok_or_else(|| bad("`issues` must be a list"))?;
++    let mut ids = Vec::new();
++    for issue in issues {
++        let fields = issue.as_object().ok_or_else(|| bad("an issue must be an object"))?;
++        if evaluate(filter, fields)? {
++            let id = fields.get("id").and_then(Value::as_str);
++            ids.push(id.ok_or_else(|| bad("an issue needs a string `id`"))?);
++        }
++    }
++    Ok(serde_json::json!({ "ids": ids }).to_string())
++}
++
++fn evaluate(filter: &Value, issue: &Map<String, Value>) -> Result<bool, EngineError> {
++    let node = filter.as_object().ok_or_else(|| bad("a filter must be an object"))?;
++    if let Some(children) = node.get("and") {
++        for child in children_of(children)? {
++            if !evaluate(child, issue)? {
++                return Ok(false);
++            }
++        }
++        return Ok(true);
++    }
++    if let Some(children) = node.get("or") {
++        for child in children_of(children)? {
++            if evaluate(child, issue)? {
++                return Ok(true);
++            }
++        }
++        return Ok(false);
++    }
++    check_field(node, issue)
++}
++
++fn children_of(value: &Value) -> Result<&Vec<Value>, EngineError> {
++    value.as_array().ok_or_else(|| bad("`and` and `or` must hold a list"))
++}
++
++fn check_field(
++    check: &Map<String, Value>,
++    issue: &Map<String, Value>,
++) -> Result<bool, EngineError> {
++    let field = check
++        .get("field")
++        .and_then(Value::as_str)
++        .ok_or_else(|| bad("a field check needs a string `field`"))?;
++    let operator = check
++        .get("op")
++        .and_then(Value::as_str)
++        .ok_or_else(|| bad("a field check needs a string `op`"))?;
++    let actual = issue.get(field).unwrap_or(&Value::Null);
++    let expected = check.get("value").unwrap_or(&Value::Null);
++    match operator {
++        "eq" => Ok(equal(actual, expected)),
++        "neq" => Ok(!equal(actual, expected)),
++        "in" => Ok(expected
++            .as_array()
++            .is_some_and(|items| items.iter().any(|item| equal(actual, item)))),
++        "gt" => Ok(is_ordered(expected, actual)),
++        "lt" => Ok(is_ordered(actual, expected)),
++        "contains" => Ok(contains(actual, expected)),
++        other => Err(bad(&format!("unknown op `{other}`"))),
++    }
++}
++
++fn equal(left: &Value, right: &Value) -> bool {
++    match (left, right) {
++        (Value::Array(left_items), Value::Array(right_items)) => {
++            left_items.len() == right_items.len()
++                && left_items.iter().zip(right_items).all(|(a, b)| equal(a, b))
++        }
++        (Value::Object(_), _) | (_, Value::Object(_)) => false,
++        (Value::Null, Value::Null) => true,
++        (Value::Bool(a), Value::Bool(b)) => a == b,
++        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
++        (Value::String(a), Value::String(b)) => a == b,
++        _ => false,
++    }
++}
++
++/// True when smaller < larger, for two numbers or two strings only.
++fn is_ordered(smaller: &Value, larger: &Value) -> bool {
++    match (smaller, larger) {
++        (Value::Number(a), Value::Number(b)) => a.as_f64() < b.as_f64(),
++        (Value::String(a), Value::String(b)) => a.encode_utf16().lt(b.encode_utf16()),
++        _ => false,
++    }
++}
++
++fn contains(actual: &Value, expected: &Value) -> bool {
++    match actual {
++        Value::String(text) => expected.as_str().is_some_and(|part| text.contains(part)),
++        Value::Array(items) => items.iter().any(|item| equal(item, expected)),
++        _ => false,
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::json;
++
++    fn ids(filter: Value, issues: Value) -> String {
++        command(&json!({ "filter": filter, "issues": issues })).expect("valid input")
++    }
++
++    #[test]
++    fn one_and_one_point_zero_are_equal() {
++        let out = ids(json!({"field":"n","op":"eq","value":1.0}), json!([{"id":"a","n":1}]));
++        assert_eq!(out, r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn a_missing_field_equals_null() {
++        let out = ids(json!({"field":"x","op":"eq","value":null}), json!([{"id":"a"}]));
++        assert_eq!(out, r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn an_object_equals_nothing() {
++        let out =
++            ids(json!({"field":"x","op":"eq","value":{"a":1}}), json!([{"id":"a","x":{"a":1}}]));
++        assert_eq!(out, r#"{"ids":[]}"#);
++    }
++
++    #[test]
++    fn strings_order_by_utf16_not_utf8() {
++        let out = ids(json!({"field":"t","op":"lt","value":"ｱ"}), json!([{"id":"a","t":"🎉"}]));
++        assert_eq!(out, r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn gt_on_mixed_types_is_false() {
++        let out = ids(json!({"field":"t","op":"gt","value":1}), json!([{"id":"a","t":"x"}]));
++        assert_eq!(out, r#"{"ids":[]}"#);
++    }
++
++    #[test]
++    fn contains_is_case_sensitive_and_empty_is_in_everything() {
++        let upper =
++            ids(json!({"field":"t","op":"contains","value":"Fix"}), json!([{"id":"a","t":"fix"}]));
++        assert_eq!(upper, r#"{"ids":[]}"#);
++        let empty =
++            ids(json!({"field":"t","op":"contains","value":""}), json!([{"id":"a","t":"fix"}]));
++        assert_eq!(empty, r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn contains_on_a_list_checks_membership() {
++        let out = ids(
++            json!({"field":"l","op":"contains","value":"bug"}),
++            json!([{"id":"a","l":["bug"]}]),
++        );
++        assert_eq!(out, r#"{"ids":["a"]}"#);
++    }
++
++    #[test]
++    fn in_needs_a_list_value() {
++        let out = ids(json!({"field":"s","op":"in","value":"x"}), json!([{"id":"a","s":"x"}]));
++        assert_eq!(out, r#"{"ids":[]}"#);
++    }
++
++    #[test]
++    fn an_empty_and_matches_and_an_empty_or_does_not() {
++        let issues = json!([{"id":"a"}]);
++        assert_eq!(ids(json!({"and":[]}), issues.clone()), r#"{"ids":["a"]}"#);
++        assert_eq!(ids(json!({"or":[]}), issues), r#"{"ids":[]}"#);
++    }
++
++    #[test]
++    fn a_filter_that_is_not_an_object_is_bad_input() {
++        let problem = command(&json!({"filter": 3, "issues": [{"id": "a"}]})).unwrap_err();
++        assert_eq!(problem.exit_code(), 1);
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..54501dc 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -2,15 +2,17 @@
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
+ mod error;
++mod filter;
+ 
+ pub use error::EngineError;
++use serde::Deserialize;
+ use serde_json::Value;
+ 
+ /// A command reads the parsed input and returns the JSON text to print.
+ type Handler = fn(&Value) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("filter", filter::command)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {
+@@ -24,11 +26,51 @@ pub fn run(command: &str, input: &str) -> Result<String, EngineError> {
+         .find(|(name, _)| *name == command)
+         .map(|(_, handler)| *handler)
+         .ok_or_else(|| EngineError::UnknownCommand(command.to_string()))?;
+-    let document: Value = serde_json::from_str(input)
+-        .map_err(|problem| EngineError::BadInput(format!("stdin is not JSON: {problem}")))?;
++    let depth = nesting_depth(input);
++    if depth > MAX_DEPTH {
++        return Err(EngineError::BadInput(format!(
++            "stdin nests {depth} levels deep; the most is {MAX_DEPTH}"
++        )));
++    }
++    let mut deserializer = serde_json::Deserializer::from_str(input);
++    deserializer.disable_recursion_limit();
++    let not_json = |problem| EngineError::BadInput(format!("stdin is not JSON: {problem}"));
++    let document = Value::deserialize(&mut deserializer).map_err(not_json)?;
++    deserializer.end().map_err(not_json)?;
+     handler(&document)
+ }
+ 
++/// How deep a document may nest. serde_json's own limit is 128, which is lower than
++/// what JSON.parse takes; this one still keeps the stack safe for the recursive code.
++const MAX_DEPTH: usize = 1000;
++
++/// The deepest run of open `[` and `{`, skipping any inside strings.
++fn nesting_depth(input: &str) -> usize {
++    let (mut depth, mut deepest) = (0usize, 0usize);
++    let (mut in_string, mut escaped) = (false, false);
++    for byte in input.bytes() {
++        if in_string {
++            match byte {
++                _ if escaped => escaped = false,
++                b'\\' => escaped = true,
++                b'"' => in_string = false,
++                _ => {}
++            }
++            continue;
++        }
++        match byte {
++            b'"' => in_string = true,
++            b'[' | b'{' => {
++                depth += 1;
++                deepest = deepest.max(depth);
++            }
++            b']' | b'}' => depth = depth.saturating_sub(1),
++            _ => {}
++        }
++    }
++    deepest
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -41,6 +83,17 @@ mod tests {
+         assert!(problem.to_string().starts_with("unknown command `nope`"));
+     }
+ 
++    #[test]
++    fn nesting_depth_skips_brackets_in_strings() {
++        assert_eq!(nesting_depth(r#"{"a":["[[{\"",{}]}"#), 3);
++    }
++
++    #[test]
++    fn too_deep_a_document_is_bad_input() {
++        let input = format!("{}{}", "[".repeat(MAX_DEPTH + 1), "]".repeat(MAX_DEPTH + 1));
++        assert_eq!(run("filter", &input).unwrap_err().exit_code(), 1);
++    }
++
+     #[test]
+     fn command_names_are_unique() {
+         let mut names = command_names();
+diff --git a/crates/ilinear-engine/tests/cli.rs b/crates/ilinear-engine/tests/cli.rs
+index bfb578c..a6c692c 100644
+--- a/crates/ilinear-engine/tests/cli.rs
++++ b/crates/ilinear-engine/tests/cli.rs
+@@ -42,6 +42,45 @@ fn no_command_exits_2_with_usage() {
+     assert!(outcome.stderr.starts_with("usage: ilinear-engine <command>"), "{}", outcome.stderr);
+ }
+ 
++#[test]
++fn filter_prints_the_matching_ids_in_order() {
++    let input = concat!(
++        r#"{"filter":{"field":"state","op":"eq","value":"done"},"#,
++        r#""issues":[{"id":"a","state":"done"},{"id":"b","state":"todo"},"#,
++        r#"{"id":"c","state":"done"}]}"#
++    );
++    let outcome = engine(&["filter"], input);
++    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "{\"ids\":[\"a\",\"c\"]}\n");
++}
++
++#[test]
++fn filter_without_a_filter_exits_1() {
++    let outcome = engine(&["filter"], r#"{"issues":[]}"#);
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.starts_with("bad input:"), "{}", outcome.stderr);
++}
++
++#[test]
++fn filter_takes_a_filter_nested_near_the_depth_limit() {
++    let levels = 495;
++    let filter = format!("{}{}", r#"{"and":["#.repeat(levels), "]}".repeat(levels));
++    let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"a"}}]}}"#);
++    let outcome = engine(&["filter"], &input);
++    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "{\"ids\":[\"a\"]}\n");
++}
++
++#[test]
++fn filter_nested_past_the_depth_limit_exits_1() {
++    let levels = 600;
++    let filter = format!("{}{}", r#"{"and":["#.repeat(levels), "]}".repeat(levels));
++    let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"a"}}]}}"#);
++    let outcome = engine(&["filter"], &input);
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.starts_with("bad input:"), "{}", outcome.stderr);
++}
++
+ #[test]
+ fn commands_prints_the_table_as_json() {
+     let outcome = engine(&["commands"], "");
+diff --git a/crates/ilinear-engine/tests/filter_edge.rs b/crates/ilinear-engine/tests/filter_edge.rs
+new file mode 100644
+index 0000000..9022254
+--- /dev/null
++++ b/crates/ilinear-engine/tests/filter_edge.rs
+@@ -0,0 +1,197 @@
++// Edge-case tests for the filter command, through the library entry point.
++use ilinear_engine::run;
++use serde_json::json;
++
++fn go(filter: serde_json::Value, issues: serde_json::Value) -> String {
++    run("filter", &json!({"filter": filter, "issues": issues}).to_string()).expect("ok")
++}
++
++#[test]
++fn empty_issue_list_gives_empty_ids_even_for_bad_op() {
++    assert_eq!(go(json!({"field":"a","op":"zzz"}), json!([])), r#"{"ids":[]}"#);
++}
++
++#[test]
++fn unknown_op_is_bad_input() {
++    let problem =
++        run("filter", r#"{"filter":{"field":"a","op":"zzz"},"issues":[{"id":"a"}]}"#).unwrap_err();
++    assert_eq!(problem.exit_code(), 1);
++}
++
++#[test]
++fn and_wins_over_or_when_both_present() {
++    let out =
++        go(json!({"and":[{"field":"a","op":"eq","value":1}],"or":[]}), json!([{"id":"x","a":1}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn and_short_circuits_before_a_bad_child() {
++    let out = go(
++        json!({"and":[{"field":"a","op":"eq","value":2},{"op":"bad"}]}),
++        json!([{"id":"x","a":1}]),
++    );
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn nested_arrays_equal_deeply() {
++    let out = go(
++        json!({"field":"a","op":"eq","value":[[1,2],[3]]}),
++        json!([{"id":"x","a":[[1.0,2],[3]]}]),
++    );
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn arrays_of_different_length_not_equal() {
++    let out = go(json!({"field":"a","op":"eq","value":[1]}), json!([{"id":"x","a":[1,2]}]));
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn arrays_holding_objects_never_equal() {
++    let out =
++        go(json!({"field":"a","op":"eq","value":[{"k":1}]}), json!([{"id":"x","a":[{"k":1}]}]));
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn neq_of_objects_is_true() {
++    let out = go(json!({"field":"a","op":"neq","value":{"k":1}}), json!([{"id":"x","a":{"k":1}}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn null_vs_zero_and_empty_string_not_equal() {
++    let out = go(
++        json!({"field":"a","op":"eq","value":null}),
++        json!([{"id":"x","a":0},{"id":"y","a":""},{"id":"z","a":false}]),
++    );
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn negative_zero_equals_zero() {
++    let out = go(json!({"field":"a","op":"eq","value":0}), json!([{"id":"x","a":-0.0}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn huge_integers_compare_as_doubles() {
++    let document = concat!(
++        r#"{"filter":{"field":"a","op":"eq","value":18446744073709551615},"#,
++        r#""issues":[{"id":"x","a":18446744073709551614}]}"#
++    );
++    assert_eq!(run("filter", document).unwrap(), r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn lt_gt_on_null_and_missing_are_false() {
++    let out = go(
++        json!({"or":[{"field":"a","op":"lt","value":5},{"field":"a","op":"gt","value":-5}]}),
++        json!([{"id":"x"},{"id":"y","a":null}]),
++    );
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn equal_strings_are_neither_lt_nor_gt() {
++    let out = go(
++        json!({"or":[{"field":"a","op":"lt","value":"b"},{"field":"a","op":"gt","value":"b"}]}),
++        json!([{"id":"x","a":"b"}]),
++    );
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn prefix_string_is_less() {
++    let out = go(json!({"field":"a","op":"lt","value":"abc"}), json!([{"id":"x","a":"ab"}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn contains_non_string_needle_on_string_is_false() {
++    let out = go(json!({"field":"a","op":"contains","value":1}), json!([{"id":"x","a":"a1"}]));
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn contains_on_number_or_missing_is_false() {
++    let out =
++        go(json!({"field":"a","op":"contains","value":""}), json!([{"id":"x","a":5},{"id":"y"}]));
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn contains_null_in_list() {
++    let out = go(json!({"field":"a","op":"contains","value":null}), json!([{"id":"x","a":[null]}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn in_with_empty_list_matches_nothing() {
++    let out = go(json!({"field":"a","op":"in","value":[]}), json!([{"id":"x","a":1}]));
++    assert_eq!(out, r#"{"ids":[]}"#);
++}
++
++#[test]
++fn in_with_null_matches_missing() {
++    let out = go(json!({"field":"a","op":"in","value":[null]}), json!([{"id":"x"}]));
++    assert_eq!(out, r#"{"ids":["x"]}"#);
++}
++
++#[test]
++fn matching_issue_without_id_is_bad_input() {
++    let problem = run("filter", r#"{"filter":{"and":[]},"issues":[{"n":1}]}"#).unwrap_err();
++    assert_eq!(problem.exit_code(), 1);
++}
++
++#[test]
++fn non_matching_issue_without_id_is_ignored() {
++    assert_eq!(go(json!({"or":[]}), json!([{"n":1}])), r#"{"ids":[]}"#);
++}
++
++#[test]
++fn issues_not_a_list_is_bad_input() {
++    let problem = run("filter", r#"{"filter":{"and":[]},"issues":{}}"#).unwrap_err();
++    assert_eq!(problem.exit_code(), 1);
++}
++
++#[test]
++fn and_null_is_bad_input() {
++    let problem = run("filter", r#"{"filter":{"and":null},"issues":[{"id":"a"}]}"#).unwrap_err();
++    assert_eq!(problem.exit_code(), 1);
++}
++
++#[test]
++fn duplicate_ids_are_kept() {
++    assert_eq!(go(json!({"and":[]}), json!([{"id":"a"},{"id":"a"}])), r#"{"ids":["a","a"]}"#);
++}
++
++#[test]
++fn unicode_and_escape_ids_roundtrip() {
++    assert_eq!(go(json!({"and":[]}), json!([{"id":"é\"\n🎉"}])), r#"{"ids":["é\"\n🎉"]}"#);
++}
++
++#[test]
++fn same_call_twice_is_identical() {
++    let filter = json!({"field":"a","op":"eq","value":1});
++    let issues = json!([{"id":"x","a":1}]);
++    assert_eq!(go(filter.clone(), issues.clone()), go(filter, issues));
++}
++
++#[test]
++fn deep_nesting_does_not_crash() {
++    let mut filter = json!({"and":[]});
++    for _ in 0..100 {
++        filter = json!({"and":[filter]});
++    }
++    assert_eq!(go(filter, json!([{"id":"a"}])), r#"{"ids":["a"]}"#);
++}
++
++#[test]
++fn field_named_like_prototype_key_is_missing() {
++    let out = go(json!({"field":"constructor","op":"eq","value":null}), json!([{"id":"a"}]));
++    assert_eq!(out, r#"{"ids":["a"]}"#);
++}

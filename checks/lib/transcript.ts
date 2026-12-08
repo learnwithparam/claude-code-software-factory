@@ -20,6 +20,7 @@ export type Event = {
   hook_event?: string;
   exit_code?: number;
   tool_use_id?: string;
+  parent_tool_use_id?: string | null;
   status?: string;
   summary?: string;
 };
@@ -30,6 +31,8 @@ export type ToolCall = {
   name: string;
   messageId: string;
   input: Record<string, unknown>;
+  // The Agent call this one ran inside, or "" for the main session.
+  parentId: string;
 };
 export type ToolResult = { id: string; isError: boolean; text: string; agentId?: string };
 
@@ -63,6 +66,7 @@ export function toolCalls(list: Event[]): ToolCall[] {
           name: part.name ?? "",
           messageId: event.message?.id ?? "",
           input: part.input ?? {},
+          parentId: event.parent_tool_use_id ?? "",
         })),
     );
 }

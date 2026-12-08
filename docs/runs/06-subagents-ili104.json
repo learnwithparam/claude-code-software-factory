@@ -1,0 +1,17 @@
+{
+  "measures": {
+    "sub_agents": 2,
+    "tester_tests": 28,
+    "tester_failures_found": 1,
+    "parity_matches": 1000,
+    "turns": 53
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "2df77f7b-4d9f-4ae2-8eba-95c87939b4c7",
+    "num_turns": 53
+  },
+  "commit": "b22c7e1babc426201b4fdff0e18cd3beb3f2df55",
+  "at": "2026-12-07T17:29:44.092Z",
+  "note": "Live claude -p: a builder sub-agent ported packages/filter to the Rust engine in its own worktree, then an adversarial-tester sub-agent saw only spec.md and diff.patch and wrote edge-case tests. One failed: serde_json stops at 128 levels of nesting and JSON.parse does not. The main session fixed it with the engine's own depth limit."
+}

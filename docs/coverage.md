@@ -16,7 +16,7 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Pre-commit hooks | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a staged fake key fails | built |
 | Dangerous command guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, risky commands exit 2 | built |
 | Leaked secret guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a key in a write exits 2 | built |
-| Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, role and worktree rules | planned |
+| Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, read-only roles, worktrees from HEAD, a recorded run with 3 builders at once | built |
 | Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error fails | planned |
 | Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, a bug test goes red then green | planned |
 | Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | planned |

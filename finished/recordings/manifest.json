@@ -84,6 +84,45 @@
     "savedAt": "2026-12-07T16:17:28.968Z"
   },
   {
+    "file": "subagents/ILI-104/diff.patch",
+    "sha256": "5af20e538eb37c6b32369d777e12f16b9d5600e73c4b4b8ca51d96401b524fd4",
+    "savedAt": "2026-12-07T17:29:44.092Z"
+  },
+  {
+    "file": "subagents/ILI-104/port-run.jsonl",
+    "sha256": "95eea4bc0cad1f4f3b7bcc0644f5957a3fd34fecc4646934228137ec5bbaf323",
+    "savedAt": "2026-12-07T17:29:44.092Z",
+    "claudeCodeVersion": "2.1.337"
+  },
+  {
+    "file": "subagents/ILI-104/port-run.patch",
+    "sha256": "e517b8fe6c39128ad13847c3178f385139204a84e305334c04e7659f85c45bba",
+    "savedAt": "2026-12-07T17:29:44.092Z"
+  },
+  {
+    "file": "subagents/ILI-104/spec.md",
+    "sha256": "96f504be3aef7856b119c64c9cce1242ba40b21395d8628445bcc79d33900aa3",
+    "savedAt": "2026-12-07T17:29:44.092Z"
+  },
+  {
+    "file": "subagents/ILI-106/approve.jsonl",
+    "sha256": "031e8940f0817c00181ca61be40bf5e37b744cc3268e5450a6cca653fbb37b46",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T22:41:26.187220Z"
+  },
+  {
+    "file": "subagents/ILI-106/guided-run.jsonl",
+    "sha256": "42dbeee198193466b75850cfeb3541919d17b1733e7c1cf7edb61d75057e3001",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-06T22:41:26.187220Z"
+  },
+  {
+    "file": "subagents/ILI-106/ordered-run.jsonl",
+    "sha256": "9050406fff9e29a2b78af53f98fa5978f6b5b20b3c0f0f01cfb070f77e0a3d80",
+    "savedAt": "2026-12-07T17:38:37.918Z",
+    "claudeCodeVersion": "2.1.337"
+  },
+  {
     "file": "skills/ILI-112/variance/run-2/reproduce-bug.jsonl",
     "sha256": "6b3de480c89903c5915b67a00a3d8aa91aad5c7018ab63ecb142c539b2703c98",
     "claudeCodeVersion": "2.1.337",
@@ -141,5 +180,47 @@
     "file": "boundaries/ILI-101/variance/run-3/guarded-run.patch",
     "sha256": "cf62949811453f07f292b853fe84017cd712ad80e74ce8bd6db6929827f9d5e6",
     "savedAt": "2026-12-07T22:13:47.407Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-2/diff.patch",
+    "sha256": "2d345e71afb3c23e45846bde67aa7fb4043fbda52ee0601af4defa7612c6d9d6",
+    "savedAt": "2026-12-07T22:13:47.517Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-2/port-run.jsonl",
+    "sha256": "f577546563d1a15692a81248a51e8c3a9d7c7fd36b61cfd3f25fed9e9dc8fc6f",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T22:13:47.517Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-2/port-run.patch",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "savedAt": "2026-12-07T22:13:47.517Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-2/spec.md",
+    "sha256": "5194ab55cd1fe07d634d1ebe1a6a476d1809c1178bf53beacefc6fda1c84c326",
+    "savedAt": "2026-12-07T22:13:47.517Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-3/diff.patch",
+    "sha256": "f28770c6747c1fe4e6ccd9c4861fe3c5545be0515abbd3126461e1e125ae511a",
+    "savedAt": "2026-12-07T22:13:47.663Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-3/port-run.jsonl",
+    "sha256": "bafc63d0e1cd7702efac50ccdeb3ad0d4586e835fca23069f8724e424e665791",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T22:13:47.663Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-3/port-run.patch",
+    "sha256": "41173c8427305a93a0115ee1f7f49cc847fd53ba8016321dbb7db04faa5b7a97",
+    "savedAt": "2026-12-07T22:13:47.663Z"
+  },
+  {
+    "file": "subagents/ILI-104/variance/run-3/spec.md",
+    "sha256": "206d2b6c88c15dcb2f48d92770af1360990784156e7328efec1ded55d19e766d",
+    "savedAt": "2026-12-07T22:13:47.663Z"
   }
 ]

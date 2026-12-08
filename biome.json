@@ -8,6 +8,7 @@
       "!**/test-results",
       "!crates/*/target",
       "!.worktrees",
+      "!.claude/worktrees",
       "!apps/web/dist",
       "!fixtures/lint",
       "!**/*.md",
@@ -15,18 +16,31 @@
       "!scripts/plain-english.mjs"
     ]
   },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all" } },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "trailingCommas": "all"
+    }
+  },
   "linter": {
     "rules": {
       "preset": "recommended",
       "complexity": {
         "noExcessiveCognitiveComplexity": {
           "level": "error",
-          "options": { "maxAllowedComplexity": 12 }
+          "options": {
+            "maxAllowedComplexity": 12
+          }
         }
       },
-      "suspicious": { "noExplicitAny": "error" }
+      "suspicious": {
+        "noExplicitAny": "error"
+      }
     }
   }
 }
