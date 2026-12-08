@@ -187,7 +187,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | built |
 | The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `checks/08-capstone.ts::the ratchet: a live ILI-107r run fixed the review's note, GREEN with its own holdout` | built |
 | ILI-106a, b and c each have their own hidden tests, graded on top of their parents | Homework | `tests/docs/holdout-proof.test.ts::a child ticket is graded on top of its parents' patches` | built |
-| Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 21 workshop tickets are there` | built |
+| Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 22 workshop tickets are there` | built |
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
 | bin/factory seed makes a fresh demo database | Pre-work | `factory/tests/cli.test.ts::bin/factory seed makes a fresh demo database with its issues` | built |
 | bin/factory triage runs only triage | Pre-work | `factory/tests/run.test.ts::stopAfter triage runs only triage, and a later run picks up at spec` | built |
