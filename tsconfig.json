@@ -1,16 +1,34 @@
 {
   "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": ".tsbuild/root.tsbuildinfo"
+  },
   "include": [
-    "apps/web/src",
     "factory",
     "assignment",
-    "services/*/src",
     "services/*/tests",
-    "packages/*/src",
     "scripts",
     "bin",
     "config",
     "tests",
-    ".claude/hooks"
+    ".claude/hooks",
+    "verify"
+  ],
+  "references": [
+    {
+      "path": "./packages/schema"
+    },
+    {
+      "path": "./packages/filter"
+    },
+    {
+      "path": "./services/api"
+    },
+    {
+      "path": "./services/sync-worker"
+    },
+    {
+      "path": "./apps/web"
+    }
   ]
 }

@@ -1,0 +1,59 @@
+diff --git a/services/sync-worker/src/worker.ts b/services/sync-worker/src/worker.ts
+index adcdd07..1b388ba 100644
+--- a/services/sync-worker/src/worker.ts
++++ b/services/sync-worker/src/worker.ts
+@@ -19,6 +19,7 @@ export async function drainOnce(
+ ): Promise<DrainResult> {
+   const result: DrainResult = { sent: 0, failed: 0 };
+   for (const row of dueRows(db, now)) {
++    // Another worker claimed this row first: skip it, it is neither sent nor failed here.
+     if (!claimRow(db, row, now)) continue;
+     try {
+       await deliver(row);
+diff --git a/services/sync-worker/tests/stale-row.test.ts b/services/sync-worker/tests/stale-row.test.ts
+new file mode 100644
+index 0000000..ad9fc8b
+--- /dev/null
++++ b/services/sync-worker/tests/stale-row.test.ts
+@@ -0,0 +1,41 @@
++// A worker holding an old read of the outbox must not resend a row another worker already failed (ILI-102).
++import { afterEach, expect, test } from "bun:test";
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import type { OutboxRow } from "@ilinear/schema";
++import { openDb, seed } from "../../api/src/db";
++import { enqueueEvent } from "../../api/src/outbox";
++import { drainOnce } from "../src/worker";
++
++const NOW = new Date("2026-12-06T12:00:00.000Z");
++const folders: string[] = [];
++
++afterEach(() => {
++  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
++});
++
++test("a row another worker failed is not sent again from a stale read", async () => {
++  const folder = mkdtempSync(join(tmpdir(), "ilinear-stale-row-"));
++  folders.push(folder);
++  const path = join(folder, "ilinear.sqlite");
++  const first = openDb(path);
++  seed(first, NOW);
++  for (let index = 0; index < 2; index += 1) {
++    enqueueEvent(first, { type: "issue.updated", workspaceId: "ws-acme", data: { index } }, NOW);
++  }
++  const second = openDb(path);
++  const failing = async () => {
++    throw new Error("webhook answered 503");
++  };
++  const delivered: string[] = [];
++  const slow = async (row: OutboxRow) => {
++    delivered.push(row.id);
++    // While the first worker sends its first row, the second worker takes the other row and fails it.
++    if (delivered.length === 1) await drainOnce(second, failing, NOW);
++  };
++  await drainOnce(first, slow, NOW);
++  expect(delivered.length).toBe(1);
++  const pending = first.query("SELECT attempts FROM outbox WHERE status = 'pending'").all();
++  expect(pending).toEqual([{ attempts: 1 }]);
++});

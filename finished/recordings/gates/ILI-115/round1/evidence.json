@@ -1,0 +1,33 @@
+{
+  "ticket": "ILI-115",
+  "type": "feature",
+  "status": "RED",
+  "failed": "holdout",
+  "gates": [
+    "fast-tests",
+    "pr-gate",
+    "holdout"
+  ],
+  "script": "verify/feature.sh",
+  "line": "SDLC_GATES status=RED type=feature failed=holdout",
+  "base": "9c17890a9f65f49e0c805c86fa72f8e2a9ff0b1f",
+  "head": "cce6586f39f710d387e8ae2549799ead86fd5742",
+  "files": [
+    ".ai-sdlc/runs/ILI-115/build.md",
+    "apps/web/src/App.tsx",
+    "apps/web/src/api.ts",
+    "apps/web/src/pages/Board.tsx",
+    "apps/web/src/parts/CommandPalette.tsx",
+    "apps/web/src/schema.ts",
+    "apps/web/src/styles.css",
+    "e2e/specs/palette.spec.ts",
+    "packages/schema/src/index.ts",
+    "services/api/src/app.ts",
+    "services/api/src/migrations/ILI-115-views.sql",
+    "services/api/src/routes.ts",
+    "services/api/src/routes/views.ts",
+    "services/api/src/views.ts",
+    "services/api/tests/views.test.ts"
+  ],
+  "at": "2026-12-07T22:22:55.473Z"
+}

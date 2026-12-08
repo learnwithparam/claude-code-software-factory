@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "e8ed0f2a9a51a254250c268bfb0cdf25a4f07993"
+    "sha": "7b2659add8da05302ddab747829086cbbaa14dad"
   },
   "tree": {
     "modules": [
@@ -331,6 +331,27 @@
         "key": "m07",
         "title": "Deterministic Verification Gates",
         "units": [
+          {
+            "key": "m07-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-07-gates",
+                "kind": "lab",
+                "title": "Deterministic Verification Gates",
+                "minutes": 50,
+                "body_md": "Read [the lesson](docs/learner/07-gates.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/07-gates`.",
+                "lab": {
+                  "slug": "07-gates",
+                  "repo_path": "checkpoint/07-gates"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m07-tickets",
             "title": "Tickets",

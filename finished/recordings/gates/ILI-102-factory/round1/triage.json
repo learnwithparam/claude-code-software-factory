@@ -1,0 +1,18 @@
+{
+  "id": "ILI-102",
+  "type": "bug",
+  "risk": "high",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/two-workers.test.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Claim each row with one conditional UPDATE (pending to sending, only if still pending) in markSending, and skip the row when no row changed. A transaction around the select and update would also work; this is the smaller change.",
+    "A row left in sending after a worker crash is out of scope. AC-2 covers only failed deliveries, which scheduleRetry already sends back to pending.",
+    "Delivery stays at-least-once when a worker crashes between the HTTP send and markSent. The ticket is about two live workers picking the same row, not a crash after send.",
+    "The existing test 'two workers draining one outbox deliver each event exactly once' in services/sync-worker/tests/two-workers.test.ts is the spec for AC-1. It must fail before the fix, and it must not be edited to fit the code.",
+    "No change to deliver.ts, main.ts or the api is needed for this fix."
+  ]
+}
