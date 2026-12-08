@@ -145,12 +145,12 @@ Read .ai-sdlc/runs/ILI-102/pr-body.md and .ai-sdlc/runs/ILI-102/change.diff. Lis
 
 ### Step 5: Prove the gates hold
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
 bash verify/bug.sh ILI-102
 bun run risk services/api/src/migrations/001_issues_by_state.sql
-git checkout checkpoint/07-gates -- checks
+git checkout main -- checks finished
 bun run verify 07
 ```
 

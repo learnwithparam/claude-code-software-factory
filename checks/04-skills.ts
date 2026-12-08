@@ -11,7 +11,7 @@ type Front = {
   name?: string;
   description?: string;
   "argument-hint"?: string;
-  "allowed-tools"?: string[];
+  "allowed-tools"?: string[] | string;
   "disable-model-invocation"?: boolean;
 };
 
@@ -27,7 +27,12 @@ function skill(dir: string, name: string): { front: Front; body: string } | null
 }
 
 const allSkills = (dir: string) => SKILLS.map((name) => skill(dir, name));
-const tools = (front: Front) => front["allowed-tools"] ?? [];
+// Claude Code takes the grant as a YAML list or as one comma line. Both count.
+const tools = (front: Front): string[] => {
+  const grant = front["allowed-tools"] ?? [];
+  if (Array.isArray(grant)) return grant;
+  return grant.split(/,\s*(?![^()]*\))/).map((tool) => tool.trim());
+};
 
 // Bare Bash, Bash(*) or a grant that starts with a wildcard lets the skill run anything.
 const tooWide = (tool: string) => tool === "Bash" || /^Bash\(\s*\*/.test(tool);
@@ -66,7 +71,8 @@ const rules: Rule[] = [
         const description = found?.front.description ?? "";
         const firstWord = description.split(" ")[0] ?? "";
         return (
-          /^[A-Z][a-z]+s$/.test(firstWord) && /\bUse (when|whenever|to|before)\b/.test(description)
+          /^[A-Z][a-z]+s$/.test(firstWord) &&
+          /\bUse (it )?(when|whenever|to|before)\b/.test(description)
         );
       }),
     tryNext: 'Start each description with a verb such as "Splits", then add "Use when ..."',

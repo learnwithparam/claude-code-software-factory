@@ -136,12 +136,12 @@ Review the pull request the way the gates taught you. Open the [ILI-107 pull req
 
 When it reaches `draft_pr`, save it so anyone can replay it.
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
 bun run save-session --run ILI-107
 bun run factory ILI-107 --replay
-git checkout checkpoint/08-capstone -- checks
+git checkout main -- checks finished
 bun run verify 08
 ```
 

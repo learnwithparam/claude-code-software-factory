@@ -124,10 +124,10 @@ Run bun run factory ILI-101 and bun run risk services/api/src/secrets/index.ts. 
 
 ### Step 4: Prove it
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
-git checkout checkpoint/01-blueprint -- checks
+git checkout main -- checks finished
 bun run verify 01
 ```
 

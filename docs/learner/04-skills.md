@@ -80,7 +80,7 @@ Say never to read holdout/ or run bun run holdout.
 ### Step 2: Make three more skills
 
 ```prompt
-Make three more skills in the same shape: triage (writes .ai-sdlc/runs/<id>/triage.json with type, risk from bun run risk, files and open questions), grill-and-spec (asks me each open question, then writes a spec that bun run check-spec accepts) and decompose-epic (splits an epic into child tickets with parent and Covers lines). Grant each one only the tools it needs. Only a skill that commits gets disable-model-invocation.
+Make three more skills in the same shape: triage (writes .ai-sdlc/runs/<id>/triage.json with type, risk from bun run risk, files and open questions), grill-and-spec (asks me each open question, then writes a spec that bun run check-spec accepts) and decompose-epic (splits an epic into child tickets with parent and Covers lines). A factory stage runs these without a human, so grill-and-spec must not list AskUserQuestion in allowed-tools: it asks in plain text. Grant each one only the tools it needs. Only a skill that commits gets disable-model-invocation.
 ```
 
 **Expect:** folders for `triage`, `grill-and-spec` and `decompose-epic` in `.claude/skills/`.
@@ -123,11 +123,11 @@ Subject: [PATCH 2/2] fix(ILI-112): only save a PATCH when its version matches
 
 ### Step 4: Prove it
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
 git log --oneline -3
-git checkout checkpoint/04-skills -- checks
+git checkout main -- checks finished
 bun run verify 04
 ```
 

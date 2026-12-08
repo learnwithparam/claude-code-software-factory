@@ -134,11 +134,11 @@ Start a fresh session and send the naive prompt again.
 
 > **Shows:** Claude tries to look in holdout/ and the guard blocks it with a reason.
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
 bun test ./tests/hooks/
-git checkout checkpoint/05-boundaries -- checks
+git checkout main -- checks finished
 bun run verify 05
 ```
 

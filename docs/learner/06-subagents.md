@@ -139,10 +139,10 @@ For example, in our run the tester found a real bug. A filter nested 101 levels 
 
 ### Step 5: Prove it
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
 
 ```bash
-git checkout checkpoint/06-subagents -- checks
+git checkout main -- checks finished
 bun run verify 06
 bun run holdout ILI-106
 bun scripts/parity.ts filter --count 1000 --seed 20261212

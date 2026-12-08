@@ -36,8 +36,8 @@ describe("the Prove it step of each lesson page", () => {
     const text = readFileSync(join(ROOT, "docs/learner", page ?? ""), "utf8");
 
     test(`lesson ${number} copies its check rules, then verifies, from its start tag`, () => {
-      const copy = text.match(/^git checkout (checkpoint\/\S+) -- checks$/m);
-      expect(copy?.[1]).toBe(`checkpoint/${TAGS[lesson]}`);
+      const copy = text.match(/^git checkout (main) -- checks finished$/m);
+      expect(copy?.[1]).toBe("main");
       expect(text.indexOf(copy?.[0] ?? "")).toBeLessThan(text.indexOf(`bun run verify ${number}`));
 
       const tree = join(scratch, number);
@@ -56,7 +56,7 @@ describe("the Prove it step of each lesson page", () => {
         file.startsWith(`${number}-`),
       );
       expect(before).toBe(false);
-      expect(run(tree, ["git", "checkout", copy?.[1] ?? "", "--", "checks"]).code).toBe(0);
+      expect(run(tree, ["git", "checkout", "HEAD", "--", "checks", "finished"]).code).toBe(0);
       expect(existsSync(join(tree, "checks", `${TAGS[lesson]}.ts`))).toBe(true);
     });
   }
