@@ -1,6 +1,6 @@
 // Issues: list with a filter, create, read with comments, change, and comment.
 import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { matches } from "../filter";
@@ -51,6 +51,12 @@ function parseFilter(text: string | undefined) {
   }
 }
 
+// A guest may read issues but not change them. Returns a 403 reply for a guest, else undefined.
+function guestBlocked(context: Context<AppEnv>) {
+  if (context.get("member").role !== "guest") return undefined;
+  return context.json({ error: "guests cannot change issues" }, 403);
+}
+
 export const issueRoutes = new Hono<AppEnv>()
   .get("/", queryOf(ListQuery), (context) => {
     const parsed = parseFilter(context.req.valid("query").filter);
@@ -60,6 +66,8 @@ export const issueRoutes = new Hono<AppEnv>()
     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
   })
   .post("/", jsonBody(NewIssue), (context) => {
+    const blocked = guestBlocked(context);
+    if (blocked) return blocked;
     const db = context.get("db");
     const member = context.get("member");
     const now = context.get("now")();
@@ -84,6 +92,8 @@ export const issueRoutes = new Hono<AppEnv>()
     const now = context.get("now")();
     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
     if (!issue) return context.json({ error: "issue not found" }, 404);
+    const blocked = guestBlocked(context);
+    if (blocked) return blocked;
     const { version, ...changes } = context.req.valid("json");
     const updated = db.transaction(() => {
       const saved = updateIssue(db, issue, changes, version, now);
@@ -106,6 +116,8 @@ export const issueRoutes = new Hono<AppEnv>()
     const now = context.get("now")();
     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
     if (!issue) return context.json({ error: "issue not found" }, 404);
+    const blocked = guestBlocked(context);
+    if (blocked) return blocked;
     const comment = db.transaction(() => {
       const added = addComment(db, issue.id, member.id, context.req.valid("json").body, now);
       const event = { type: "comment.created" as const, workspaceId: member.workspaceId };

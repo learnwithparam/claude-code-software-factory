@@ -6,7 +6,9 @@ import type { AppEnv, AppOptions } from "./env";
 import { requestLogger } from "./logger";
 import { cycleRoutes } from "./routes/cycles";
 import { issueRoutes } from "./routes/issues";
+import { memberRoutes } from "./routes/members";
 import { searchRoutes } from "./routes/search";
+import { tokenRoutes } from "./routes/tokens";
 import { webhookRoutes } from "./routes/webhooks";
 import { workspaceRoutes } from "./routes/workspaces";
 
@@ -33,7 +35,9 @@ export function createApp(db: Database, options: AppOptions = {}) {
     .route("/api/issues", issueRoutes)
     .route("/api/cycles", cycleRoutes)
     .route("/api/search", searchRoutes)
-    .route("/api/webhooks", webhookRoutes);
+    .route("/api", memberRoutes)
+    .route("/api/webhooks", webhookRoutes)
+    .route("/api/tokens", tokenRoutes);
 }
 
 export type App = ReturnType<typeof createApp>;

@@ -130,6 +130,18 @@ const blocked: [string, string, Record<string, unknown>, string][] = [
     { notebook_path: "notes.ipynb", new_source: FAKE_KEY },
     "secret",
   ],
+  [
+    "bun test on a hidden test, which builders may run",
+    "Bash",
+    { command: "bun test ./holdout/ILI-106/" },
+    "holdout",
+  ],
+  [
+    "git diff writing over settings",
+    "Bash",
+    { command: "git diff --output=.claude/settings.json" },
+    "protected",
+  ],
   ["rm with split flags", "Bash", { command: "rm -r -f services" }, "rm-rf"],
   ["rm with long flags", "Bash", { command: "rm --recursive --force services" }, "rm-rf"],
   [

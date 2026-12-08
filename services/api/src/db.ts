@@ -76,6 +76,16 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+  actor_id TEXT NOT NULL REFERENCES members(id),
+  member_id TEXT NOT NULL REFERENCES members(id),
+  from_role TEXT NOT NULL,
+  to_role TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_by_workspace ON audit_log(workspace_id, at);
 CREATE INDEX IF NOT EXISTS issues_by_workspace ON issues(workspace_id, number);
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(status, next_attempt_at);
 `;

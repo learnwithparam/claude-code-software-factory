@@ -20,6 +20,7 @@ const SKIPPED_FOLDERS = new Set([
   "runs",
   "dist",
   ".worktrees",
+  "worktrees",
   "target",
 ]);
 

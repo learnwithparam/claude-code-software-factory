@@ -16,7 +16,7 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Pre-commit hooks | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a staged fake key fails | built |
 | Dangerous command guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, risky commands exit 2 | built |
 | Leaked secret guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a key in a write exits 2 | built |
-| Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, role and worktree rules | planned |
+| Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, read-only roles, worktrees from HEAD, a recorded run with 3 builders at once | built |
 | Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error fails | planned |
 | Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, a bug test goes red then green | planned |
 | Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | planned |
@@ -157,6 +157,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
 | ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |
 | A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | planned |
+| ILI-106 is fixed: its hidden tests pass | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::ILI-106 is fixed: its hidden tests pass` | built |
 | Each verify script is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::each change type is RED before and GREEN after its ticket` | planned |
 | Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::pr-gate fails a relative import across a project reference` | planned |
 | A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file rates high` | planned |

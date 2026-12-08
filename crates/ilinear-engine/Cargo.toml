@@ -6,4 +6,9 @@ publish = false
 description = "Fast paths for iLinear: one command per run, JSON on stdin, JSON on stdout."
 
 [dependencies]
-serde_json = "1.0.140"
+# unbounded_depth: serde_json stops at 128 levels, but JSON.parse in the TypeScript truth does not.
+# `run` sets its own limit, MAX_DEPTH, instead.
+serde_json = { version = "1.0.140", features = ["unbounded_depth"] }
+# serde: already pulled in by serde_json; named here only for the Deserialize trait that
+# parsing with the recursion limit off needs.
+serde = "1"

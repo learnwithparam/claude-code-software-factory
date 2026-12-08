@@ -21,6 +21,7 @@ const SKIPPED_FOLDERS = new Set([
   "finished",
   "target",
   ".worktrees",
+  "worktrees",
 ]);
 
 // Pages for the people who build the course, not for learners.

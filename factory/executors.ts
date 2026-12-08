@@ -120,6 +120,8 @@ export const liveExecutor: StageExecutor = async (request) => {
 
 // A stage that changed no code has no patch. A patch the manifest lists but that is gone is an
 // error: skipping it would let the replay carry on without the change it recorded.
+// A later lesson can move the lines around a recorded change. The 3-way merge then fits the
+// patch the way git fits a branch, and a real overlap still fails.
 function applyRecordedPatch(recordingsDir: string, file: string, workDir: string): string | null {
   const manifest = readManifest(recordingsDir);
   if (!existsSync(join(recordingsDir, file))) {
@@ -129,7 +131,7 @@ function applyRecordedPatch(recordingsDir: string, file: string, workDir: string
   const listed = hashListed(recordingsDir, file, manifest);
   if (listed) return listed;
   const applied = runCommand(
-    ["git", "apply", "--whitespace=nowarn", join(recordingsDir, file)],
+    ["git", "apply", "--3way", "--whitespace=nowarn", join(recordingsDir, file)],
     workDir,
   );
   if (applied.code !== 0) return `${file} no longer fits the code: ${applied.output.trim()}`;
