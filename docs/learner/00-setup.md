@@ -23,9 +23,9 @@ You need four tools.
 ```mermaid
 flowchart LR
   C[clone] --> I[bun install]
-  I --> D[bun run doctor]
-  D --> L[sign in to Claude Code]
-  L --> K[bun run check]
+  I --> L[sign in to Claude Code]
+  L --> D[bun run doctor]
+  D --> K[bun run check]
   D -- FAIL --> T[do the Try next line]
   T --> D
 ```
@@ -68,7 +68,25 @@ On Linux, `--with-deps` also adds the system libraries the browser needs. A fres
 
 **Fix if stuck:** On Linux it may ask for your sudo password. Give it, or ask whoever runs the machine.
 
-### Step 3: Run the doctor
+### Step 3: Sign in to Claude Code
+
+Start Claude in the repo folder.
+
+```bash
+claude
+```
+
+Inside Claude, type `/login` and pick your Claude account. Then ask Claude to look around.
+
+```prompt
+Read the README and the backlog folder. Tell me in three lines what this repo is.
+```
+
+**Expect:** three lines about an issue tracker and a factory course.
+
+**Fix if stuck:** Claude says it is not signed in. Type `/login` again and finish the sign in.
+
+### Step 4: Run the doctor
 
 ```bash
 bun run doctor
@@ -87,27 +105,9 @@ doctor: ready, 7 of 7 required checks pass.
 
 **Fix if stuck:** A `FAIL` line comes with a "Try next" line. Do what it says and run the doctor again.
 
-### Step 4: Sign in to Claude Code
-
-Start Claude in the repo folder.
-
-```bash
-claude
-```
-
-Inside Claude, type `/login` and pick your Claude account. Then ask Claude to look around.
-
-```prompt
-Read the README and the backlog folder. Tell me in three lines what this repo is.
-```
-
-**Expect:** three lines about an issue tracker and a factory course.
-
-**Fix if stuck:** Claude says it is not signed in. Type `/login` again and finish the sign in.
-
 ### Step 5: Run every check
 
-The doctor checks your machine. Then the lint and test checks pass.
+The doctor checked your machine. Now the repo checks itself: lint, types, tests and the course checks. It takes a few minutes.
 
 ![The doctor, then the checks](../recordings/00-setup.gif)
 
