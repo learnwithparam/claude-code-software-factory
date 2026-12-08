@@ -5,7 +5,7 @@
 //   { "measures": { "<measure>": <number> }, "commit": "<sha>", "at": "<when>" }
 // Exit 1 on a row whose number is not in its run file, or a run file whose commit is not in git.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ROOT } from "./structure";
 import { formatSpread, type Metric, measureSpread, varianceProblem } from "./variance";
 
@@ -51,12 +51,14 @@ function spreadProblem(root: string, row: Row): string {
     return "a min / median / max value needs a measure ending in .turns or .files_changed";
   }
   const path = runPath(row.run);
-  const recording = join(root, "docs", path);
-  if (!path || path === "-" || !existsSync(recording))
-    return `recording docs/${path} does not exist`;
+  const target = join(root, "docs", path);
+  if (!path || path === "-" || !existsSync(target)) return `recording docs/${path} does not exist`;
+  // A link to one stream file measures only that stream (and its patch) in each run folder.
+  const stream = target.endsWith(".jsonl") ? basename(target, ".jsonl") : undefined;
+  const recording = stream ? dirname(target) : target;
   const problem = varianceProblem(recording);
   if (problem) return problem;
-  const found = formatSpread(measureSpread(recording, metric as Metric));
+  const found = formatSpread(measureSpread(recording, metric as Metric, stream));
   return found === row.value ? "" : `says ${row.value}, but the runs say ${found}`;
 }
 

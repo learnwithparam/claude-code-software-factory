@@ -22,10 +22,16 @@ function filesUnder(folder: string, keep: (name: string) => boolean): string[] {
   return found;
 }
 
+// A recording folder can hold more than one job. A stream name ("ordered-run") limits a run
+// to that stream and its patch, so other jobs in the folder are not counted.
+function named(name: string, ending: string, stream?: string): boolean {
+  return name.endsWith(ending) && (!stream || name === `${stream}${ending}`);
+}
+
 // Every stream ends with one result event. Its num_turns is that session's turn count.
-export function turnsOf(runFolder: string): number {
+export function turnsOf(runFolder: string, stream?: string): number {
   let turns = 0;
-  for (const file of filesUnder(runFolder, (name) => name.endsWith(".jsonl"))) {
+  for (const file of filesUnder(runFolder, (name) => named(name, ".jsonl", stream))) {
     for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line.includes('"type":"result"')) continue;
       const event = JSON.parse(line) as { type?: string; num_turns?: unknown };
@@ -38,9 +44,12 @@ export function turnsOf(runFolder: string): number {
 }
 
 // The files a run changed: each "diff --git a/<path>" header, counted once.
-export function filesChangedOf(runFolder: string): number {
+export function filesChangedOf(runFolder: string, stream?: string): number {
   const paths = new Set<string>();
-  const diffs = filesUnder(runFolder, (name) => name.endsWith(".diff") || name.endsWith(".patch"));
+  const diffs = filesUnder(
+    runFolder,
+    (name) => named(name, ".diff", stream) || named(name, ".patch", stream),
+  );
   for (const file of diffs) {
     for (const match of readFileSync(file, "utf8").matchAll(/^diff --git a\/(\S+)/gm)) {
       paths.add(match[1]);
@@ -69,9 +78,9 @@ export function varianceProblem(recording: string): string | null {
   return `needs 3 runs: ${VARIANCE}/${missing.join(" and ")} missing`;
 }
 
-export function measureSpread(recording: string, metric: Metric): Spread {
+export function measureSpread(recording: string, metric: Metric, stream?: string): Spread {
   const measure = metric === "turns" ? turnsOf : filesChangedOf;
-  return spread(runFolders(recording).map(measure));
+  return spread(runFolders(recording).map((folder) => measure(folder, stream)));
 }
 
 export function formatSpread(value: Spread): string {

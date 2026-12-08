@@ -23,3 +23,5 @@ Each row is a number the course claims. A number lands here only from a real run
 | `boundaries.files_changed` | files one guarded ILI-101 run changes, min / median / max over 3 runs | Tool Boundaries and Safety Hooks | 2 / 2 / 3 | [ILI-101](../finished/recordings/boundaries/ILI-101) |
 | `subagents.turns` | turns one ILI-104 port run takes, min / median / max over 3 runs | Parallel Sub-Agents with Worktrees | 39 / 53 / 69 | [ILI-104](../finished/recordings/subagents/ILI-104) |
 | `subagents.files_changed` | files one ILI-104 port run changes, min / median / max over 3 runs | Parallel Sub-Agents with Worktrees | 3 / 3 / 6 | [ILI-104](../finished/recordings/subagents/ILI-104) |
+| `subagents.ordered.turns` | turns one ordered ILI-106 run takes (106a, then 106b and 106c at once), min / median / max over 3 runs | Parallel Sub-Agents with Worktrees | 30 / 40 / 43 | [ILI-106](../finished/recordings/subagents/ILI-106/ordered-run.jsonl) |
+| `subagents.ordered.files_changed` | files one ordered ILI-106 run changes, min / median / max over 3 runs | Parallel Sub-Agents with Worktrees | 8 / 8 / 8 | [ILI-106](../finished/recordings/subagents/ILI-106/ordered-run.jsonl) |
