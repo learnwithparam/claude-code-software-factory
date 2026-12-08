@@ -1,0 +1,90 @@
+{
+  "id": "ILI-102",
+  "state": "draft_pr",
+  "stage": "pr",
+  "reason": "waiting for merge-approval",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 2,
+    "verify": 2,
+    "review": 2,
+    "pr": 1
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "264fedc1-295f-48af-9350-152a0c36f5ab",
+      "at": "2026-12-07T15:42:47.961Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "b0a2686b-277b-4e8e-8be7-c5a1494fff61",
+      "at": "2026-12-07T15:46:09.690Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "0b53458e-d27c-435d-911d-a8060f018e32",
+      "at": "2026-12-07T16:20:22.745Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T16:27:22.977Z"
+    },
+    {
+      "stage": "review",
+      "round": 1,
+      "outcome": "changes",
+      "sessionId": "a5b0a1de-9067-4a25-bfe0-96e03f7fe5bb",
+      "at": "2026-12-07T16:30:45.824Z"
+    },
+    {
+      "stage": "build",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "bd6a78fc-59fd-46c6-96ba-a033c83741a0",
+      "at": "2026-12-07T16:54:26.752Z"
+    },
+    {
+      "stage": "verify",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T17:01:40.290Z"
+    },
+    {
+      "stage": "review",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "97ad615a-6b86-4956-afe2-5cbee52b7ce8",
+      "at": "2026-12-07T17:05:21.207Z"
+    },
+    {
+      "stage": "pr",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T17:05:21.268Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "37c15ea8a0cfa0ea07bb7952ad30532bf5777929",
+      "at": "2026-12-07T15:39:20.999Z"
+    }
+  ],
+  "resumeAt": null,
+  "question": null,
+  "updatedAt": "2026-12-07T17:05:21.268Z"
+}

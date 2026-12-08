@@ -1,0 +1,2 @@
+{"at":"2026-12-07T20:05:11.092Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls -la .ai-sdlc/runs/ILI-102/ && cat backlog/ILI-102.md 2>/dev/null; echo \"---\"; ls services/sync-worker/ services/sync-worker/src 2>/dev/null; echo \"---\"; cat .ai-sdlc/governance.json; echo \"---\"; git status --short | head -20; git branch --show-current"}
+{"at":"2026-12-07T20:20:10.651Z","tool":"Grep","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"markSending!holdout/**"}

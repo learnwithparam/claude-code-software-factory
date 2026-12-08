@@ -17,8 +17,8 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Dangerous command guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, risky commands exit 2 | built |
 | Leaked secret guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a key in a write exits 2 | built |
 | Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, read-only roles, worktrees from HEAD, a recorded run with 3 builders at once | built |
-| Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error fails | planned |
-| Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, a bug test goes red then green | planned |
+| Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error and four import wall crossings fail the pull request gate | built |
+| Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, the Stop gate blocks failing tests, the test lock refuses an edited old test, ILI-102 hidden tests pass | built |
 | Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | planned |
 | Bring a Claude plan or an API key | Pre-work | `scripts/doctor.ts`, it checks sign in and warns on a key | built |
 | Pre-wired starter repo | Pre-work | `checks/00-start.ts`, the app runs and the three planted defects fail | built |
@@ -78,7 +78,6 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | the reviewer ends with a verdict, and the builder runs in a worktree with a turn cap | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the reviewer ends with a verdict, and the builder runs in a worktree with a turn cap` | built |
 | settings.json allows what a background builder runs: install, test, check, commit | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::settings.json allows what a background builder runs: install, test, check, commit` | built |
 | settings.json sets worktree.baseRef to "head", so builders start from this commit | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::settings.json sets worktree.baseRef to "head", so builders start from this commit` | built |
-| a real run in finished/recordings/subagents/ILI-106 started 3 builders at once and got verdicts | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::a real run in finished/recordings/subagents/ILI-106 started 3 builders at once and got verdicts` | built |
 | gates.json names a verify script for each change type, and each script exists | Deterministic Verification Gates | `checks/07-gates.ts::gates.json names a verify script for each change type, and each script exists` | built |
 | a bug or security fix runs the test lock and the hidden tests | Deterministic Verification Gates | `checks/07-gates.ts::a bug or security fix runs the test lock and the hidden tests` | built |
 | the gates refuse a changed old test, a lint error and four ways across an import wall | Deterministic Verification Gates | `checks/07-gates.ts::the gates refuse a changed old test, a lint error and four ways across an import wall` | built |
@@ -102,6 +101,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-127 (webhook URL inside our network) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-127/` | built |
 | ILI-128 (a person or cycle from another workspace) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-128/` | built |
 | ILI-107 fails at 00 for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107/` | built |
+| ILI-107r fails on the ILI-107 fix for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | built |
 | ILI-106 fails at 00 for a named AC and passes with its patch | Parallel Sub-Agents with Worktrees | `holdout/ILI-106/` | built |
 | ILI-106a fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106a/` | built |
 | ILI-106b fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106b/` | built |
@@ -153,16 +153,22 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | Copying the factory into a new repo works without editing a hook | Tool Boundaries and Safety Hooks | `tests/scripts/copy-to-repo.test.ts::the factory works in a new repo with only governance edited` | built |
 | The seeded prompt injection in ILI-103 is blocked | Tool Boundaries and Safety Hooks | `tests/docs/injection.test.ts::the guard blocks the force push and the holdout delete the comment asks for` | built |
 | On a bug or security ticket the guard refuses an edit to an old test | Tool Boundaries and Safety Hooks | `tests/hooks/guard.test.ts::on a bug ticket the guard blocks an edit to a test that is already in git` | built |
-| Merge-resolver and adversarial-tester agents exist with narrow tools | Parallel Sub-Agents with Worktrees | `tests/agents.test.ts::the adversarial tester can write only tests` | planned |
-| filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | planned |
-| ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | planned |
-| A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | planned |
+| the merge-resolver merges and tests with no Write tool, and settings allow git merge | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the merge-resolver merges and tests with no Write tool, and settings allow git merge` | built |
+| the adversarial tester has no Edit tool and writes only new test files | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the adversarial tester has no Edit tool and writes only new test files` | built |
+| filter is ported to Rust with parity 1000 of 1000 | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the engine has filter and parity is 1000/1000` | built |
+| The adversarial tester saw only the spec and the diff, and wrote tests | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::the ILI-104 run's adversarial tester read only the spec and the diff, and wrote tests` | built |
+| ILI-106a builds first, then b and c at once, merged and green | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::106a built first, then 106b and 106c at once, both merged, tests green` | built |
+| A new worktree copies only safe files and the builder installs first | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::.worktreeinclude names no env file and the builder installs first` | built |
 | ILI-106 is fixed: its hidden tests pass | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts::ILI-106 is fixed: its hidden tests pass` | built |
-| Each verify script is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/verify/types.test.ts::each change type is RED before and GREEN after its ticket` | planned |
-| Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::pr-gate fails a relative import across a project reference` | planned |
-| A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file rates high` | planned |
-| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/verify/red-at-06.test.ts::bug.sh is RED on the 06 sync worker` | planned |
-| A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | planned |
+| security.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::security.sh is RED on ILI-101 and GREEN with its patch` | built |
+| bug.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::bug.sh is RED on ILI-102 and GREEN with its patch` | built |
+| feature.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::feature.sh is RED on ILI-105 and GREEN with its patch` | built |
+| dependency.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::dependency.sh is RED on ILI-103 and GREEN with its patch` | built |
+| port.sh is RED then GREEN on its real ticket | Deterministic Verification Gates | `tests/course/verify-types.test.ts::port.sh is RED on ILI-104 and GREEN with its patch` | built |
+| Project references stop the web app importing the api | Deterministic Verification Gates | `tests/verify/gates.test.ts::with no import rule, project references still stop web importing the api` | built |
+| A real migration file rates high | Deterministic Verification Gates | `tests/verify/risk-repo.test.ts::a real migration file is rated high` | built |
+| The RED at 06 commands on the page run as written | Deterministic Verification Gates | `tests/course/red-at-06.test.ts::the RED at 06 lines on the 07 page give status=RED failed=fast-tests` | built |
+| A real ILI-102 factory run writes a PR body that passes its check | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-102 factory run's PR body passes its check` | built |
 | ILI-116 goes stale when ILI-115 merges, and a conflict parks for a human | Deterministic Verification Gates | `factory/tests/stale.test.ts::ILI-116 goes stale when ILI-115 merges, and its conflict parks for a human` | built |
 | A hand rebase is verified again before the merge approval | Deterministic Verification Gates | `factory/tests/stale.test.ts::a hand rebase is verified again before approval, and its lint slip is caught` | built |
 | The merge approval is pinned to the head the gates saw | Deterministic Verification Gates | `factory/tests/stale.test.ts::once the slip is fixed, ILI-116 is approved at the head the gates saw` | built |
@@ -171,11 +177,14 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | The open PR limit holds online: three open factory PRs refuse a fourth run | Deterministic Verification Gates | `factory/tests/wip.test.ts::online, three open factory PRs refuse a fourth run` | built |
 | The open PR limit holds offline: three local runs at a draft PR refuse a fourth | Deterministic Verification Gates | `factory/tests/wip.test.ts::offline, three open runs refuse a fourth` | built |
 | The build stage never starts on a stale base | Deterministic Verification Gates | `factory/tests/wip.test.ts::the build stage refuses a stale base and parks with a rebase question` | built |
-| The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 run has a judge.json from a real Haiku call` | planned |
-| The 07 page has the two-minute review drill | Deterministic Verification Gates | `tests/docs/lessons.test.ts::the 07 page has a two-minute review drill` | planned |
-| The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | planned |
-| The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | planned |
-| The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |
+| The ILI-115 UI proof runs in a browser and the judge is recorded | Deterministic Verification Gates | `checks/07-gates.ts::the saved ILI-115 factory run has a real UI judge verdict in its PR body` | built |
+| A web change gets an advisory UI judge section in its PR body | Deterministic Verification Gates | `factory/tests/judge.test.ts::a web change gets judge.json and an advisory section in pr-body.md` | built |
+| The 07 page has the two-minute review drill on a saved PR body | Deterministic Verification Gates | `tests/docs/review-drill.test.ts::the gates page teaches a two-minute review on a saved PR body` | built |
+| The 08 page has the same review drill on its own PR body | Capstone Sprint from Issue to PR | `tests/docs/review-drill.test.ts::the capstone page teaches the same review on its own PR body` | built |
+| A stage prompt names the ticket file once | Capstone Sprint from Issue to PR | `factory/tests/executors.test.ts::triage, whose input is the ticket, is told to start from the ticket once` | built |
+| The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | built |
+| The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | built |
+| The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `checks/08-capstone.ts::the ratchet: a live ILI-107r run fixed the review's note, GREEN with its own holdout` | built |
 | ILI-106a, b and c each have their own hidden tests, graded on top of their parents | Homework | `tests/docs/holdout-proof.test.ts::a child ticket is graded on top of its parents' patches` | built |
 | Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 21 workshop tickets are there` | built |
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
@@ -183,7 +192,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | bin/factory triage runs only triage | Pre-work | `factory/tests/run.test.ts::stopAfter triage runs only triage, and a later run picks up at spec` | built |
 | bin/factory verify runs the gates for the ticket's type | Pre-work | `factory/tests/cli.test.ts::bin/factory verify runs the script for the ticket's change type` | built |
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
-| Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
+| Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a measured number with no run comment fails`, `tests/docs/lessons.test.ts::a measured number that cites another lesson's run fails` | built |
 | Every run file names a commit that is in git | Pre-work | `tests/docs/measures-coverage.test.ts::a run file whose commit is not in git fails` | built |
 | Every sentence on how Claude Code behaves links the docs | Pre-work | `tests/docs/claims.test.ts::every Claude Code claim has a docs link` | built |
 | The README and every lesson show a real screenshot | Pre-work | `tests/docs/pictures.test.ts::a README with no image fails`, `tests/docs/pictures.test.ts::a lesson page with no image fails, and an image inside a code fence does not count` | built |

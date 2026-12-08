@@ -10,6 +10,7 @@
       "!.worktrees",
       "!.claude/worktrees",
       "!apps/web/dist",
+      "!.tsbuild",
       "!fixtures/lint",
       "!**/*.md",
       "!scripts/learner-clarity.mjs",

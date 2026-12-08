@@ -1,0 +1,19 @@
+{
+  "id": "ILI-102",
+  "type": "bug",
+  "risk": "high",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/two-workers.test.ts"
+  ],
+  "assumptions": [
+    "Exactly-once means no duplicate delivery between two workers on one database. A crash after the webhook answers but before markSent can still resend; this run does not treat that window as in scope.",
+    "The fix claims each row atomically: one compare-and-set UPDATE (pending to sending, only if still pending) and deliver only when that update changed a row. This replaces the separate read-then-mark steps.",
+    "Rows stuck in 'sending' after a worker crashes have no recovery path today. Assumed out of scope for ILI-102, since AC-1 and AC-2 do not mention crashes. A follow-up ticket is needed.",
+    "The 'failed' value in packages/schema/src/index.ts is never written by the worker. Assumed unused and left alone.",
+    "The api side (services/api/src/outbox.ts, which enqueues events) is not changed.",
+    "services/sync-worker/tests/two-workers.test.ts already holds the two AC tests and is treated as the spec. It is not edited. Whether it already fails before the fix is not checked in this triage run.",
+    "The change is a bug fix, so it needs a test that fails before the fix. Running the existing test to confirm that is left to the build stage."
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "id": "ILI-102",
+  "state": "needs_human",
+  "stage": "review",
+  "reason": "review asked for changes: 1. **The diff does not change behaviour, so no test would fail without it.** `services/sync-worker/src/outbox.ts:43` and `:52` are the only source change. They rename `result` to `outcome` and leave t",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 2,
+    "verify": 2,
+    "review": 2
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "0d614159-fd0b-443c-bc1c-da78ab1acdd2",
+      "at": "2026-12-07T20:13:40.738Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "2239aa6d-f78e-474c-8b15-113e2d79d513",
+      "at": "2026-12-07T20:19:54.103Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "b4082351-f61f-4b83-a34d-f5a2be96f7db",
+      "at": "2026-12-07T20:23:40.024Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T20:26:27.942Z"
+    },
+    {
+      "stage": "review",
+      "round": 1,
+      "outcome": "changes",
+      "sessionId": "098598c0-4e17-430c-9aaa-f750d26b4a42",
+      "at": "2026-12-07T20:29:47.473Z"
+    },
+    {
+      "stage": "build",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "ed689c15-1a8a-4f24-9334-26a05328bd3e",
+      "at": "2026-12-07T20:33:24.869Z"
+    },
+    {
+      "stage": "verify",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T20:36:19.498Z"
+    },
+    {
+      "stage": "review",
+      "round": 2,
+      "outcome": "changes",
+      "sessionId": "9f047a28-c2d4-49a0-a066-8578c834fc66",
+      "at": "2026-12-07T20:39:37.378Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "8749320a2ec36115fe2fb9e03226aaf8cb9671d7",
+      "at": "2026-12-07T20:20:03.118Z"
+    }
+  ],
+  "resumeAt": "build",
+  "question": "review stayed changes after 2 rounds of build. What should build do differently next time?",
+  "updatedAt": "2026-12-07T20:39:37.379Z"
+}

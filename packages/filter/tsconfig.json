@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "../../.tsbuild/filter",
+    "rootDir": "src",
+    "tsBuildInfoFile": "../../.tsbuild/filter.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../schema"
+    }
+  ]
+}

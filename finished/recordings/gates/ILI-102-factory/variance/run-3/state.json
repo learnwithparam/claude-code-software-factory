@@ -1,0 +1,82 @@
+{
+  "id": "ILI-102",
+  "state": "needs_human",
+  "stage": "review",
+  "reason": "review asked for changes: 1. **`services/sync-worker/tests/stale-row.test.ts:36` has no change under it that it could fail without.** The only edit to `services/sync-worker/src/worker.ts` is a comment, at line 22 of the curren",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 2,
+    "verify": 2,
+    "review": 2
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "f3698239-1692-4090-a649-9ca6632abbcb",
+      "at": "2026-12-07T20:13:12.869Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "e6b3964c-3061-4308-aabb-4ac3cd1ffb4f",
+      "at": "2026-12-07T20:21:46.245Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "e9fd13e6-8cd4-4028-bf75-1db3e18c056c",
+      "at": "2026-12-07T20:24:39.180Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T20:26:35.762Z"
+    },
+    {
+      "stage": "review",
+      "round": 1,
+      "outcome": "changes",
+      "sessionId": "ce594523-dbf6-472d-9cc6-975c108c6ff1",
+      "at": "2026-12-07T20:28:42.312Z"
+    },
+    {
+      "stage": "build",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "b297b992-f880-426b-8491-d7466e05399b",
+      "at": "2026-12-07T20:31:07.805Z"
+    },
+    {
+      "stage": "verify",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T20:33:09.939Z"
+    },
+    {
+      "stage": "review",
+      "round": 2,
+      "outcome": "changes",
+      "sessionId": "1afe9d8d-f4f2-4b03-b1f9-d650c62d85c8",
+      "at": "2026-12-07T20:35:41.429Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "bae3cc87df3e035c3375f0445256b0f6e4c03694",
+      "at": "2026-12-07T20:21:57.703Z"
+    }
+  ],
+  "resumeAt": "build",
+  "question": "review stayed changes after 2 rounds of build. What should build do differently next time?",
+  "updatedAt": "2026-12-07T20:35:41.430Z"
+}

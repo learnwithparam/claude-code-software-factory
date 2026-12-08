@@ -1,0 +1,97 @@
+{
+  "id": "ILI-115",
+  "state": "draft_pr",
+  "stage": "pr",
+  "reason": "waiting for merge-approval",
+  "mode": "live",
+  "rounds": {
+    "triage": 1,
+    "spec": 1,
+    "build": 1,
+    "verify": 3,
+    "review": 1,
+    "pr": 1
+  },
+  "history": [
+    {
+      "stage": "triage",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "b04c5f14-fa82-4498-a941-a85e024fb251",
+      "at": "2026-12-07T22:18:51.935Z"
+    },
+    {
+      "stage": "spec",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "c0712cfc-b247-4854-8e16-788234514fcf",
+      "at": "2026-12-07T22:19:37.799Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "77c37e61-bbcd-4d8c-9d1e-c4f55d0f3e82",
+      "at": "2026-12-07T22:22:15.849Z"
+    },
+    {
+      "stage": "verify",
+      "round": 1,
+      "outcome": "red",
+      "sessionId": null,
+      "at": "2026-12-07T22:22:55.477Z"
+    },
+    {
+      "stage": "build",
+      "round": 2,
+      "outcome": "done",
+      "sessionId": "689ff8db-29f9-4954-8150-9ff4047c81d3",
+      "at": "2026-12-07T22:24:01.790Z"
+    },
+    {
+      "stage": "verify",
+      "round": 2,
+      "outcome": "red",
+      "sessionId": null,
+      "at": "2026-12-07T22:24:43.176Z"
+    },
+    {
+      "stage": "build",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "eecfe6f1-e1e4-4f50-bcf6-ec3a66d964fe",
+      "at": "2026-12-07T22:35:28.207Z"
+    },
+    {
+      "stage": "verify",
+      "round": 3,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T22:39:19.033Z"
+    },
+    {
+      "stage": "review",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": "a18681b1-a562-4d81-a72d-30f159ee0d41",
+      "at": "2026-12-07T22:43:11.599Z"
+    },
+    {
+      "stage": "pr",
+      "round": 1,
+      "outcome": "done",
+      "sessionId": null,
+      "at": "2026-12-07T22:46:31.179Z"
+    }
+  ],
+  "approvals": [
+    {
+      "gate": "plan-approval",
+      "head": "9c17890a9f65f49e0c805c86fa72f8e2a9ff0b1f",
+      "at": "2026-12-07T22:19:51.668Z"
+    }
+  ],
+  "resumeAt": null,
+  "question": "verify stayed red after 2 rounds of build. What should build do differently next time?",
+  "updatedAt": "2026-12-07T22:46:31.179Z"
+}

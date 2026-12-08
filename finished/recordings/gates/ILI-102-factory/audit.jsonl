@@ -1,0 +1,1 @@
+{"at":"2026-12-07T15:39:25.994Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls backlog/ | head -50; echo ---; cat backlog/ILI-102.md 2>/dev/null; echo ---; ls -R services/sync-worker | head -50; echo ---; cat .ai-sdlc/governance.json; echo ---; ls .ai-sdlc/runs/ILI-102/"}

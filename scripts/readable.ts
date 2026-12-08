@@ -22,6 +22,7 @@ const SKIPPED_FOLDERS = new Set([
   ".worktrees",
   "worktrees",
   "target",
+  ".tsbuild",
 ]);
 
 // Copies of teach's learner-page checker. teach checks they match its files byte for byte,
