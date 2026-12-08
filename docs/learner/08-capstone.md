@@ -84,7 +84,17 @@ The factory runs ILI-107 live. It waits for plan approval, then reaches a draft 
 
 > **Shows:** a live factory run on ILI-107, from triage to a draft pull request.
 
-Keep the naive run above as your baseline. Then run the factory on the same ticket.
+Keep the naive run above as your baseline. Your ask already built and committed the feature, and Claude wrote its own notes into the run folder. Put your branch back to where you started and clear that folder. If a `claude` session is still open, close it.
+
+This checkpoint has an older copy of the factory code. It cannot yet give a stage the tools its skill names. The factory also refuses to build on a branch that is behind `main`. So bring your branch up to `main`. It is the code under test here, not your own work.
+
+```bash
+git checkout -f -B lesson-08 checkpoint/07-gates
+rm -rf .ai-sdlc/runs/ILI-107
+git merge --no-edit main
+```
+
+Then run the factory on the same ticket.
 
 ```bash
 bun run factory ILI-107
@@ -136,13 +146,17 @@ Review the pull request the way the gates taught you. Open the [ILI-107 pull req
 
 When it reaches `draft_pr`, save it so anyone can replay it.
 
-Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
+A replay applies the saved change to a copy of your repo. Your repo already holds that change, so replay on a second branch that starts from main. Your own branch and run folder stay as they are.
+
+Your own run is not the run this course quotes. So take the saved run, the check rules and the lock from main before the replay. Your own run files stay as they are.
 
 ```bash
 bun run save-session --run ILI-107
-bun run factory ILI-107 --replay
+git checkout -f -B replay-08 main
 git checkout main -- checks finished docs/recordings.lock
+bun run factory ILI-107 --replay
 bun run verify 08
+git checkout -f lesson-08
 ```
 
 **Expect:** the replay's last line says ILI-107 reached draft_pr. Every line of the verify check says `PASS`.
@@ -156,11 +170,12 @@ The ILI-107 review noted that a title starting with `=` runs as a formula in a s
 ```bash
 bun run verify ILI-107r
 bun run factory ILI-107r
+bun run factory ILI-107r --approve plan
 ```
 
 Our live run fixed it in one build round. It is saved in `finished/recordings/ILI-107r/`.
 
-**Expect:** the verify line says `status=FAIL` before the run. The run reaches the draft pull request stage.
+**Expect:** the verify line says `status=FAIL` before the run. The first run stops to wait for plan approval, and the second reaches the draft pull request stage.
 
 **Fix if stuck:** The run stops with "base is stale". Your local `main` is behind. Run `git pull --rebase`, then run the factory again.
 

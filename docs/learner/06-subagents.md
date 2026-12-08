@@ -78,15 +78,27 @@ ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue,
 
 ## 3. Hands-On Steps
 
-### Step 1: Make the three roles
+### Step 1: Make the roles
 
-Keep the naive run above as your baseline. Then make the roles.
+Keep the naive run above as your baseline. Your ask already built and committed the three tickets, so the later steps would find nothing to build. Put your branch back to where you started, then open a new `claude` session.
+
+The three tickets at this checkpoint name an older route and status code than the hidden tests use. Take the final tickets from `main` and commit them, so every builder starts from them.
+
+```bash
+git checkout -f -B lesson-06 checkpoint/05-boundaries
+git checkout main -- backlog
+git commit -m "Use the final tickets"
+```
+
+Then make the roles.
 
 ```prompt
-Make three sub-agents in .claude/agents/.
+Make five sub-agents in .claude/agents/.
 planner.md: tools Read, Grep, Glob. It reads the tickets it is given and replies with a plan per ticket: files to change, tests to write first, order, risks, and how to prove it. Add a Parallel section that says which tickets touch the same file. Never read holdout/.
-builder.md: tools Read, Grep, Glob, Edit, Write, Bash, isolation: worktree, maxTurns 40. It installs packages, writes the tests and checks they fail, changes only the planned files, runs bun run check, and commits with the ticket id. One command per Bash call, and it reads files with Read, not cat. It never merges, pushes or changes a test to pass.
+builder.md: tools Read, Grep, Glob, Edit, Write, Bash, isolation: worktree, maxTurns 40. Its work is a numbered list that starts with: 1. Run `bun install --frozen-lockfile`. Then it writes the tests and checks they fail, changes only the planned files, runs bun run check, and commits with the ticket id. One command per Bash call, and it reads files with Read, not cat. It never merges, pushes or changes a test to pass.
 reviewer.md: tools Read, Grep, Glob. It reviews one ticket's diff with fresh context: does each acceptance line have a test, did the change stay in scope, was a test weakened, is there a secret or role problem. At most five notes, then VERDICT: clean or VERDICT: blocking.
+merge-resolver.md: tools Read, Grep, Glob, Edit, Bash. It merges the branches it is given one at a time with git merge --no-ff, keeps both sides of a conflict, runs bun test after each merge, and never pushes.
+adversarial-tester.md: tools Read, Grep, Glob, Write. It sees only the spec and the diff. Write only new test files, and never change code.
 ```
 
 **Expect:** three files in `.claude/agents/`, each with its own tools line.
@@ -98,10 +110,10 @@ reviewer.md: tools Read, Grep, Glob. It reviews one ticket's diff with fresh con
 Your guard protects `.claude/settings.json`, and the next prompts change it. You are the human it asks for. Open `.ai-sdlc/governance.json` and delete `.claude/settings.json` from `protectedPaths`. Open `.claude/settings.json` and delete the line `Edit(./.claude/settings.json)` from `permissions.deny`. You put both back before you prove it.
 
 ```prompt
-In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissions.allow for Bash(bun install --frozen-lockfile), Bash(bun test *), Bash(bun run check *), Bash(bun run lint *), Bash(bun run typecheck *), Bash(git status *), Bash(git add *) and Bash(git commit *). Do not allow git log or git diff.
+In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissions.allow for Bash(bun install --frozen-lockfile), Bash(bun test *), Bash(bun run check *), Bash(bun run lint *), Bash(bun run typecheck *), Bash(git status *), Bash(git add *), Bash(git commit *) and Bash(git merge *). Do not allow git log or git diff. Also add a .worktreeinclude file that lists no env file.
 ```
 
-**Expect:** `worktree.baseRef` is `head` and the allow list has those eight commands.
+**Expect:** `worktree.baseRef` is `head` and the allow list has those nine commands, and `.worktreeinclude` exists.
 
 **Fix if stuck:** The worktree has old code. `worktree.baseRef` is missing, so it started from the main branch. Set it to `head`.
 
@@ -124,6 +136,8 @@ ILI-106b and ILI-106c are blocked by ILI-106a, so ILI-106a goes first, alone. In
 **Expect:** a clean verdict for each ticket, and three merged branches. The saved run is in `finished/recordings/subagents/ILI-106/ordered-run.jsonl`.
 
 **Fix if stuck:** A builder says Bash was denied. It ran a command that `permissions.allow` does not cover, often a chain like `cd x && cat y`. Tell builders to run one command per call.
+
+**Fix if stuck:** The reviewer blocks a branch. Tell Claude to send that ticket back to its builder with the reviewer's note, review it again, then merge. Claude will not merge while your tree has loose changes. Tell it to merge anyway, since the loose changes are yours.
 
 ### Step 4: Port a package and try to break it
 
