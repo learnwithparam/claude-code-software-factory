@@ -2,7 +2,12 @@
 // It skips, and says why, while finished/reference/ holds no patch yet.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { scenarioProblems } from "../scenarios";
 import { ROOT } from "../structure";
+
+const gaps = scenarioProblems(ROOT);
+for (const gap of gaps) console.error(gap);
+if (gaps.length > 0) process.exit(1);
 
 const folder = join(ROOT, "finished", "reference");
 const patches = existsSync(folder)

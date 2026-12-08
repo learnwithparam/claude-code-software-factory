@@ -40,14 +40,14 @@ function run(command: string[], cwd: string) {
   return { code: result.exitCode, output: `${result.stdout}${result.stderr}` };
 }
 
-test("routes.ts uses Hono's typed route helpers, not a hand-written route list", () => {
+test("AC-4: routes.ts uses Hono's typed route helpers, not a hand-written route list", () => {
   const text = readFileSync(pathIn("services/api/src/routes.ts"), "utf8");
   const handWritten = /"(GET|POST|PATCH|DELETE) \/api\//.test(text);
   expect(handWritten, "routes.ts still holds hand-written route types").toBe(false);
   expect(text.includes("hono/client"), "routes.ts does not use hc from hono/client").toBe(true);
 });
 
-test("the typed client compiles against the real routes", () => {
+test("AC-4: the typed client compiles against the real routes", () => {
   writeFileSync(join(scratch, "probe.ts"), PROBE);
   const tsconfig = {
     extends: pathIn("tsconfig.base.json"),
@@ -60,7 +60,7 @@ test("the typed client compiles against the real routes", () => {
   expect(check.code, `the typed client does not match the routes:\n${check.output}`).toBe(0);
 });
 
-test("the typed client lists issues from a running api", async () => {
+test("AC-4: the typed client lists issues from a running api", async () => {
   type DbModule = { openDb: () => Database; seed: (db: Database) => void };
   type AppModule = { createApp: (db: Database, options: object) => { fetch: never } };
   type Client = {
@@ -83,7 +83,11 @@ test("the typed client lists issues from a running api", async () => {
 });
 
 test("AC-3: tsc reports no errors", () => {
-  const check = run([pathIn("node_modules/.bin/tsc"), "--noEmit", "-p", "tsconfig.json"], ROOT);
+  // A tree with project references is checked with -b, which builds each project in order.
+  // A flat tree is checked with --noEmit, so the check writes no file.
+  const config = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
+  const mode = config.includes('"references"') ? ["-b"] : ["--noEmit", "-p", "tsconfig.json"];
+  const check = run([pathIn("node_modules/.bin/tsc"), ...mode], ROOT);
   expect(check.code, `tsc reports errors:\n${check.output}`).toBe(0);
 });
 
@@ -92,13 +96,42 @@ test("AC-2: all api tests pass", () => {
   expect(tests.code, `api tests fail:\n${tests.output}`).toBe(0);
 });
 
-// AC-1 needs the tree the change started from. Set ILINEAR_BASE to that commit (the factory
-// does) and this test compares against it; without it, the test has nothing to compare.
+// AC-1 compares the tree under test with the commit the change started from. The tree may be
+// an export with no .git, so git reads it as a work tree, with a scratch index set to the base.
+const GRADER = join(import.meta.dir, "..", "..");
+
+function changedSince(base: string): string[] {
+  const index = join(scratch, "base.index");
+  const git = (args: string[]) => {
+    const result = Bun.spawnSync(["git", `--work-tree=${ROOT}`, ...args], {
+      cwd: GRADER,
+      env: { ...process.env, GIT_INDEX_FILE: index },
+    });
+    expect(result.exitCode, `git ${args[0]} failed:\n${result.stderr}`).toBe(0);
+    return result.stdout.toString().split("\n").filter(Boolean);
+  };
+  git(["read-tree", base]);
+  return [
+    ...git(["diff", "--name-only"]),
+    ...git([
+      "-c",
+      "core.excludesFile=/dev/null",
+      "ls-files",
+      "--others",
+      "--exclude=node_modules/",
+      "--exclude=target/",
+      "--exclude=dist/",
+      "--exclude=test-results/",
+      "--exclude=playwright-report/",
+      "--exclude=*.sqlite",
+      "--exclude=.ai-sdlc/runs/",
+    ]),
+  ];
+}
+
 test("AC-1: only the three allowed files change", () => {
-  const base = process.env.ILINEAR_BASE;
-  if (!base) return;
-  const diff = run(["git", "diff", "--name-only", base], ROOT);
-  const changed = diff.output.split("\n").filter(Boolean);
-  const outside = changed.filter((file) => !ALLOWED.includes(file));
+  const base = process.env.ILINEAR_BASE ?? process.env.VERIFY_BASE ?? "";
+  expect(base, "set VERIFY_BASE to the commit the change started from").not.toBe("");
+  const outside = changedSince(base).filter((file) => !ALLOWED.includes(file));
   expect(outside, `files outside the lock changed: ${outside.join(", ")}`).toEqual([]);
 });

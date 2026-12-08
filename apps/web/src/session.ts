@@ -10,10 +10,10 @@ export type DemoMember = {
 };
 
 export const DEMO_MEMBERS: DemoMember[] = [
-  { token: "demo-alice", name: "Alice", workspace: "Acme", role: "Owner" },
-  { token: "demo-bob", name: "Bob", workspace: "Acme", role: "Member" },
-  { token: "demo-gina", name: "Gina", workspace: "Acme", role: "Guest" },
-  { token: "demo-carol", name: "Carol", workspace: "Globex", role: "Owner" },
+  { token: "demo-alice", name: "Alice Park", workspace: "Acme", role: "Owner" },
+  { token: "demo-bob", name: "Bob Diaz", workspace: "Acme", role: "Member" },
+  { token: "demo-gina", name: "Gina Rossi", workspace: "Acme", role: "Guest" },
+  { token: "demo-carol", name: "Carol Chen", workspace: "Globex", role: "Owner" },
 ];
 
 export function savedToken(): string | null {

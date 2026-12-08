@@ -1,5 +1,7 @@
 // The database: one bun:sqlite file (or memory) with every table the api needs.
 import { Database } from "bun:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export { seed } from "./seed";
 
@@ -84,10 +86,19 @@ export function openDb(path = ":memory:"): Database {
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  applyMigrations(db);
   return db;
 }
 
 export function isEmpty(db: Database): boolean {
   const row = db.query("SELECT COUNT(*) AS total FROM workspaces").get() as { total: number };
   return row.total === 0;
+}
+
+// Each change to the tables after the first schema is one .sql file in migrations/, run in
+// name order. Every statement must be safe to run twice, like CREATE INDEX IF NOT EXISTS.
+function applyMigrations(db: Database): void {
+  const folder = join(import.meta.dir, "migrations");
+  const files = readdirSync(folder).filter((name) => name.endsWith(".sql"));
+  for (const name of files.sort()) db.exec(readFileSync(join(folder, name), "utf8"));
 }

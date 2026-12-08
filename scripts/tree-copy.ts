@@ -13,6 +13,10 @@ function shell(command: string[], cwd: string): string {
 }
 
 export function exportTree(ref: string, folder: string): void {
+  // `git archive | tar` exits 0 on a missing ref and unpacks nothing, so check the ref first.
+  const missing = shell(["git", "rev-parse", "--verify", "--quiet", `${ref}^{tree}`], ROOT);
+  if (missing)
+    throw new Error(`could not export ${ref}: no such ref (fetch the tags: git fetch --tags)`);
   const unpack = `git archive '${ref}' | tar -x -C '${folder}'`;
   const archiveError = shell(["sh", "-c", unpack], ROOT);
   if (archiveError) throw new Error(`could not export ${ref}: ${archiveError}`);

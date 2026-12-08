@@ -255,7 +255,10 @@ export function readingGrade(sentences: string[]): number {
 
 function isTeachingPage(file: string): boolean {
   const path = relative(ROOT, file);
-  return /^docs\/learner\/\d\d-[^/]+\.md$/.test(path) || path === "README.md";
+  return (
+    /^docs\/learner\/\d\d-[^/]+\.md$/.test(path) ||
+    ["README.md", "docs/walkthrough.md"].includes(path)
+  );
 }
 
 function hardWordProblems(file: string, prose: string): Problem[] {

@@ -12,6 +12,11 @@ const steps = readdirSync(folder)
   .filter((name) => !only || name.includes(only))
   .sort();
 
+if (steps.length === 0) {
+  console.log(`check: no step in scripts/checks has "${only}" in its name`);
+  process.exit(1);
+}
+
 function runStep(step: string): boolean {
   const started = Date.now();
   const run = Bun.spawnSync(["bun", join(folder, step)], {

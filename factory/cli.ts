@@ -1,21 +1,27 @@
 // bin/factory: the factory's one command.
 //
 //   bin/factory run <ID> [--replay] [--finished] [--approve plan|merge]
-//                        [--open-pr] [--fresh] [--offline]
+//                        [--open-pr] [--fresh] [--offline] [--check-merge]
+//   bin/factory triage <ID> [--replay]      only the triage stage
+//   bin/factory verify <ID> [--base <ref>]  the gates for the ticket's change type
+//   bin/factory seed [--db <file>]          a fresh demo database
 //   bin/factory steer <ID> "<hint>"
 //   bin/factory board [--port 4100]
 //   bin/factory risk [paths...] [--base <ref>] [--claimed <tier>]
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { canRunLive } from "../config/claude-code";
+import { openDb, seed } from "../services/api/src/db";
 import { createBoard } from "./board";
-import { isMissing, loadFactory, loadGovernance } from "./config";
+import { isMissing, loadFactory, loadGovernance, RUNS } from "./config";
 import { liveExecutor, replayExecutor } from "./executors";
 import { lineCounts } from "./git";
+import { askJudge } from "./judge";
 import { RECORDINGS } from "./recordings";
 import { raise, rateChange } from "./risk";
-import { approveMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
+import { approveMerge, checkMerge, type RunEnd, type RunOptions, runTicket, steer } from "./run";
 import { type HumanGate, parseRunState, TIERS, type Tier } from "./schema";
+import { wipRefusal } from "./wip";
 import { BASE_TAG, makeWorkCopy } from "./workcopy";
 
 const args = process.argv.slice(2);
@@ -27,7 +33,7 @@ function flag(name: string): string | undefined {
 }
 
 const has = (name: string) => args.includes(name);
-const VALUE_FLAGS = new Set(["--approve", "--port", "--base", "--claimed", "--root"]);
+const VALUE_FLAGS = new Set(["--approve", "--port", "--base", "--claimed", "--root", "--db"]);
 const positional = args
   .slice(1)
   .filter(
@@ -50,32 +56,6 @@ function recordedApprovals(id: string): HumanGate[] {
   const parsed = parseRunState(JSON.parse(readFileSync(path, "utf8")));
   if (!parsed.ok) return [];
   return parsed.value.approvals.map((approval) => approval.gate);
-}
-
-// WIP limit: no new run while the open factory PRs are at maxOpenFactoryPRs.
-function wipRefusal(limit: number): string | null {
-  if (has("--offline")) {
-    console.log("WIP limit not checked: --offline, so gh was not asked for open factory PRs");
-    return null;
-  }
-  const listed = Bun.spawnSync([
-    "gh",
-    "pr",
-    "list",
-    "--label",
-    "factory",
-    "--state",
-    "open",
-    "--json",
-    "number",
-  ]);
-  if (listed.exitCode !== 0) {
-    return "could not count open factory PRs with gh (run gh auth login, or add --offline)";
-  }
-  const open = (JSON.parse(listed.stdout.toString()) as unknown[]).length;
-  if (open >= limit)
-    return `${open} factory PRs are open and the limit is ${limit}: finish one first`;
-  return null;
 }
 
 function finish(end: RunEnd): never {
@@ -105,6 +85,10 @@ function replaySetup(id: string, finished: boolean): Setup {
     base: BASE_TAG,
     mode: "replay",
     executor: replayExecutor(join(root, RECORDINGS)),
+    judge: () => {
+      const saved = join(root, RECORDINGS, id, "judge.json");
+      return existsSync(saved) ? readFileSync(saved, "utf8") : null;
+    },
     approve: gates,
     fresh: true,
   };
@@ -119,7 +103,11 @@ function liveSetup(id: string): Setup {
   const first = loaded.value.workflow.stages[0].id;
   if (!status.live)
     return { stopped: `stopped at ${first}: cannot run claude here (${status.why}); add --replay` };
-  const refusal = wipRefusal(loaded.value.governance.maxOpenFactoryPRs);
+  const refusal = wipRefusal({
+    limit: loaded.value.governance.maxOpenFactoryPRs,
+    offline: has("--offline"),
+    runsDir: join(root, RUNS),
+  });
   if (refusal) return { stopped: `stopped at ${first}: ${refusal}` };
   const options: RunOptions = {
     id,
@@ -129,6 +117,7 @@ function liveSetup(id: string): Setup {
     base: loaded.value.governance.baseBranch,
     mode: "live",
     executor: liveExecutor,
+    judge: (spec, shown) => askJudge(spec, shown, root),
     approve: approvals(),
     openPr: has("--open-pr"),
     fresh: has("--fresh"),
@@ -136,7 +125,7 @@ function liveSetup(id: string): Setup {
   return { options, cleanup: () => {} };
 }
 
-async function runCommandLine(): Promise<never> {
+async function runCommandLine(stopAfter?: string): Promise<never> {
   const id = positional[0];
   if (!id)
     finish({
@@ -147,12 +136,57 @@ async function runCommandLine(): Promise<never> {
   const replay = has("--replay") || has("--finished");
   const setup = replay ? replaySetup(id, has("--finished")) : liveSetup(id);
   if ("stopped" in setup) finish({ line: setup.stopped, state: null, code: 1 });
+  setup.options.stopAfter = stopAfter;
+  // finish() exits the process, and an exit skips a finally block. So clean up first, then finish.
+  let end: RunEnd;
   try {
-    if (approvals().includes("merge-approval") && !replay) finish(approveMerge(setup.options));
-    finish(await runTicket(setup.options));
+    const merging = approvals().includes("merge-approval") && !replay;
+    if (has("--check-merge")) end = checkMerge(setup.options);
+    else end = merging ? approveMerge(setup.options) : await runTicket(setup.options);
   } finally {
     setup.cleanup();
   }
+  finish(end);
+}
+
+// The gates for one ticket, picked by the change type its backlog file names.
+function verifyCommandLine(): never {
+  const id = positional[0];
+  if (!id) {
+    console.log("Give a ticket id, for example: bin/factory verify ILI-102");
+    process.exit(2);
+  }
+  const loaded = loadFactory(root, id);
+  if (isMissing(loaded) || !loaded.ok) {
+    console.log(`stopped at verify: ${loaded.why}`);
+    process.exit(1);
+  }
+  const type = loaded.value.ticket.type;
+  const script = join(root, "verify", `${type}.sh`);
+  if (!existsSync(script)) {
+    console.log(`stopped at verify: no verify/${type}.sh for a ${type} ticket`);
+    process.exit(1);
+  }
+  const base = flag("--base") ?? loaded.value.governance.baseBranch;
+  const result = Bun.spawnSync(["bash", script, id], {
+    cwd: root,
+    env: { ...process.env, VERIFY_BASE: base },
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  process.exit(result.exitCode);
+}
+
+// A fresh demo database: the old file is removed, then the tables and demo rows are made again.
+function seedCommandLine(): never {
+  const path = flag("--db") ?? join(root, "ilinear.sqlite");
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(`${path}${suffix}`, { force: true });
+  const db = openDb(path);
+  seed(db);
+  const row = db.query("SELECT COUNT(*) AS total FROM issues").get() as { total: number };
+  db.close();
+  console.log(`seeded ${path}: ${row.total} issues`);
+  process.exit(0);
 }
 
 function riskCommandLine(): never {
@@ -199,9 +233,13 @@ function steerCommandLine(): never {
 }
 
 const USAGE =
-  "Use: bin/factory run <ID> [--replay] | steer <ID> <hint> | board [--port N] | risk [paths]";
+  "Use: bin/factory run <ID> [--replay] | triage <ID> | verify <ID> | seed\n" +
+  "     | steer <ID> <hint> | board [--port N] | risk [paths]";
 
 if (command === "run") await runCommandLine();
+else if (command === "triage") await runCommandLine("triage");
+else if (command === "verify") verifyCommandLine();
+else if (command === "seed") seedCommandLine();
 else if (command === "risk") riskCommandLine();
 else if (command === "board") boardCommandLine();
 else if (command === "steer") steerCommandLine();

@@ -12,9 +12,8 @@ export type Role = "fast" | "smart" | "judge";
 export const ROLES: Role[] = ["fast", "smart", "judge"];
 export const ALIAS: Record<Role, string> = { fast: "haiku", smart: "sonnet", judge: "sonnet" };
 
-// The oldest Claude Code this course is tested on:
-// the npm "stable" tag of @anthropic-ai/claude-code,
-// read from the registry when the course was built (2.1.311, published 2026-10-26).
+// The oldest Claude Code this course is tested on (2.1.330, published to npm 2026-11-20).
+// tests/scripts/doctor.test.ts fails when this comment and the value disagree.
 export const MIN_CLAUDE_CODE = "2.1.330";
 
 // The official install command for macOS, Linux and WSL (code.claude.com/docs/en/setup).

@@ -3,10 +3,11 @@
 // A row with a value must name its run file (docs/runs/<name>.json), and that file must hold
 // the same number at measures.<measure>. A run file looks like:
 //   { "measures": { "<measure>": <number> }, "commit": "<sha>", "at": "<when>" }
-// Exit 1 on a row whose number is not in its run file.
-import { existsSync, readFileSync } from "node:fs";
+// Exit 1 on a row whose number is not in its run file, or a run file whose commit is not in git.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./structure";
+import { formatSpread, type Metric, measureSpread, varianceProblem } from "./variance";
 
 export const HEADER = "| Measure | What it counts | Lesson | Value | Run |";
 export const PENDING = "pending";
@@ -42,8 +43,26 @@ function runValue(root: string, cell: string, measure: string): number | string 
   return value;
 }
 
+// "12 / 15 / 20" is min / median / max over a recording and its two variance runs.
+// The Run cell links the recording folder, and the measure ends in .turns or .files_changed.
+function spreadProblem(root: string, row: Row): string {
+  const metric = row.measure.split(".").pop();
+  if (metric !== "turns" && metric !== "files_changed") {
+    return "a min / median / max value needs a measure ending in .turns or .files_changed";
+  }
+  const path = runPath(row.run);
+  const recording = join(root, "docs", path);
+  if (!path || path === "-" || !existsSync(recording))
+    return `recording docs/${path} does not exist`;
+  const problem = varianceProblem(recording);
+  if (problem) return problem;
+  const found = formatSpread(measureSpread(recording, metric as Metric));
+  return found === row.value ? "" : `says ${row.value}, but the runs say ${found}`;
+}
+
 function rowProblem(root: string, row: Row): string | null {
   if (row.value === PENDING) return null;
+  if (row.value.includes(" / ")) return spreadProblem(root, row) || null;
   const claimed = Number(row.value.replace(/,/g, ""));
   if (row.value === "" || Number.isNaN(claimed)) return `value "${row.value}" is not a number`;
   const found = runValue(root, row.run, row.measure);
@@ -67,9 +86,22 @@ export function checkMeasures(text: string, root = ROOT): string[] {
   return problems;
 }
 
+// Every run file's commit must be a real commit in this repo, so a reader can check out the run.
+export function runCommitProblems(runs: string, root = ROOT): string[] {
+  if (!existsSync(runs)) return [];
+  const problems: string[] = [];
+  for (const name of readdirSync(runs).filter((file) => file.endsWith(".json"))) {
+    const commit = JSON.parse(readFileSync(join(runs, name), "utf8")).commit;
+    if (typeof commit !== "string") continue;
+    const found = Bun.spawnSync(["git", "cat-file", "-e", `${commit}^{commit}`], { cwd: root });
+    if (found.exitCode !== 0) problems.push(`docs/runs/${name}: commit ${commit} is not in git`);
+  }
+  return problems;
+}
+
 if (import.meta.main) {
   const text = readFileSync(join(ROOT, "docs", "measures.md"), "utf8");
-  const problems = checkMeasures(text);
+  const problems = [...checkMeasures(text), ...runCommitProblems(join(ROOT, "docs", "runs"))];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   const rows = parseRows(text);

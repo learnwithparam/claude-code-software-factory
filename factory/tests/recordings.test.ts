@@ -12,8 +12,9 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-function initLine(apiKeySource: string): string {
+function initLine(apiKeySource: string, cwd = "/home/learner/factory"): string {
   const event = {
+    cwd,
     type: "system",
     subtype: "init",
     claude_code_version: "2.3.0",
@@ -40,10 +41,25 @@ describe("checkRecording", () => {
   });
 
   test("a file with no init line is refused", () => {
-    record("ILI-1/triage.jsonl", '{"type":"assistant"}\n');
+    record("ILI-1/triage.jsonl", '{"type":"active_goal","value":null}\n');
     expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
       ok: false,
-      why: "ILI-1/triage.jsonl: its first line is not the system init event",
+      why: "ILI-1/triage.jsonl: it has no system init event",
+    });
+  });
+
+  // A newer Claude Code writes state events such as active_goal before the init event.
+  test("state events before the init event do not hide it", () => {
+    const before = '{"type":"active_goal","value":null}\n{"type":"autocompact_state"}\n';
+    record("ILI-1/triage.jsonl", `${before}${initLine("none")}`);
+    expect(checkRecording(folder, "ILI-1/triage.jsonl").ok).toBe(true);
+  });
+
+  test("an init event after the session has started is refused", () => {
+    record("ILI-1/triage.jsonl", `{"type":"assistant"}\n${initLine("none")}`);
+    expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
+      ok: false,
+      why: "ILI-1/triage.jsonl: a assistant event comes before the system init event",
     });
   });
 
@@ -55,11 +71,34 @@ describe("checkRecording", () => {
     });
   });
 
-  test("a run made with an API key is refused", () => {
+  test("a run made with an API key counts like one made on a plan", () => {
     record("ILI-1/triage.jsonl", initLine("ANTHROPIC_API_KEY"));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl").ok).toBe(true);
+  });
+
+  test("an init event with no key source is refused", () => {
+    record("ILI-1/triage.jsonl", initLine(""));
     expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
       ok: false,
-      why: "ILI-1/triage.jsonl: apiKeySource is ANTHROPIC_API_KEY, not none",
+      why: "ILI-1/triage.jsonl: the init event has no apiKeySource",
+    });
+  });
+
+  test("a run made inside Claude Code's Linux session temp folder is refused", () => {
+    const cwd = "/tmp/claude-0/s/1/scratchpad/runs/ILI-1";
+    record("ILI-1/triage.jsonl", initLine("none", cwd));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
+      ok: false,
+      why: `ILI-1/triage.jsonl: it ran in ${cwd}, where Claude Code loads no project memory`,
+    });
+  });
+
+  test("a run made inside Claude Code's Mac session temp folder is refused", () => {
+    const cwd = "/private/tmp/claude-501/s/1/scratchpad/runs/ILI-1";
+    record("ILI-1/triage.jsonl", initLine("none", cwd));
+    expect(checkRecording(folder, "ILI-1/triage.jsonl")).toEqual({
+      ok: false,
+      why: `ILI-1/triage.jsonl: it ran in ${cwd}, where Claude Code loads no project memory`,
     });
   });
 

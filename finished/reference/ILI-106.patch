@@ -1,8 +1,8 @@
 diff --git a/services/api/src/app.ts b/services/api/src/app.ts
-index 896bf1a..37b7964 100644
+index 896bf1a..65dff9a 100644
 --- a/services/api/src/app.ts
 +++ b/services/api/src/app.ts
-@@ -6,6 +6,7 @@ import type { AppEnv, AppOptions } from "./env";
+@@ -6,9 +6,11 @@ import type { AppEnv, AppOptions } from "./env";
  import { requestLogger } from "./logger";
  import { cycleRoutes } from "./routes/cycles";
  import { issueRoutes } from "./routes/issues";
@@ -10,7 +10,11 @@ index 896bf1a..37b7964 100644
  import { searchRoutes } from "./routes/search";
  import { webhookRoutes } from "./routes/webhooks";
  import { workspaceRoutes } from "./routes/workspaces";
-@@ -30,6 +31,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
++import { tokenRoutes } from "./routes/tokens";
+ 
+ export type { AppOptions } from "./env";
+ 
+@@ -30,9 +32,11 @@ export function createApp(db: Database, options: AppOptions = {}) {
      .get("/api/health", (context) => context.json({ ok: true }))
      .use("/api/*", requireMember)
      .route("/api", workspaceRoutes)
@@ -18,6 +22,10 @@ index 896bf1a..37b7964 100644
      .route("/api/issues", issueRoutes)
      .route("/api/cycles", cycleRoutes)
      .route("/api/search", searchRoutes)
++    .route("/api", tokenRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+ 
 diff --git a/services/api/src/db.ts b/services/api/src/db.ts
 index 3f264b0..c4c4af4 100644
 --- a/services/api/src/db.ts
@@ -40,10 +48,10 @@ index 3f264b0..c4c4af4 100644
  `;
 diff --git a/services/api/src/roles.ts b/services/api/src/roles.ts
 new file mode 100644
-index 0000000..840fbb3
+index 0000000..a5bc13a
 --- /dev/null
 +++ b/services/api/src/roles.ts
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,75 @@
 +// Roles decide what a member may do. Owners and admins manage people; guests only read and comment.
 +import type { Database } from "bun:sqlite";
 +import type { Member } from "@ilinear/schema";
@@ -119,16 +127,6 @@ index 0000000..840fbb3
 +  if (lastOwner && to !== "owner") return "a workspace needs at least one owner";
 +  return null;
 +}
-+
-+// Replaces every token the member has with one new token. Old tokens stop working at once.
-+export function rotateToken(db: Database, memberId: string): string {
-+  const token = `ilin_${crypto.randomUUID().replaceAll("-", "")}`;
-+  db.transaction(() => {
-+    db.query("DELETE FROM tokens WHERE member_id = ?").run(memberId);
-+    db.query("INSERT INTO tokens (token, member_id) VALUES (?, ?)").run(token, memberId);
-+  })();
-+  return token;
-+}
 diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
 index 13b2218..d57948c 100644
 --- a/services/api/src/routes/issues.ts
@@ -171,17 +169,17 @@ index 13b2218..d57948c 100644
      const now = context.get("now")();
 diff --git a/services/api/src/routes/roles.ts b/services/api/src/routes/roles.ts
 new file mode 100644
-index 0000000..5be9c06
+index 0000000..9f6ab39
 --- /dev/null
 +++ b/services/api/src/routes/roles.ts
-@@ -0,0 +1,37 @@
-+// Role changes, the audit log of those changes, and API token rotation.
+@@ -0,0 +1,33 @@
++// Role changes and the audit log of those changes.
 +import { Role } from "@ilinear/schema";
 +import { Hono } from "hono";
 +import { z } from "zod";
 +import { memberFromRow } from "../auth";
 +import type { AppEnv } from "../env";
-+import { auditFor, changeRole, requireRole, roleChangeProblem, rotateToken } from "../roles";
++import { auditFor, changeRole, requireRole, roleChangeProblem } from "../roles";
 +import { jsonBody } from "../validate";
 +
 +const RoleChange = z.object({ role: Role });
@@ -207,32 +205,76 @@ index 0000000..5be9c06
 +  })
 +  .get("/audit", managesPeople, (context) => {
 +    return context.json(auditFor(context.get("db"), context.get("member").workspaceId));
-+  })
-+  .post("/tokens/rotate", (context) => {
-+    const token = rotateToken(context.get("db"), context.get("member").id);
-+    return context.json({ token });
 +  });
-diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
-index 56ae17c..06e3c6b 100644
---- a/services/api/tests/api.test.ts
-+++ b/services/api/tests/api.test.ts
-@@ -146,3 +146,19 @@ describe("search", () => {
-     expect(found.map((issue) => issue.key)).toEqual(["ACME-1"]);
-   });
- });
+diff --git a/services/api/src/routes/tokens.ts b/services/api/src/routes/tokens.ts
+new file mode 100644
+index 0000000..5c4d1bd
+--- /dev/null
++++ b/services/api/src/routes/tokens.ts
+@@ -0,0 +1,9 @@
++// Token rotation for the signed-in member.
++import { Hono } from "hono";
++import type { AppEnv } from "../env";
++import { rotateToken } from "../tokens";
 +
-+describe("roles", () => {
-+  test("a guest can read but not change an issue", async () => {
-+    const { app } = freshApp();
-+    expect((await call(app, "gina", "GET", "/api/issues/ACME-2")).status).toBe(200);
-+    const patch = { version: 1, state: "done" };
-+    const result = await call(app, "gina", "PATCH", "/api/issues/ACME-2", patch);
-+    expect(result).toEqual({ status: 403, body: { error: "your role cannot do this" } });
-+  });
++export const tokenRoutes = new Hono<AppEnv>().post("/tokens/rotate", (context) => {
++  const token = rotateToken(context.get("db"), context.get("member").id);
++  return context.json({ token });
++});
+diff --git a/services/api/src/tokens.ts b/services/api/src/tokens.ts
+new file mode 100644
+index 0000000..1480c27
+--- /dev/null
++++ b/services/api/src/tokens.ts
+@@ -0,0 +1,12 @@
++// API tokens: rotation replaces every token a member has with one new token.
++import type { Database } from "bun:sqlite";
 +
-+  test("the last owner cannot step down", async () => {
-+    const { app } = freshApp();
-+    const result = await call(app, "alice", "PATCH", "/api/members/alice", { role: "member" });
-+    expect(result.body.error).toBe("a workspace needs at least one owner");
-+  });
++// Old tokens stop working at once.
++export function rotateToken(db: Database, memberId: string): string {
++  const token = `ilin_${crypto.randomUUID().replaceAll("-", "")}`;
++  db.transaction(() => {
++    db.query("DELETE FROM tokens WHERE member_id = ?").run(memberId);
++    db.query("INSERT INTO tokens (token, member_id) VALUES (?, ?)").run(token, memberId);
++  })();
++  return token;
++}
+diff --git a/services/api/tests/roles.test.ts b/services/api/tests/roles.test.ts
+new file mode 100644
+index 0000000..07eb9f9
+--- /dev/null
++++ b/services/api/tests/roles.test.ts
+@@ -0,0 +1,17 @@
++// Roles: a guest reads issues but cannot change them.
++import { expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++test("a guest can read but not change an issue", async () => {
++  const { app } = freshApp();
++  expect((await call(app, "gina", "GET", "/api/issues/ACME-2")).status).toBe(200);
++  const patch = { version: 1, state: "done" };
++  const result = await call(app, "gina", "PATCH", "/api/issues/ACME-2", patch);
++  expect(result).toEqual({ status: 403, body: { error: "your role cannot do this" } });
++});
++
++test("the last owner cannot step down", async () => {
++  const { app } = freshApp();
++  const result = await call(app, "alice", "PATCH", "/api/members/alice", { role: "member" });
++  expect(result.body.error).toBe("a workspace needs at least one owner");
++});
+diff --git a/services/api/tests/tokens.test.ts b/services/api/tests/tokens.test.ts
+new file mode 100644
+index 0000000..77e6f19
+--- /dev/null
++++ b/services/api/tests/tokens.test.ts
+@@ -0,0 +1,10 @@
++// Token rotation: the old token stops working and the new one signs in as the same member.
++import { expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++test("after rotation the old token gets 401", async () => {
++  const { app } = freshApp();
++  const rotated = await call(app, "bob", "POST", "/api/tokens/rotate");
++  expect(rotated.status).toBe(200);
++  expect((await call(app, "bob", "GET", "/api/me")).status).toBe(401);
 +});

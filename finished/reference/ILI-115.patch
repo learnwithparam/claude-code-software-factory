@@ -1,3 +1,194 @@
+diff --git a/apps/web/src/App.tsx b/apps/web/src/App.tsx
+index acddc02..e919f05 100644
+--- a/apps/web/src/App.tsx
++++ b/apps/web/src/App.tsx
+@@ -8,6 +8,7 @@ import { IssuePage } from "./pages/IssuePage";
+ import { Settings } from "./pages/Settings";
+ import { SignIn } from "./pages/SignIn";
+ import { Avatar } from "./parts/Avatar";
++import { Palette } from "./parts/Palette";
+ import { type Match, ROUTES } from "./routes";
+ import { forgetToken, savedToken } from "./session";
+ 
+@@ -62,6 +63,7 @@ function Shell({ route, token }: { route: Match; token: string }) {
+       <main id="main" className="page" tabIndex={-1}>
+         <Page route={route} />
+       </main>
++      <Palette />
+     </div>
+   );
+ }
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 99e2cd1..74e0137 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -84,3 +84,10 @@ export async function addComment(issueId: string, text: string): Promise<Comment
+   });
+   return oneFrom<Comment>(body, "comment");
+ }
++
++// A saved view: a named filter that belongs to one member.
++export type SavedView = { id: string; name: string; filter: unknown };
++
++export async function fetchViews(): Promise<SavedView[]> {
++  return listFrom<SavedView>(await call("/views"), "views");
++}
+diff --git a/apps/web/src/parts/Palette.tsx b/apps/web/src/parts/Palette.tsx
+new file mode 100644
+index 0000000..ce0546c
+--- /dev/null
++++ b/apps/web/src/parts/Palette.tsx
+@@ -0,0 +1,81 @@
++// The Cmd+K palette: one search box over the member's saved views and the workspace's issues.
++// Cmd+K (Ctrl+K off a Mac) opens it, Escape closes it, and a click opens what you picked.
++import { useEffect, useRef, useState } from "react";
++import { fetchIssues, fetchViews, type SavedView } from "../api";
++import { goTo, handleFailure } from "../hooks";
++import type { Issue } from "../schema";
++
++type Found = { views: SavedView[]; issues: Issue[] };
++
++export function Palette() {
++  const [open, setOpen] = useState(false);
++  useEffect(() => {
++    const onKey = (event: KeyboardEvent) => {
++      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
++        event.preventDefault();
++        setOpen((now) => !now);
++      }
++      if (event.key === "Escape") setOpen(false);
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, []);
++  if (!open) return null;
++  return <PaletteBox close={() => setOpen(false)} />;
++}
++
++function PaletteBox({ close }: { close: () => void }) {
++  const [query, setQuery] = useState("");
++  const [found, setFound] = useState<Found>({ views: [], issues: [] });
++  const [problem, setProblem] = useState<string | null>(null);
++  const search = useRef<HTMLInputElement>(null);
++  useEffect(() => {
++    search.current?.focus();
++    Promise.all([fetchViews(), fetchIssues()])
++      .then(([views, issues]) => setFound({ views, issues }))
++      .catch((failure) => setProblem(handleFailure(failure)));
++  }, []);
++  const words = query.trim().toLowerCase();
++  const matches = (text: string) => text.toLowerCase().includes(words);
++  const views = found.views.filter((view) => matches(view.name));
++  const issues = found.issues.filter((issue) => matches(`${issue.key} ${issue.title}`)).slice(0, 8);
++  const pick = (hash: string) => {
++    close();
++    goTo(hash);
++  };
++  return (
++    <div className="palette-backdrop">
++      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
++        <input
++          ref={search}
++          type="text"
++          aria-label="Search views and issues"
++          placeholder="Search views and issues"
++          value={query}
++          onChange={(event) => setQuery(event.target.value)}
++        />
++        {problem && <p role="alert">{problem}</p>}
++        <h2>Views</h2>
++        <ul>
++          {views.map((view) => (
++            <li key={view.id}>
++              <button type="button" onClick={() => pick(`#/board?view=${view.id}`)}>
++                {view.name}
++              </button>
++            </li>
++          ))}
++        </ul>
++        <h2>Issues</h2>
++        <ul>
++          {issues.map((issue) => (
++            <li key={issue.id}>
++              <button type="button" onClick={() => pick(`#/issue/${issue.id}`)}>
++                <span className="palette-key">{issue.key}</span> {issue.title}
++              </button>
++            </li>
++          ))}
++        </ul>
++      </div>
++    </div>
++  );
++}
+diff --git a/apps/web/src/styles.css b/apps/web/src/styles.css
+index b43546e..f6ccca5 100644
+--- a/apps/web/src/styles.css
++++ b/apps/web/src/styles.css
+@@ -723,3 +723,64 @@ button:disabled {
+     align-items: flex-start;
+   }
+ }
++
++.palette-backdrop {
++  position: fixed;
++  inset: 0;
++  z-index: 20;
++  display: flex;
++  justify-content: center;
++  align-items: flex-start;
++  padding: 12vh 16px 16px;
++  background: rgb(27 31 39 / 40%);
++}
++
++.palette {
++  width: min(560px, 100%);
++  max-height: 70vh;
++  overflow-y: auto;
++  padding: 12px;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: var(--radius-card);
++}
++
++.palette input {
++  width: 100%;
++  padding: 8px 10px;
++  font: inherit;
++  border: 1px solid var(--line);
++  border-radius: var(--radius-small);
++}
++
++.palette h2 {
++  margin: 12px 4px 4px;
++  font-size: 12px;
++  color: var(--muted);
++}
++
++.palette ul {
++  margin: 0;
++  padding: 0;
++  list-style: none;
++}
++
++.palette li button {
++  width: 100%;
++  padding: 6px 8px;
++  text-align: left;
++  font: inherit;
++  color: var(--ink);
++  background: none;
++  border: 0;
++  border-radius: var(--radius-small);
++}
++
++.palette li button:hover,
++.palette li button:focus-visible {
++  background: var(--accent-soft);
++}
++
++.palette-key {
++  color: var(--muted);
++}
 diff --git a/services/api/src/app.ts b/services/api/src/app.ts
 index 896bf1a..c306247 100644
 --- a/services/api/src/app.ts
@@ -89,3 +280,11 @@ index 0000000..7f2e32b
 +      .run(row.id, row.member_id, row.name, row.filter, row.created_at);
 +    return context.json(viewFromRow(row), 201);
 +  });
+diff --git a/tsconfig.tsbuildinfo b/tsconfig.tsbuildinfo
+new file mode 100644
+index 0000000..a95d931
+--- /dev/null
++++ b/tsconfig.tsbuildinfo
+@@ -0,0 +1 @@
++{"root":["./apps/web/src/app.tsx","./apps/web/src/api.ts","./apps/web/src/hooks.ts","./apps/web/src/labels.ts","./apps/web/src/main.tsx","./apps/web/src/routes.ts","./apps/web/src/schema.ts","./apps/web/src/session.ts","./apps/web/src/pages/board.tsx","./apps/web/src/pages/issuepage.tsx","./apps/web/src/pages/settings.tsx","./apps/web/src/pages/signin.tsx","./apps/web/src/parts/avatar.tsx","./apps/web/src/parts/icons.tsx","./apps/web/src/parts/palette.tsx","./factory/board.ts","./factory/check-pr-body.ts","./factory/cli.ts","./factory/config.ts","./factory/executors.ts","./factory/git.ts","./factory/judge.ts","./factory/pr-body.ts","./factory/recordings.ts","./factory/risk.ts","./factory/run.ts","./factory/schema.ts","./factory/verify.ts","./factory/workcopy.ts","./factory/tests/board.test.ts","./factory/tests/fixture.ts","./factory/tests/judge.test.ts","./factory/tests/pr-body.test.ts","./factory/tests/recordings.test.ts","./factory/tests/replay.test.ts","./factory/tests/risk.test.ts","./factory/tests/run.test.ts","./factory/tests/schema.test.ts","./assignment/check.test.ts","./assignment/check.ts","./assignment/sample/make.ts","./services/api/src/app.ts","./services/api/src/auth.ts","./services/api/src/db.ts","./services/api/src/env.ts","./services/api/src/filter.ts","./services/api/src/github-slugger.d.ts","./services/api/src/issues.ts","./services/api/src/logger.ts","./services/api/src/outbox.ts","./services/api/src/routes.ts","./services/api/src/seed.ts","./services/api/src/server.ts","./services/api/src/slug.ts","./services/api/src/validate.ts","./services/api/src/cycles/velocity.ts","./services/api/src/routes/cycles.ts","./services/api/src/routes/issues.ts","./services/api/src/routes/search.ts","./services/api/src/routes/views.ts","./services/api/src/routes/webhooks.ts","./services/api/src/routes/workspaces.ts","./services/api/src/secrets/index.ts","./services/api/src/webhooks/canonical.ts","./services/sync-worker/src/backoff.ts","./services/sync-worker/src/deliver.ts","./services/sync-worker/src/main.ts","./services/sync-worker/src/outbox.ts","./services/sync-worker/src/worker.ts","./services/api/tests/api.test.ts","./services/api/tests/helpers.ts","./services/sync-worker/tests/worker.test.ts","./packages/filter/src/index.ts","./packages/schema/src/index.ts","./scripts/check.ts","./scripts/doctor.ts","./scripts/holdout-proof.ts","./scripts/holdout.ts","./scripts/lessons.ts","./scripts/measures.ts","./scripts/nightly.ts","./scripts/no-fakes.ts","./scripts/parity.ts","./scripts/plain-english.ts","./scripts/readable.ts","./scripts/save-session.ts","./scripts/structure.ts","./scripts/syllabus.ts","./scripts/test-checkpoints.ts","./scripts/text-audit.ts","./scripts/tree-copy.ts","./scripts/verify.ts","./scripts/checks/10-lint.ts","./scripts/checks/11-typecheck.ts","./scripts/checks/20-tests.ts","./scripts/checks/25-factory.ts","./scripts/checks/30-readable.ts","./scripts/checks/31-plain-english.ts","./scripts/checks/32-lessons.ts","./scripts/checks/33-text-audit.ts","./scripts/checks/34-no-fakes.ts","./scripts/checks/35-syllabus.ts","./scripts/checks/36-coverage.ts","./scripts/checks/37-measures.ts","./scripts/checks/38-holdout-proof.ts","./scripts/checks/40-checkpoints.ts","./scripts/checks/45-cargo.ts","./scripts/checks/46-parity.ts","./scripts/checks/50-e2e.ts","./scripts/parity/cases.ts","./scripts/parity/engine.ts","./scripts/parity/random.ts","./scripts/parity/truth.ts","./config/claude-code.ts","./tests/repo.test.ts","./tests/docs/holdout-proof.test.ts","./tests/docs/lessons.test.ts","./tests/docs/measures-coverage.test.ts","./tests/docs/no-fakes.test.ts","./tests/docs/syllabus.test.ts","./tests/docs/text-audit.test.ts"],"version":"5.9.3"}
+\ No newline at end of file

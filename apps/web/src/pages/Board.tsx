@@ -1,17 +1,24 @@
 // The board: every issue in the workspace, in one column per state.
-import { fetchIssues, fetchMembers } from "../api";
+// Canceled work folds into a narrow rail at the end, the way Linear hides it.
+import { type ReactNode, useState } from "react";
+import { fetchIssues, fetchMembers, fetchViewer } from "../api";
 import { useLoad } from "../hooks";
 import { priorityRank, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
-import { PriorityIcon, StateIcon } from "../parts/Icons";
+import { LineIcon, PriorityIcon, StateIcon } from "../parts/Icons";
 import { issueHref } from "../routes";
 import type { Issue, IssueState, Member } from "../schema";
 
-type BoardData = { issues: Issue[]; members: Member[] };
+type BoardData = { issues: Issue[]; members: Member[]; viewerId: string };
+type Scope = "all" | "mine";
 
 async function loadBoard(): Promise<BoardData> {
-  const [issues, members] = await Promise.all([fetchIssues(), fetchMembers()]);
-  return { issues, members };
+  const [issues, members, viewer] = await Promise.all([
+    fetchIssues(),
+    fetchMembers(),
+    fetchViewer(),
+  ]);
+  return { issues, members, viewerId: viewer.member.id };
 }
 
 function byPriorityThenKey(left: Issue, right: Issue): number {
@@ -20,8 +27,13 @@ function byPriorityThenKey(left: Issue, right: Issue): number {
   return left.key.localeCompare(right.key, "en", { numeric: true });
 }
 
+function issueCount(total: number): string {
+  return total === 1 ? "1 issue" : `${total} issues`;
+}
+
 export function Board() {
   const { state } = useLoad(loadBoard, "board");
+  const [scope, setScope] = useState<Scope>("all");
   if (state.status === "loading") return <p className="status">Loading the board…</p>;
   if (state.status === "failed") {
     return (
@@ -30,16 +42,36 @@ export function Board() {
       </p>
     );
   }
-  const { issues, members } = state.data;
+  const { members, viewerId } = state.data;
+  const mine = state.data.issues.filter((issue) => issue.assigneeId === viewerId);
+  const issues = scope === "mine" ? mine : state.data.issues;
   const names = new Map(members.map((member) => [member.id, member.name]));
-  const count = issues.length === 1 ? "1 issue" : `${issues.length} issues`;
+  const done = issues.filter((issue) => issue.state === "done").length;
   return (
     <>
       <header className="page-header">
         <h1>Board</h1>
         <p className="count" data-testid="issue-count">
-          {count}
+          {issueCount(issues.length)}
         </p>
+        <p className="progress" title={`${done} of ${issues.length} done`}>
+          <span className="progress-track" aria-hidden="true">
+            <span
+              className="progress-fill"
+              style={{ width: `${issues.length ? (done / issues.length) * 100 : 0}%` }}
+            />
+          </span>
+          {done} done
+        </p>
+        <fieldset className="scope">
+          <legend className="visually-hidden">Show</legend>
+          <ScopeButton current={scope} value="all" onPick={setScope}>
+            All issues
+          </ScopeButton>
+          <ScopeButton current={scope} value="mine" onPick={setScope}>
+            Assigned to me <span className="scope-count">{mine.length}</span>
+          </ScopeButton>
+        </fieldset>
       </header>
       <div className="columns">
         {STATES.map((column) => (
@@ -56,6 +88,21 @@ export function Board() {
   );
 }
 
+type ScopeProps = {
+  current: Scope;
+  value: Scope;
+  onPick: (scope: Scope) => void;
+  children: ReactNode;
+};
+
+function ScopeButton({ current, value, onPick, children }: ScopeProps) {
+  return (
+    <button type="button" aria-pressed={current === value} onClick={() => onPick(value)}>
+      {children}
+    </button>
+  );
+}
+
 type ColumnProps = {
   state: IssueState;
   label: string;
@@ -64,26 +111,46 @@ type ColumnProps = {
 };
 
 function Column({ state, label, issues, names }: ColumnProps) {
+  const folds = state === "canceled";
+  const [open, setOpen] = useState(!folds);
   const headingId = `column-${state}`;
   const sorted = [...issues].sort(byPriorityThenKey);
+  const heading = (
+    <>
+      <StateIcon state={state} />
+      <span className="column-label">{label}</span>
+      <span className="column-count">{issues.length}</span>
+    </>
+  );
   return (
-    <section className="column" aria-labelledby={headingId}>
+    <section
+      className={open ? "column" : "column folded"}
+      aria-labelledby={headingId}
+      data-state={state}
+    >
       <h2 id={headingId} className="column-head">
-        <StateIcon state={state} />
-        <span>{label}</span>
-        <span className="column-count">{issues.length}</span>
+        {folds ? (
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {heading}
+            <LineIcon name="chevron" />
+          </button>
+        ) : (
+          heading
+        )}
       </h2>
-      {sorted.length === 0 ? (
-        <p className="column-empty">Nothing here.</p>
-      ) : (
-        <ul className="cards">
-          {sorted.map((issue) => (
-            <li key={issue.id}>
-              <IssueCard issue={issue} assignee={names.get(issue.assigneeId ?? "") ?? null} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="column-body" hidden={!open}>
+        {sorted.length === 0 ? (
+          <p className="column-empty">No issues</p>
+        ) : (
+          <ul className="cards">
+            {sorted.map((issue) => (
+              <li key={issue.id}>
+                <IssueCard issue={issue} assignee={names.get(issue.assigneeId ?? "") ?? null} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -97,14 +164,16 @@ function IssueCard({ issue, assignee }: { issue: Issue; assignee: string | null 
       </span>
       <span className="card-title">{issue.title}</span>
       <span className="card-meta">
-        <PriorityIcon priority={issue.priority} />
+        <span className="chip chip-icon">
+          <PriorityIcon priority={issue.priority} />
+        </span>
         {issue.estimate !== null && (
-          <span className="estimate" title="Estimate in points">
+          <span className="chip estimate" title="Estimate in points">
             {issue.estimate} pt
           </span>
         )}
         {issue.labels.map((label) => (
-          <span key={label} className="label">
+          <span key={label} className="label" data-label={label}>
             {label}
           </span>
         ))}

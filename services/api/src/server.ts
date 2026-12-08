@@ -19,6 +19,6 @@ if (existsSync(WEB_DIST)) {
   server.get("/*", serveStatic({ path: join(WEB_DIST, "index.html") }));
 }
 
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 8820);
 Bun.serve({ port, fetch: server.fetch });
 console.log(`iLinear api on http://localhost:${port}`);

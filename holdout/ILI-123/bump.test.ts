@@ -46,23 +46,51 @@ test(
   SLOW,
 );
 
-// AC-3: the bump can land before or after the filter and canonical ports. A command that is
-// not ported yet has no Rust output to keep the same, so for it this test checks only that the
-// engine reports it as missing; the lockfile and cargo test parts above still run in full.
-for (const command of ["filter", "canonical"]) {
-  test(
-    `AC-3: parity holds for ${command} when the engine has it`,
-    () => {
-      const supported = supportedCommands();
-      if (!supported.includes(command)) {
-        expect(supported).not.toContain(command);
-        return;
-      }
+// AC-3: every output stays the same. These answers were captured from the engine at
+// checkpoint/00-start; only the list of known commands may grow as commands are ported.
+function engine(args: string[], stdin: string) {
+  const binary = pathIn("crates/ilinear-engine/target/release/ilinear-engine");
+  const run = Bun.spawnSync([binary, ...args], {
+    stdin: Buffer.from(stdin),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return { code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+}
+
+test(
+  "AC-3: the engine's own answers are byte for byte the same",
+  () => {
+    const known = supportedCommands();
+    const names = known.length > 0 ? known.join(", ") : "none yet";
+    expect(engine(["commands"], "")).toEqual({
+      code: 0,
+      stdout: `${JSON.stringify({ commands: known })}\n`,
+      stderr: "",
+    });
+    expect(engine(["nope"], "{")).toEqual({
+      code: 2,
+      stdout: "",
+      stderr: `unknown command \`nope\`. Known commands: ${names}\n`,
+    });
+    expect(engine([], "")).toEqual({
+      code: 2,
+      stdout: "",
+      stderr: `usage: ilinear-engine <command>. Known commands: ${names}\n`,
+    });
+    // serde_json writes the parse error, so its wording must not move with the bump.
+    for (const command of known) {
+      expect(engine([command], "{"), `${command} on broken JSON`).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: "bad input: stdin is not JSON: EOF while parsing an object at line 1 column 1\n",
+      });
+      // 1,000 seeded queries give the same answer in TypeScript and Rust.
       const harness = ["bun", HARNESS, command, "--count", "1000", "--seed", "20261212"];
       const run = output([...harness, "--root", ROOT]);
       const line = run.text.match(/^PARITY \w+ \d+\/\d+$/m)?.[0] ?? "no PARITY line";
       expect(line, run.text.replace(line, "").trim()).toBe(`PARITY ${command} 1000/1000`);
-    },
-    SLOW,
-  );
-}
+    }
+  },
+  SLOW,
+);

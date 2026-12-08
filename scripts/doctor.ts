@@ -39,6 +39,16 @@ async function canLoad(names: string[]): Promise<boolean> {
 const gitVersion = versionOf(["git", "--version"]);
 const cargoVersion = versionOf(["cargo", "--version"]);
 
+// A shallow or cloud clone often arrives without tags. The walk, the grade-tree step and
+// several tests read the checkpoint tags, so they fail for no clear reason without them.
+function checkpointTags(): number {
+  const listed = Bun.spawnSync(["git", "tag", "--list", "checkpoint/*"], { stdout: "pipe" });
+  if (listed.exitCode !== 0) return 0;
+  return listed.stdout.toString().split("\n").filter(Boolean).length;
+}
+const tagCount = gitVersion === null ? 0 : checkpointTags();
+
+const CRATE = "crates/ilinear-engine/Cargo.toml";
 const required: Line[] = [
   {
     ok: newer(Bun.version, "1.4.0"),
@@ -51,6 +61,11 @@ const required: Line[] = [
     fix: "install git from git-scm.com",
   },
   {
+    ok: tagCount > 0,
+    says: `${tagCount} checkpoint tags`,
+    fix: "fetch them: git fetch --tags --force origin",
+  },
+  {
     ok: await canLoad(["hono", "zod"]),
     says: "packages installed",
     fix: "run bun install in this folder",
@@ -60,14 +75,11 @@ const required: Line[] = [
     says: `platform ${process.platform}`,
     fix: "on Windows, work inside WSL2; hooks and paths assume a Unix shell",
   },
-];
-
-// Rust is only for the port tickets. Without it those holdouts say so and the rest still works.
-const optional: Line[] = [
+  // bun run check builds and tests the Rust engine, so Rust is required.
   {
     ok: cargoVersion !== null,
     says: `Rust cargo ${cargoVersion ?? "not found"}`,
-    fix: "install Rust from rustup.rs for the port tickets",
+    fix: `install Rust from rustup.rs, then: cargo fetch --manifest-path ${CRATE}`,
   },
 ];
 
@@ -93,16 +105,11 @@ for (const line of required) {
   if (line.ok) console.log(`  ok    ${line.says}`);
   else console.log(`  FAIL  ${line.says}\n        Try next: ${line.fix}`);
 }
-for (const line of optional) {
-  if (line.ok) console.log(`  ok    ${line.says}`);
-  else console.log(`  --    ${line.says}  (${line.fix})`);
-}
 
-// A key in the environment wins over your plan for every headless run. Warn, never fail:
-// some people come with a key on purpose.
-if (process.env.ANTHROPIC_API_KEY && !process.argv.includes("--ci")) {
-  console.log("  warn  ANTHROPIC_API_KEY is set. Headless runs will bill this key, not your plan.");
-  console.log("        Unset it to use your plan.");
+// Any Claude Code login works: a plan or an API key. This line only says which one headless
+// runs will use on this machine.
+if (process.env.ANTHROPIC_API_KEY) {
+  console.log("  info  ANTHROPIC_API_KEY is set: headless runs will use this key.");
 }
 
 const passing = required.filter((line) => line.ok).length;

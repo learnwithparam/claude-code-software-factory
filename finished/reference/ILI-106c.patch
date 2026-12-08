@@ -1,0 +1,69 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..03d3e21 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -9,6 +9,7 @@ import { issueRoutes } from "./routes/issues";
+ import { searchRoutes } from "./routes/search";
+ import { webhookRoutes } from "./routes/webhooks";
+ import { workspaceRoutes } from "./routes/workspaces";
++import { tokenRoutes } from "./routes/tokens";
+ 
+ export type { AppOptions } from "./env";
+ 
+@@ -33,6 +34,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
+     .route("/api/search", searchRoutes)
++    .route("/api", tokenRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+ 
+diff --git a/services/api/src/routes/tokens.ts b/services/api/src/routes/tokens.ts
+new file mode 100644
+index 0000000..5c4d1bd
+--- /dev/null
++++ b/services/api/src/routes/tokens.ts
+@@ -0,0 +1,9 @@
++// Token rotation for the signed-in member.
++import { Hono } from "hono";
++import type { AppEnv } from "../env";
++import { rotateToken } from "../tokens";
++
++export const tokenRoutes = new Hono<AppEnv>().post("/tokens/rotate", (context) => {
++  const token = rotateToken(context.get("db"), context.get("member").id);
++  return context.json({ token });
++});
+diff --git a/services/api/src/tokens.ts b/services/api/src/tokens.ts
+new file mode 100644
+index 0000000..1480c27
+--- /dev/null
++++ b/services/api/src/tokens.ts
+@@ -0,0 +1,12 @@
++// API tokens: rotation replaces every token a member has with one new token.
++import type { Database } from "bun:sqlite";
++
++// Old tokens stop working at once.
++export function rotateToken(db: Database, memberId: string): string {
++  const token = `ilin_${crypto.randomUUID().replaceAll("-", "")}`;
++  db.transaction(() => {
++    db.query("DELETE FROM tokens WHERE member_id = ?").run(memberId);
++    db.query("INSERT INTO tokens (token, member_id) VALUES (?, ?)").run(token, memberId);
++  })();
++  return token;
++}
+diff --git a/services/api/tests/tokens.test.ts b/services/api/tests/tokens.test.ts
+new file mode 100644
+index 0000000..77e6f19
+--- /dev/null
++++ b/services/api/tests/tokens.test.ts
+@@ -0,0 +1,10 @@
++// Token rotation: the old token stops working and the new one signs in as the same member.
++import { expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++test("after rotation the old token gets 401", async () => {
++  const { app } = freshApp();
++  const rotated = await call(app, "bob", "POST", "/api/tokens/rotate");
++  expect(rotated.status).toBe(200);
++  expect((await call(app, "bob", "GET", "/api/me")).status).toBe(401);
++});

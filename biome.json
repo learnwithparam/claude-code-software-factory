@@ -10,7 +10,9 @@
       "!.worktrees",
       "!apps/web/dist",
       "!fixtures/lint",
-      "!**/*.md"
+      "!**/*.md",
+      "!scripts/learner-clarity.mjs",
+      "!scripts/plain-english.mjs"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

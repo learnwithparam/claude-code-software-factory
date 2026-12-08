@@ -9,10 +9,15 @@ import { git, headSha, runCommand } from "./git";
 import { checkRecording, hashListed, readInit, readManifest } from "./recordings";
 import type { Stage } from "./schema";
 
+// The verify stage saves the change as this file in the run folder, for the reviewer.
+export const CHANGE_DIFF = "change.diff";
+
 export type StageRequest = {
   stage: Stage;
   round: number;
   ticketId: string;
+  // The type from the ticket's backlog file: the same one verify picks its gates by.
+  changeType: string;
   runDir: string;
   workDir: string;
   configRoot: string;
@@ -79,6 +84,18 @@ export function savePatch(request: StageRequest, before: string): void {
   writeFileSync(file, patch);
 }
 
+// What each claude -p child gets on top of this process's env. The guard reads these names.
+export function stageEnv(request: StageRequest): Record<string, string> {
+  return {
+    // biome-ignore-start lint/style/useNamingConvention: the factory's hooks read these names.
+    FACTORY_STAGE: request.stage.id,
+    FACTORY_RUN_DIR: request.runDir,
+    FACTORY_TICKET: request.ticketId,
+    SDLC_CHANGE_TYPE: request.changeType,
+    // biome-ignore-end lint/style/useNamingConvention: the hook variables end here.
+  };
+}
+
 export const liveExecutor: StageExecutor = async (request) => {
   const before = headSha(request.workDir);
   mkdirSync(dirname(request.transcriptFile), { recursive: true });
@@ -87,14 +104,7 @@ export const liveExecutor: StageExecutor = async (request) => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    env: {
-      ...process.env,
-      // biome-ignore-start lint/style/useNamingConvention: the factory's hooks read these names.
-      FACTORY_STAGE: request.stage.id,
-      FACTORY_RUN_DIR: request.runDir,
-      FACTORY_TICKET: request.ticketId,
-      // biome-ignore-end lint/style/useNamingConvention: the hook variables end here.
-    },
+    env: { ...process.env, ...stageEnv(request) },
   });
   const transcript = await new Response(claude.stdout).text();
   await claude.exited;
@@ -108,9 +118,15 @@ export const liveExecutor: StageExecutor = async (request) => {
   return { sessionId: init.sessionId };
 };
 
+// A stage that changed no code has no patch. A patch the manifest lists but that is gone is an
+// error: skipping it would let the replay carry on without the change it recorded.
 function applyRecordedPatch(recordingsDir: string, file: string, workDir: string): string | null {
-  if (!existsSync(join(recordingsDir, file))) return null;
-  const listed = hashListed(recordingsDir, file, readManifest(recordingsDir));
+  const manifest = readManifest(recordingsDir);
+  if (!existsSync(join(recordingsDir, file))) {
+    const wasListed = manifest.some((entry) => entry.file === file);
+    return wasListed ? `${file} is listed in the manifest but missing` : null;
+  }
+  const listed = hashListed(recordingsDir, file, manifest);
   if (listed) return listed;
   const applied = runCommand(
     ["git", "apply", "--whitespace=nowarn", join(recordingsDir, file)],

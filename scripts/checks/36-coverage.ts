@@ -2,8 +2,10 @@
 // - Each row names a lesson from the Maven agenda and at least one check file or script.
 // - A row marked built must name files that exist. A planned row waits for its module.
 // - Every module check in checks/NN-*.ts is named in some row, so no check proves nothing.
+// - The Goals table names each goal's exact rule or test (scripts/goals.ts).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { goalProblems, parseGoals } from "../goals";
 import { ROOT } from "../structure";
 import { LESSON_NAMES } from "../syllabus";
 
@@ -62,10 +64,15 @@ export function coverageProblems(text: string, root = ROOT): string[] {
 
 if (import.meta.main) {
   const text = readFileSync(join(ROOT, "docs", "coverage.md"), "utf8");
-  const problems = coverageProblems(text);
+  const problems = [...coverageProblems(text), ...(await goalProblems(text))];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   const rows = parseRows(text);
   const built = rows.filter((row) => row.status === "built").length;
   console.log(`coverage: ${rows.length} promises, ${built} built and checked, the rest planned.`);
+  const goals = parseGoals(text);
+  const open = goals.filter((goal) => goal.status === "planned").length;
+  console.log(
+    `goals: ${goals.length - open} of ${goals.length} proved by name, ${open} still open.`,
+  );
 }

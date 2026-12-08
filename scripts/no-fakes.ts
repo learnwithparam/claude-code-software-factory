@@ -13,6 +13,8 @@ type Rule = { pattern: RegExp; says: string };
 const SKIPPED_TESTS: Rule[] = [
   // Covers test.skip(, it.only.each(, describe.todo( and the same on any other name.
   { pattern: /\.(?:skip|only|todo)\b[(.]/, says: "a skipped, focused or todo test" },
+  // test.if(false), test.skipIf(x) and test.failing( turn a test off or turn a failure green.
+  { pattern: /\.(?:if|skipIf|todoIf|failing)\(/, says: "a test that runs only sometimes" },
   { pattern: /#\[ignore\]/, says: "a Rust ignore attribute: run the test or delete it" },
 ];
 
@@ -34,14 +36,33 @@ export function rulesFor(path: string): Rule[] {
   return rules;
 }
 
+const EARLY_RETURN = "a hidden test that returns before its first expect passes without testing";
+
+// Under holdout/, a bare return inside a test before its first expect lets it pass untested.
+function earlyReturns(path: string, lines: string[]): Problem[] {
+  if (!/(^|\/)holdout\//.test(path)) return [];
+  const problems: Problem[] = [];
+  let open = false;
+  for (const [index, line] of lines.entries()) {
+    if (/\btest\(/.test(line)) open = true;
+    if (open && /\bexpect\(/.test(line)) open = false;
+    if (open && /\breturn\s*;?\s*$/.test(line)) {
+      problems.push({ file: path, line: index + 1, message: EARLY_RETURN });
+    }
+  }
+  return problems;
+}
+
 export function fakesIn(path: string, text: string): Problem[] {
   const rules = rulesFor(path);
+  const lines = text.split("\n");
   const problems: Problem[] = [];
-  for (const [index, line] of text.split("\n").entries()) {
+  for (const [index, line] of lines.entries()) {
     const broken = rules.filter((rule) => rule.pattern.test(line));
     for (const rule of broken) problems.push({ file: path, line: index + 1, message: rule.says });
   }
-  return problems;
+  if (rules.length > 0) problems.push(...earlyReturns(path, lines));
+  return problems.sort((first, second) => first.line - second.line);
 }
 
 function trackedFiles(): string[] {
@@ -53,6 +74,11 @@ function trackedFiles(): string[] {
 if (import.meta.main) {
   const files = trackedFiles().filter((file) => rulesFor(file).length > 0);
   const readable = files.filter((file) => existsSync(join(ROOT, file)));
+  // Scanning nothing would pass by default, so it fails.
+  if (readable.length === 0) {
+    console.error("no-fakes: scanned 0 test files. Run it from the repo root.");
+    process.exit(1);
+  }
   const problems = readable.flatMap((file) => {
     return fakesIn(file, readFileSync(join(ROOT, file), "utf8"));
   });

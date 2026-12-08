@@ -5,15 +5,20 @@ description: "Stop the agent from reading hidden tests, and log every block."
 
 # Hooks that block the risky move
 
-## The problem
+## 1. Hook & Goal
 
-A rule in CLAUDE.md is advice. Claude read the hidden tests anyway.
+**The problem:** A rule in CLAUDE.md is advice. Claude read the hidden tests anyway.
 
-## What you build
+**Your goal:** A hook blocks every risky call and logs it.
 
-- **A hook,** which is code that runs before each tool call.
+### What we measured
 
-## How it works
+The hook blocked 12 of 12 risky calls. <!-- run: m05.json#measures/hooks.blocked #measures/hooks.total -->
+The demo run took TBD-dry-run.
+
+See [the run](../runs/m05-2026.json) and `docs/runs/m05.json`.
+
+## 2. Picture & Mental Model
 
 ```mermaid
 sequenceDiagram
@@ -23,38 +28,30 @@ sequenceDiagram
     H-->>C: exit 2, blocked
 ```
 
-## Build it
+| Piece | What it shows | Why you check it |
+| --- | --- | --- |
+| Hook | The call it blocked | Proof the block ran |
+
+## 3. Hands-On Steps
+
+### Step 1: Ask Claude for the hook
 
 ```bash
 git checkout checkpoint/05-boundaries
 ```
 
-Ask Claude to add the hook.
-
 ```prompt
 Write the PreToolUse hook in .claude/hooks/pre-tool.ts and implement the block.
 ```
 
-## Prove it
+**Expect:** `exit 2` when Claude reads a hidden test.
 
-Run `bun run verify 05`. Break it on purpose: remove the hook and run it again.
+**Fix if stuck:** Ask Claude to add the hook to settings.
 
-### Stuck points
+## 5. Self-Check
 
-| What you see | Why | What to do |
-| --- | --- | --- |
-| The hook never runs | Settings do not name it | Ask Claude to add it to settings |
+**Question:** Why is a rule in CLAUDE.md not enough?
 
-## What to watch for
+**Answer:** A rule is advice. A hook runs on every call.
 
-- **A string guard is not a sandbox.** Our hold is the verify script.
-
-## Results
-
-The hook blocked 12 of 12 risky calls. The demo run took TBD-dry-run.
-
-See [the run](../runs/m05-2026.json) and `docs/runs/m05.json`.
-
-## Where to go next
-
-- Read the Claude Code docs on hooks.
+**Next:** [Gates](./07-gates.md)

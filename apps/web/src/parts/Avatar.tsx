@@ -7,7 +7,7 @@ type AvatarProps = { name: string | null; decorative?: boolean };
 export function Avatar({ name, decorative = false }: AvatarProps) {
   if (decorative) {
     return (
-      <span className="avatar" aria-hidden="true">
+      <span className={name ? "avatar" : "avatar empty"} aria-hidden="true">
         {name ? initials(name) : ""}
       </span>
     );

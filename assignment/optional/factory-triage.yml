@@ -1,4 +1,4 @@
-# Optional: triage an issue on GitHub when someone adds the factory:triage label.
+# Optional: triage an issue when someone adds factory:triage, and run the factory on factory:ready.
 #
 # This file lives outside .github/ on purpose. Nothing here runs until you copy it to
 # .github/workflows/factory-triage.yml in your own repo. The course repo never runs a model in CI.
@@ -29,3 +29,26 @@ jobs:
             Reply on the issue with the change type, the area, and one question if anything is unclear.
             Do not change any code.
           claude_args: --max-turns 8 --model haiku
+
+  # A person reads the triage reply, then adds the factory:ready label. Only then does the
+  # factory run. It stops at plan-approval and saves its run folder for that person to read.
+  build:
+    if: github.event.label.name == 'factory:ready'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun add -g @anthropic-ai/claude-code
+      - name: Run the factory on the ticket named in the issue title
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          ticket=$(printf '%s' "$TITLE" | grep -oE '^[A-Z]+-[0-9]+[a-z]?')
+          bin/factory run "$ticket" --offline
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-run
+          path: .ai-sdlc/runs/

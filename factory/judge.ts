@@ -6,7 +6,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { ALIAS } from "../config/claude-code";
-import { runCommand } from "./git";
 
 const reasonText = z.string().min(1);
 
@@ -47,8 +46,38 @@ export function judgeArguments(spec: string, shown: string): string[] {
   ];
 }
 
+// The part of a git diff that touches the web app. The judge reads only this and the spec.
+export function webDiff(diff: string): string {
+  const files = diff.split(/^(?=diff --git )/m);
+  return files.filter((part) => part.startsWith("diff --git a/apps/web/")).join("");
+}
+
+// The pr-body section a human reads. The score is advice: no gate, check or test reads it.
+export function judgeSection(saved: string): string {
+  const read = readVerdict(saved);
+  const lines = ["## UI judge (advisory)", ""];
+  if (!read.ok) return [...lines, `The judge gave no verdict: ${read.why}.`, ""].join("\n");
+  lines.push(`Score ${read.verdict.score}/10. A small model read the spec and the apps/web diff.`);
+  lines.push("No gate reads this score.", "");
+  for (const reason of read.verdict.reasons) lines.push(`- ${reason}`);
+  return [...lines, ""].join("\n");
+}
+
 // Reads what Claude Code prints with --output-format json.
 // Its structured_output field holds the verdict.
+// stdout only: Claude Code prints warnings to stderr, and one stray line there would make the
+// saved result unreadable.
+export function askJudge(spec: string, shown: string, cwd: string): string {
+  const finished = Bun.spawnSync(judgeArguments(spec, shown), {
+    cwd,
+    stdout: "pipe",
+    stderr: "ignore",
+    stdin: "ignore",
+    env: process.env,
+  });
+  return finished.stdout.toString();
+}
+
 export function readVerdict(
   text: string,
 ): { ok: true; verdict: Verdict } | { ok: false; why: string } {
@@ -83,9 +112,10 @@ if (import.meta.main) {
     console.error("Give a spec file and a page file, or --replay <saved output>.");
     process.exit(2);
   }
-  const ran = runCommand(
-    judgeArguments(readFileSync(specFile, "utf8"), readFileSync(shownFile, "utf8")),
+  const output = askJudge(
+    readFileSync(specFile, "utf8"),
+    readFileSync(shownFile, "utf8"),
     process.cwd(),
   );
-  process.exit(show(ran.output));
+  process.exit(show(output));
 }

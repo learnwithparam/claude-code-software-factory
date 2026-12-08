@@ -1,7 +1,8 @@
 // The verify stage is never a model. It runs the real verify script that gates.json names for the
 // ticket's change type, reads its one SDLC_GATES line, and saves evidence.json: GREEN or RED, the
 // gate that failed, the commit it ran on, and the files that commit changed.
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { changedFiles, gitText, headSha, runCommand } from "./git";
 import { type Gates, gateSetFor } from "./schema";
 
@@ -34,11 +35,16 @@ export function readGateLine(output: string): {
   return { status, failed: match?.[3] ?? "", line: line.trim() };
 }
 
+// The verify stage saves every gate's output here, next to evidence.json.
+export const VERIFY_LOG = "verify.log";
+
 export type VerifyRequest = {
   workDir: string;
   ticket: { id: string; type: string };
   gates: Gates;
   base: string;
+  // Where the full gate output goes, so a RED says why and not only which gate.
+  logFile?: string;
 };
 
 export function runVerify(request: VerifyRequest): Evidence {
@@ -52,6 +58,10 @@ export function runVerify(request: VerifyRequest): Evidence {
       FACTORY_TYPE: request.ticket.type,
     },
   );
+  if (request.logFile) {
+    mkdirSync(dirname(request.logFile), { recursive: true });
+    writeFileSync(request.logFile, ran.output);
+  }
   const gateLine = readGateLine(ran.output);
   const status = ran.code === 0 ? gateLine.status : "RED";
   const failed = status === "RED" && !gateLine.failed ? `exit ${ran.code}` : gateLine.failed;

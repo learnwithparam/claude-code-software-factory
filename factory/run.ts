@@ -8,8 +8,9 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { type Factory, isMissing, loadFactory, RUNS } from "./config";
-import { roundFile, type StageExecutor, type StageRequest } from "./executors";
+import { CHANGE_DIFF, roundFile, type StageExecutor, type StageRequest } from "./executors";
 import { git, headSha, runCommand, upToDate } from "./git";
+import { judgeSection, webDiff } from "./judge";
 import { composeBody, prBodyProblems } from "./pr-body";
 import {
   type HumanGate,
@@ -19,7 +20,7 @@ import {
   type RunState,
   type Stage,
 } from "./schema";
-import { type Evidence, runVerify } from "./verify";
+import { type Evidence, runVerify, VERIFY_LOG } from "./verify";
 
 export type RunOptions = {
   id: string;
@@ -32,7 +33,12 @@ export type RunOptions = {
   approve?: HumanGate[];
   openPr?: boolean;
   fresh?: boolean;
+  // Stop once this stage is done, as bin/factory triage does. A later run picks up from there.
+  stopAfter?: string;
   log?: (line: string) => void;
+  // The advisory UI judge: gets the spec and the web diff, gives back the saved judge output.
+  // Live runs call claude -p; a replay reads the recorded judge.json. Unset means no judge.
+  judge?: (spec: string, shown: string) => string | null;
 };
 
 export type RunEnd = { line: string; state: RunState | null; code: number };
@@ -191,6 +197,7 @@ function stageRequest(run: Run, stage: Stage, round: number): StageRequest {
     stage,
     round,
     ticketId: run.options.id,
+    changeType: run.factory.ticket.type,
     runDir: run.runDir,
     workDir: run.options.workDir,
     configRoot: run.options.configRoot,
@@ -241,6 +248,7 @@ function verifyNow(run: Run): Evidence | string {
     ticket: run.factory.ticket,
     gates,
     base: run.options.base,
+    logFile: join(run.runDir, VERIFY_LOG),
   });
 }
 
@@ -249,6 +257,7 @@ function runVerifyStage(run: Run, stage: Stage, round: number): Step {
   if (typeof evidence === "string") return parkHere(stage, evidence, "Which gates should run?");
   writeJson(join(run.runDir, stage.output), evidence);
   keepRoundCopy(run, stage, round);
+  copyFileSync(join(run.runDir, VERIFY_LOG), join(run.runDir, `round${round}`, VERIFY_LOG));
   run.log(`  ${evidence.line || `verify ${evidence.status}`}`);
   return { outcome: evidence.status === "GREEN" ? "done" : "red" };
 }
@@ -276,6 +285,21 @@ function openDraftPr(run: Run, bodyFile: string): string | null {
   return null;
 }
 
+// When the change touches apps/web, the judge scores it and the body gets its advice.
+// It writes judge.json and never changes the run's outcome.
+function judgeUi(run: Run): string {
+  const diffFile = join(run.runDir, CHANGE_DIFF);
+  const specFile = join(run.runDir, "spec.md");
+  if (!run.options.judge || !existsSync(diffFile) || !existsSync(specFile)) return "";
+  const shown = webDiff(readFileSync(diffFile, "utf8"));
+  if (shown === "") return "";
+  const saved = run.options.judge(readFileSync(specFile, "utf8"), shown);
+  if (saved === null) return "";
+  writeFileSync(join(run.runDir, "judge.json"), saved);
+  run.log("  ui judge: advice written to judge.json");
+  return `\n${judgeSection(saved)}`;
+}
+
 function runPrStage(run: Run, stage: Stage): Step {
   const evidence = readEvidence(run);
   if (!evidence)
@@ -292,7 +316,7 @@ function runPrStage(run: Run, stage: Stage): Step {
     governance: run.factory.governance,
   });
   const bodyFile = join(run.runDir, stage.output);
-  writeFileSync(bodyFile, body);
+  writeFileSync(bodyFile, body + judgeUi(run));
   const check = { acs: ticket.acs, evidence, governance: run.factory.governance };
   const problems = prBodyProblems(body, check);
   if (problems.length > 0) {
@@ -303,11 +327,25 @@ function runPrStage(run: Run, stage: Stage): Step {
   return { outcome: "done" };
 }
 
+// The stage right after plan approval writes the code. With requireFreshBase it never starts
+// on a base that moved since the branch was made.
+// A stale base means a rebase now, not a conflict later.
+function staleBaseAtBuild(run: Run, stage: Stage): Step | null {
+  const stages = run.factory.workflow.stages;
+  const before = stages[stages.findIndex((each) => each.id === stage.id) - 1];
+  if (before?.gate !== "plan-approval" || !run.factory.governance.requireFreshBase) return null;
+  if (upToDate(run.options.workDir, run.options.base)) return null;
+  const failure = `base is stale: ${run.options.base} moved, run git pull --rebase`;
+  return parkHere(stage, failure, "Rebase onto the new base, then resume?");
+}
+
 async function runOneStage(
   run: Run,
   stage: Stage,
   round: number,
 ): Promise<Step & { sessionId?: string | null }> {
+  const stale = staleBaseAtBuild(run, stage);
+  if (stale) return stale;
   if (stage.kind === "verify") return runVerifyStage(run, stage, round);
   if (stage.kind === "pr") return runPrStage(run, stage);
   return runAgentStage(run, stage, round);
@@ -424,6 +462,14 @@ async function drive(run: Run): Promise<RunEnd> {
     if (typeof result !== "string") return result;
     current = result;
     run.state.resumeAt = current;
+    if (stage.id === run.options.stopAfter) {
+      saveState(run);
+      return {
+        line: `factory: ${run.options.id} stopped after ${stage.id}`,
+        state: run.state,
+        code: 0,
+      };
+    }
   }
   const park = {
     failure: `${MOST_STEPS} steps without an end`,
@@ -437,6 +483,17 @@ function resumable(state: RunState): boolean {
   return ["queued", "running", "needs_human"].includes(state.state);
 }
 
+// A blocker is done once its run reached a draft PR or was approved to merge.
+const BLOCKER_DONE = ["draft_pr", "approved"];
+
+function openBlocker(options: RunOptions, blockedBy: string[]): string | null {
+  const isOpen = (id: string) => {
+    const state = readState(runDirOf(options.runsRoot, id));
+    return !state || !BLOCKER_DONE.includes(state.state);
+  };
+  return blockedBy.find(isOpen) ?? null;
+}
+
 export async function runTicket(options: RunOptions): Promise<RunEnd> {
   const log = options.log ?? ((line: string) => console.log(line));
   const loaded = loadFactory(options.configRoot, options.id);
@@ -444,6 +501,9 @@ export async function runTicket(options: RunOptions): Promise<RunEnd> {
     return { line: `stopped at ${loaded.stage}: ${loaded.why}`, state: null, code: 1 };
   }
   if (!loaded.ok) return { line: `stopped at blueprint: ${loaded.why}`, state: null, code: 1 };
+  const blocker = openBlocker(options, loaded.value.ticket.blockedBy);
+  if (blocker)
+    return { line: `refused: ${options.id} is blocked by ${blocker}`, state: null, code: 1 };
   const runDir = runDirOf(options.runsRoot, options.id);
   const existing = options.fresh ? null : readState(runDir);
   if (existing && !resumable(existing)) {
@@ -496,6 +556,11 @@ function refreshBase(run: Run): RunEnd | null {
     };
     return parkRun(run, run.state.stage, park);
   }
+  return verifyAgain(run, "after the rebase");
+}
+
+// The gates run again on the head the approval will name. evidence.json then speaks for that head.
+function verifyAgain(run: Run, when: string): RunEnd | null {
   const verify = run.factory.workflow.stages.find((stage) => stage.kind === "verify");
   const evidence = verifyNow(run);
   if (typeof evidence === "string" || !verify) {
@@ -506,9 +571,9 @@ function refreshBase(run: Run): RunEnd | null {
     });
   }
   writeJson(join(run.runDir, verify.output), evidence);
-  run.log(`  ${evidence.line || `verify ${evidence.status}`} after the rebase`);
+  run.log(`  ${evidence.line || `verify ${evidence.status}`} ${when}`);
   if (evidence.status === "GREEN") return null;
-  const failure = `verify RED after the rebase: gate ${evidence.failed} failed`;
+  const failure = `verify RED ${when}: gate ${evidence.failed} failed`;
   return parkRun(run, verify.id, {
     failure,
     question: "What broke when the base moved?",
@@ -520,6 +585,11 @@ function pinMergeApproval(run: Run): RunEnd {
   const parked = refreshBase(run);
   if (parked) return parked;
   const head = headSha(run.options.workDir);
+  // A human may have rebased by hand since the last verify. Never pin a head the gates never saw.
+  if (readEvidence(run)?.head !== head) {
+    const red = verifyAgain(run, "on the new head");
+    if (red) return red;
+  }
   run.state.approvals = run.state.approvals.filter(
     (approval) => approval.gate !== "merge-approval",
   );
@@ -532,6 +602,25 @@ function pinMergeApproval(run: Run): RunEnd {
     state: run.state,
     code: 0,
   };
+}
+
+// The last word before a merge: the merge approval must name the commit the branch is at now.
+// Any commit after the approval, a rebase included, makes it stale until it is approved again.
+export function checkMerge(options: RunOptions): RunEnd {
+  const runDir = runDirOf(options.runsRoot, options.id);
+  const state = readState(runDir);
+  const approval = state?.approvals.find((given) => given.gate === "merge-approval");
+  const head = headSha(options.workDir);
+  if (!approval?.head) {
+    return { line: `refused: ${options.id} has no merge approval`, state, code: 1 };
+  }
+  if (approval.head !== head) {
+    const approved = approval.head.slice(0, 12);
+    const now = head.slice(0, 12);
+    const line = `stale: rebase and re-verify (approved at ${approved}, branch is at ${now})`;
+    return { line, state, code: 1 };
+  }
+  return { line: `factory: ${options.id} may merge at ${head.slice(0, 12)}`, state, code: 0 };
 }
 
 // steer: leave a hint that the next stage of a parked run reads when it resumes.

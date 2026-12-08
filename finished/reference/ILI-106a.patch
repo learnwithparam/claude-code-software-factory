@@ -1,0 +1,78 @@
+diff --git a/services/api/src/roles.ts b/services/api/src/roles.ts
+new file mode 100644
+index 0000000..59db939
+--- /dev/null
++++ b/services/api/src/roles.ts
+@@ -0,0 +1,15 @@
++// Roles decide what a member may do. Owners and admins manage people; guests only read and comment.
++import type { Member } from "@ilinear/schema";
++import { createMiddleware } from "hono/factory";
++import type { AppEnv } from "./env";
++
++type Role = Member["role"];
++
++export function requireRole(...roles: Role[]) {
++  return createMiddleware<AppEnv>(async (context, next) => {
++    if (!roles.includes(context.get("member").role)) {
++      return context.json({ error: "your role cannot do this" }, 403);
++    }
++    await next();
++  });
++}
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..d57948c 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -13,6 +13,7 @@ import {
+   updateIssue,
+ } from "../issues";
+ import { enqueueEvent } from "../outbox";
++import { requireRole } from "../roles";
+ import { branchName } from "../slug";
+ import { jsonBody, queryOf } from "../validate";
+ 
+@@ -51,6 +52,9 @@ function parseFilter(text: string | undefined) {
+   }
+ }
+ 
++// Guests can read and comment, but not create or change issues.
++const canChangeIssues = requireRole("owner", "admin", "member");
++
+ export const issueRoutes = new Hono<AppEnv>()
+   .get("/", queryOf(ListQuery), (context) => {
+     const parsed = parseFilter(context.req.valid("query").filter);
+@@ -59,7 +63,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const filter = parsed.filter;
+     return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+   })
+-  .post("/", jsonBody(NewIssue), (context) => {
++  .post("/", canChangeIssues, jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+     const now = context.get("now")();
+@@ -78,7 +82,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const comments = listComments(db, issue.id);
+     return context.json({ ...issue, branchName: branchName(issue.key, issue.title), comments });
+   })
+-  .patch("/:id", jsonBody(IssuePatch), (context) => {
++  .patch("/:id", canChangeIssues, jsonBody(IssuePatch), (context) => {
+     const db = context.get("db");
+     const member = context.get("member");
+     const now = context.get("now")();
+diff --git a/services/api/tests/roles.test.ts b/services/api/tests/roles.test.ts
+new file mode 100644
+index 0000000..909a43a
+--- /dev/null
++++ b/services/api/tests/roles.test.ts
+@@ -0,0 +1,11 @@
++// Roles: a guest reads issues but cannot change them.
++import { expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++test("a guest can read but not change an issue", async () => {
++  const { app } = freshApp();
++  expect((await call(app, "gina", "GET", "/api/issues/ACME-2")).status).toBe(200);
++  const patch = { version: 1, state: "done" };
++  const result = await call(app, "gina", "PATCH", "/api/issues/ACME-2", patch);
++  expect(result).toEqual({ status: 403, body: { error: "your role cannot do this" } });
++});

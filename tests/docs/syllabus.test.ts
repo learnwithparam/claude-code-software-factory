@@ -24,7 +24,15 @@ describe("syllabus", () => {
   });
 
   test("homework tickets get the Homework module", () => {
-    expect(keysIn("Homework")).toEqual(["ili-121", "ili-122", "ili-123", "ili-124", "ili-126"]);
+    expect(keysIn("Homework")).toEqual([
+      "ili-121",
+      "ili-122",
+      "ili-123",
+      "ili-124",
+      "ili-126",
+      "ili-127",
+      "ili-128",
+    ]);
   });
 
   test("the fallback ticket sits under the capstone, with its note", () => {

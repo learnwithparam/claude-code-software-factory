@@ -51,8 +51,8 @@ describe("tickets live only in backlog/", () => {
     /^ILI-\d+[a-z]?\.md$/.test(file),
   );
 
-  test("all 19 workshop tickets are there", () => {
-    expect(tickets.filter((file) => /^ILI-\d+\.md$/.test(file)).length).toBe(19);
+  test("all 21 workshop tickets are there", () => {
+    expect(tickets.filter((file) => /^ILI-\d+\.md$/.test(file)).length).toBe(21);
   });
 
   for (const file of tickets) {
@@ -65,4 +65,20 @@ describe("tickets live only in backlog/", () => {
       expect(text).toMatch(/\n- AC-1: /);
     });
   }
+});
+
+test("the optional label workflow waits for factory:ready", () => {
+  const optional = readFileSync(join(ROOT, "assignment/optional/factory-triage.yml"), "utf8");
+  expect(optional).toContain("github.event.label.name == 'factory:ready'");
+  expect(optional).toContain("bin/factory run");
+  expect(existsSync(join(ROOT, ".github/workflows/factory-triage.yml"))).toBe(false);
+});
+
+// A builder that runs git stash -u to test a clean tree must not take the live run folder with it.
+test("a factory run folder is ignored by git, and the committed ILI-105 spec is not", () => {
+  const ignored = (path: string) =>
+    Bun.spawnSync(["git", "check-ignore", "-q", path], { cwd: ROOT }).exitCode === 0;
+  expect(ignored(".ai-sdlc/runs/ILI-115/state.json")).toBe(true);
+  expect(ignored(".ai-sdlc/runs/audit.jsonl")).toBe(true);
+  expect(ignored(".ai-sdlc/runs/ILI-105/spec.md")).toBe(false);
 });

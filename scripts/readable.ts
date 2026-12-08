@@ -23,6 +23,10 @@ const SKIPPED_FOLDERS = new Set([
   "target",
 ]);
 
+// Copies of teach's learner-page checker. teach checks they match its files byte for byte,
+// so they keep teach's style and are not read here.
+const VENDORED = new Set(["scripts/learner-clarity.mjs", "scripts/plain-english.mjs"]);
+
 // Short names a beginner already knows. Everything else is a whole word.
 const ALLOWED_SHORT_NAMES = new Set(["i", "j", "id", "ok", "db", "fs", "os", "io", "ui"]);
 
@@ -159,7 +163,9 @@ function codeFiles(folder: string, found: string[] = []): string[] {
     if (SKIPPED_FOLDERS.has(entry)) continue;
     const path = join(folder, entry);
     if (statSync(path).isDirectory()) codeFiles(path, found);
-    else if (CODE_EXTENSIONS.has(extname(path))) found.push(path);
+    else if (CODE_EXTENSIONS.has(extname(path)) && !VENDORED.has(relative(ROOT, path))) {
+      found.push(path);
+    }
   }
   return found;
 }

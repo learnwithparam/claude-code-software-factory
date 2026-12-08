@@ -10,3 +10,10 @@ crates/*/target/
 .worktrees/
 assignment/result.json
 apps/web/dist/
+.claude/worktrees/
+# Run folders stay out of git, so a git stash -u in a build cannot take them away.
+.ai-sdlc/runs/*
+!.ai-sdlc/runs/ILI-105/
+*.tsbuildinfo
+.ai-sdlc/replays/
+.tsbuild/

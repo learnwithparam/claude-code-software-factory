@@ -2,6 +2,7 @@
 // and the page the address points at.
 import { useEffect } from "react";
 import { fetchViewer, type Viewer } from "./api";
+import { SidebarTop, SignOutButton } from "./frame/Sidebar";
 import { goTo, useLoad, useRoute } from "./hooks";
 import { Board } from "./pages/Board";
 import { IssuePage } from "./pages/IssuePage";
@@ -37,26 +38,14 @@ function Shell({ route, token }: { route: Match; token: string }) {
         Skip to content
       </a>
       <aside className="sidebar">
-        <div className="workspace-mark">
-          <span className="workspace-badge" aria-hidden="true">
-            {viewer?.workspace?.name.slice(0, 1) ?? "·"}
-          </span>
-          <span className="workspace-name">{viewer?.workspace?.name ?? "iLinear"}</span>
-        </div>
-        <nav aria-label="Pages">
-          <a href="#/board" aria-current={route.name === "board" ? "page" : undefined}>
-            Board
-          </a>
-          <a href="#/settings" aria-current={route.name === "settings" ? "page" : undefined}>
-            Settings
-          </a>
-        </nav>
+        <SidebarTop viewer={viewer} route={route} />
         <div className="who">
           <Avatar name={viewer?.member.name ?? null} decorative />
-          <span className="who-name">{viewer?.member.name ?? ""}</span>
-          <button type="button" className="quiet" onClick={signOut}>
-            Sign out
-          </button>
+          <span className="who-text">
+            <span className="who-name">{viewer?.member.name ?? ""}</span>
+            <span className="who-role">{viewer?.member.role ?? ""}</span>
+          </span>
+          <SignOutButton onSignOut={signOut} />
         </div>
       </aside>
       <main id="main" className="page" tabIndex={-1}>

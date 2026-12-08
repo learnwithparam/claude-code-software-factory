@@ -1,0 +1,34 @@
+diff --git a/services/api/src/routes/webhooks.ts b/services/api/src/routes/webhooks.ts
+index 8ece010..7578975 100644
+--- a/services/api/src/routes/webhooks.ts
++++ b/services/api/src/routes/webhooks.ts
+@@ -5,7 +5,28 @@ import { z } from "zod";
+ import type { AppEnv } from "../env";
+ import { jsonBody } from "../validate";
+ 
+-const NewWebhook = z.object({ url: z.url({ protocol: /^https?$/ }) });
++// Hosts inside our own network: the worker must never send a request to one of them.
++const INSIDE_HOSTS = [
++  /^localhost$/i,
++  /^127\./,
++  /^10\./,
++  /^172\.(1[6-9]|2\d|3[01])\./,
++  /^192\.168\./,
++  /^169\.254\./,
++  /^0\.0\.0\.0$/,
++  /^\[(::1?|fe80:.*|f[cd].*)\]$/i,
++];
++
++export function isInsideAddress(url: string): boolean {
++  const host = new URL(url).hostname;
++  return INSIDE_HOSTS.some((pattern) => pattern.test(host));
++}
++
++const NewWebhook = z.object({
++  url: z
++    .url({ protocol: /^https?$/ })
++    .refine((url) => !isInsideAddress(url), "url points inside our own network"),
++});
+ 
+ type WebhookRow = { id: string; workspace_id: string; url: string };
+ 

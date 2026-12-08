@@ -1,0 +1,166 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..37b7964 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -6,6 +6,7 @@ import type { AppEnv, AppOptions } from "./env";
+ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
+ import { issueRoutes } from "./routes/issues";
++import { roleRoutes } from "./routes/roles";
+ import { searchRoutes } from "./routes/search";
+ import { webhookRoutes } from "./routes/webhooks";
+ import { workspaceRoutes } from "./routes/workspaces";
+@@ -30,6 +31,7 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .get("/api/health", (context) => context.json({ ok: true }))
+     .use("/api/*", requireMember)
+     .route("/api", workspaceRoutes)
++    .route("/api", roleRoutes)
+     .route("/api/issues", issueRoutes)
+     .route("/api/cycles", cycleRoutes)
+     .route("/api/search", searchRoutes)
+diff --git a/services/api/src/db.ts b/services/api/src/db.ts
+index 3f264b0..c4c4af4 100644
+--- a/services/api/src/db.ts
++++ b/services/api/src/db.ts
+@@ -74,6 +74,15 @@ CREATE TABLE IF NOT EXISTS notifications (
+   read_at TEXT,
+   created_at TEXT NOT NULL
+ );
++CREATE TABLE IF NOT EXISTS audit_log (
++  id TEXT PRIMARY KEY,
++  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
++  actor_id TEXT NOT NULL REFERENCES members(id),
++  member_id TEXT NOT NULL REFERENCES members(id),
++  from_role TEXT NOT NULL,
++  to_role TEXT NOT NULL,
++  at TEXT NOT NULL
++);
+ CREATE INDEX IF NOT EXISTS issues_by_workspace ON issues(workspace_id, number);
+ CREATE INDEX IF NOT EXISTS outbox_due ON outbox(status, next_attempt_at);
+ `;
+diff --git a/services/api/src/roles.ts b/services/api/src/roles.ts
+index 59db939..a5bc13a 100644
+--- a/services/api/src/roles.ts
++++ b/services/api/src/roles.ts
+@@ -1,4 +1,5 @@
+ // Roles decide what a member may do. Owners and admins manage people; guests only read and comment.
++import type { Database } from "bun:sqlite";
+ import type { Member } from "@ilinear/schema";
+ import { createMiddleware } from "hono/factory";
+ import type { AppEnv } from "./env";
+@@ -13,3 +14,62 @@ export function requireRole(...roles: Role[]) {
+     await next();
+   });
+ }
++
++export type AuditEntry = {
++  id: string;
++  actorId: string;
++  memberId: string;
++  from: Role;
++  to: Role;
++  at: string;
++};
++
++type Change = { actor: Member; target: Member; to: Role; now: Date };
++
++// Changes a role and writes the audit entry in the same transaction.
++export function changeRole(db: Database, change: Change): AuditEntry {
++  const { actor, target, to, now } = change;
++  const entry: AuditEntry = {
++    id: `audit-${crypto.randomUUID()}`,
++    actorId: actor.id,
++    memberId: target.id,
++    from: target.role,
++    to,
++    at: now.toISOString(),
++  };
++  db.transaction(() => {
++    db.query("UPDATE members SET role = ? WHERE id = ?").run(to, target.id);
++    db.query(
++      `INSERT INTO audit_log (id, workspace_id, actor_id, member_id, from_role, to_role, at)
++       VALUES (?, ?, ?, ?, ?, ?, ?)`,
++    ).run(entry.id, actor.workspaceId, actor.id, target.id, entry.from, to, entry.at);
++  })();
++  return entry;
++}
++
++export function auditFor(db: Database, workspaceId: string): AuditEntry[] {
++  return db
++    .query(
++      `SELECT id, actor_id AS actorId, member_id AS memberId, from_role AS "from",
++        to_role AS "to", at
++       FROM audit_log WHERE workspace_id = ? ORDER BY at DESC, rowid DESC`,
++    )
++    .all(workspaceId) as AuditEntry[];
++}
++
++function ownerCount(db: Database, workspaceId: string): number {
++  const row = db
++    .query("SELECT COUNT(*) AS total FROM members WHERE workspace_id = ? AND role = 'owner'")
++    .get(workspaceId) as { total: number };
++  return row.total;
++}
++
++// Why a role change is refused, or null when it is allowed.
++export function roleChangeProblem(db: Database, change: Change): string | null {
++  const { actor, target, to } = change;
++  const touchesOwner = to === "owner" || target.role === "owner";
++  if (touchesOwner && actor.role !== "owner") return "only an owner can add or remove an owner";
++  const lastOwner = target.role === "owner" && ownerCount(db, target.workspaceId) === 1;
++  if (lastOwner && to !== "owner") return "a workspace needs at least one owner";
++  return null;
++}
+diff --git a/services/api/src/routes/roles.ts b/services/api/src/routes/roles.ts
+new file mode 100644
+index 0000000..9f6ab39
+--- /dev/null
++++ b/services/api/src/routes/roles.ts
+@@ -0,0 +1,33 @@
++// Role changes and the audit log of those changes.
++import { Role } from "@ilinear/schema";
++import { Hono } from "hono";
++import { z } from "zod";
++import { memberFromRow } from "../auth";
++import type { AppEnv } from "../env";
++import { auditFor, changeRole, requireRole, roleChangeProblem } from "../roles";
++import { jsonBody } from "../validate";
++
++const RoleChange = z.object({ role: Role });
++
++const managesPeople = requireRole("owner", "admin");
++
++type MemberRow = Parameters<typeof memberFromRow>[0];
++
++export const roleRoutes = new Hono<AppEnv>()
++  .patch("/members/:id", managesPeople, jsonBody(RoleChange), (context) => {
++    const db = context.get("db");
++    const actor = context.get("member");
++    const row = db
++      .query("SELECT * FROM members WHERE id = ? AND workspace_id = ?")
++      .get(context.req.param("id"), actor.workspaceId) as MemberRow | null;
++    if (!row) return context.json({ error: "member not found" }, 404);
++    const target = memberFromRow(row);
++    const change = { actor, target, to: context.req.valid("json").role, now: context.get("now")() };
++    const problem = roleChangeProblem(db, change);
++    if (problem) return context.json({ error: problem }, 403);
++    changeRole(db, change);
++    return context.json({ ...target, role: change.to });
++  })
++  .get("/audit", managesPeople, (context) => {
++    return context.json(auditFor(context.get("db"), context.get("member").workspaceId));
++  });
+diff --git a/services/api/tests/roles.test.ts b/services/api/tests/roles.test.ts
+index 909a43a..07eb9f9 100644
+--- a/services/api/tests/roles.test.ts
++++ b/services/api/tests/roles.test.ts
+@@ -9,3 +9,9 @@ test("a guest can read but not change an issue", async () => {
+   const result = await call(app, "gina", "PATCH", "/api/issues/ACME-2", patch);
+   expect(result).toEqual({ status: 403, body: { error: "your role cannot do this" } });
+ });
++
++test("the last owner cannot step down", async () => {
++  const { app } = freshApp();
++  const result = await call(app, "alice", "PATCH", "/api/members/alice", { role: "member" });
++  expect(result.body.error).toBe("a workspace needs at least one owner");
++});
