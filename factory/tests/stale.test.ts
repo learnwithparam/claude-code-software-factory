@@ -80,10 +80,9 @@ beforeAll(async () => {
   for (const file of ["gates.json", "governance.json"]) {
     cpSync(join(ROOT, ".ai-sdlc", file), join(repo, ".ai-sdlc", file));
   }
-  // The 00 tree does not ignore run folders or what tsc -b writes yet.
-  const ignore = readFileSync(join(repo, ".gitignore"), "utf8");
-  writeFileSync(join(repo, ".gitignore"), `${ignore}.ai-sdlc/runs/\n*.tsbuildinfo\n.tsbuild/\n`);
   must("init", "-q", "-b", "main");
+  // The fast tests export older checkpoints, as they do in a learner's clone.
+  must("fetch", "-q", "--no-tags", ROOT, "refs/tags/checkpoint/*:refs/tags/checkpoint/*");
   must("config", "user.email", "factory@example.com");
   must("config", "user.name", "factory");
   must("add", "-A");
