@@ -5,7 +5,8 @@
 //    when that tag exists, else HEAD), and link every node_modules folder into it;
 // 2. run bun scripts/holdout.ts <ID> --root <temp>: it must FAIL on an AC- test, not a crash;
 //    A ticket with blocked_by in its backlog file gets its parents' patches applied first, so it
-//    is graded on the tree it really starts from.
+//    is graded on the tree it really starts from. A ticket with base: in its backlog file starts
+//    from that ref instead, such as a checkpoint tag that holds work recorded in a lesson.
 // 3. git apply the patch there, run the holdout again: it must PASS.
 // A ticket with a holdout folder but no patch is a miss, and so is a patch with no holdout.
 // Prints PROOF <ID> fails-before=yes|no passes-after=yes|no per ticket, then a summary.
@@ -35,7 +36,21 @@ export function parentsOf(id: string): string[] {
   return [...new Set(parents.flatMap((parent) => [...parentsOf(parent), parent]))];
 }
 
-export type Proof = { id: string; failsBefore: boolean; passesAfter: boolean; note: string };
+// The ref a ticket starts from when it is not checkpoint/00-start, from base: in its backlog file.
+export function baseOf(id: string): string | null {
+  const file = join(BACKLOG, `${id}.md`);
+  if (!existsSync(file)) return null;
+  const found = /^base:\s*(\S+)\s*$/m.exec(readFileSync(file, "utf8"));
+  return found ? found[1] : null;
+}
+
+export type Proof = {
+  id: string;
+  base: string;
+  failsBefore: boolean;
+  passesAfter: boolean;
+  note: string;
+};
 
 function run(command: string[], cwd: string) {
   const result = Bun.spawnSync(command, { cwd, stdout: "pipe", stderr: "pipe" });
@@ -85,9 +100,10 @@ const holdoutRun = (id: string, tree: string) => {
   return { ok: spawned.exitCode === 0, output };
 };
 
-export function proveTicket(id: string, base: string, scratch: string): Proof {
+export function proveTicket(id: string, defaultRef: string, scratch: string): Proof {
+  const base = baseOf(id) ?? defaultRef;
   baseRef = base;
-  const proof: Proof = { id, failsBefore: false, passesAfter: false, note: "" };
+  const proof: Proof = { id, base, failsBefore: false, passesAfter: false, note: "" };
   if (!existsSync(join(HOLDOUTS, id))) return { ...proof, note: `no holdout/${id}/ folder` };
   const tree = exportTree(base, scratch, id);
   for (const parent of parentsOf(id)) {
@@ -111,7 +127,7 @@ export function proveTicket(id: string, base: string, scratch: string): Proof {
 const mark = (ok: boolean) => (ok ? "yes" : "no");
 
 export function proofLine(proof: Proof): string {
-  const line = `PROOF ${proof.id} fails-before=${mark(proof.failsBefore)}`;
+  const line = `PROOF ${proof.id} on ${proof.base} fails-before=${mark(proof.failsBefore)}`;
   const note = proof.note ? `  (${proof.note})` : "";
   return `${line} passes-after=${mark(proof.passesAfter)}${note}`;
 }
@@ -137,6 +153,6 @@ if (import.meta.main) {
   for (const proof of proofs) console.log(proofLine(proof));
   const good = proofs.filter((proof) => proof.failsBefore && proof.passesAfter);
   const misses = proofs.length - good.length;
-  console.log(`holdout-proof: ${good.length}/${proofs.length} tickets proven on ${parsed.base}`);
+  console.log(`holdout-proof: ${good.length}/${proofs.length} proven, default base ${parsed.base}`);
   if (proofs.length === 0 || misses > 0) process.exit(1);
 }

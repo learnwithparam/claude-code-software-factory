@@ -1,0 +1,65 @@
+diff --git a/services/api/src/routes/members.ts b/services/api/src/routes/members.ts
+index d7a95b1..3362ea1 100644
+--- a/services/api/src/routes/members.ts
++++ b/services/api/src/routes/members.ts
+@@ -7,6 +7,7 @@ import type { AppEnv } from "../env";
+ import { jsonBody } from "../validate";
+ 
+ type MemberRow = Parameters<typeof memberFromRow>[0];
++type AppDb = AppEnv["Variables"]["db"];
+ 
+ type AuditRow = {
+   id: string;
+@@ -17,6 +18,18 @@ type AuditRow = {
+   at: string;
+ };
+ 
++// Why a role change is refused, or null. Only an owner adds or removes an owner,
++// and a workspace always keeps one.
++function ownerProblem(db: AppDb, workspaceId: string, actorRole: string, from: string, to: string) {
++  const touchesOwner = from === "owner" || to === "owner";
++  if (touchesOwner && actorRole !== "owner") return "only an owner can add or remove an owner";
++  if (from !== "owner" || to === "owner") return null;
++  const owners = db
++    .query("SELECT COUNT(*) AS total FROM members WHERE workspace_id = ? AND role = 'owner'")
++    .get(workspaceId) as { total: number };
++  return owners.total <= 1 ? "a workspace needs at least one owner" : null;
++}
++
+ function auditFromRow(row: AuditRow) {
+   return {
+     id: row.id,
+@@ -40,6 +53,8 @@ export const memberRoutes = new Hono<AppEnv>()
+     if (actor.role !== "owner" && actor.role !== "admin") {
+       return context.json({ error: "only an owner or admin can change roles" }, 403);
+     }
++    const problem = ownerProblem(db, actor.workspaceId, actor.role, target.role, role);
++    if (problem) return context.json({ error: problem }, 403);
+     const changedAt = context.get("now")().toISOString();
+     const change = db.transaction(() => {
+       db.query("UPDATE members SET role = ? WHERE id = ?").run(role, target.id);
+@@ -61,6 +76,10 @@ export const memberRoutes = new Hono<AppEnv>()
+     return context.json(memberFromRow(updated));
+   })
+   .get("/audit", (context) => {
++    const reader = context.get("member").role;
++    if (reader !== "owner" && reader !== "admin") {
++      return context.json({ error: "only an owner or admin can read the audit log" }, 403);
++    }
+     const rows = context
+       .get("db")
+       .query("SELECT * FROM audit_log WHERE workspace_id = ? ORDER BY at DESC, rowid DESC")
+diff --git a/services/api/tests/roles-audit.test.ts b/services/api/tests/roles-audit.test.ts
+index 1ae444f..682545a 100644
+--- a/services/api/tests/roles-audit.test.ts
++++ b/services/api/tests/roles-audit.test.ts
+@@ -108,7 +108,8 @@ describe("changing a member's role", () => {
+ 
+   test("the audit log never shows another workspace's rows", async () => {
+     const { app } = appAt(FIRST);
+-    await call(app, "carol", "PATCH", "/api/members/carol", { role: "admin" });
++    // Carol is Globex's only owner, so she cannot step down (ILI-129). Re-confirming her role still writes a row.
++    await call(app, "carol", "PATCH", "/api/members/carol", { role: "owner" });
+     const audit = await call(app, "alice", "GET", "/api/audit");
+     expect(audit.body).toEqual([]);
+     const own = await call(app, "carol", "GET", "/api/audit");

@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "bba2a8be6e7dc24cc6a0e4ff32ce762ce28a5090"
+    "sha": "a7a102d7618284814c1538d360593139a80b48c0"
   },
   "tree": {
     "modules": [
@@ -514,6 +514,15 @@
                 "kind": "task",
                 "title": "ILI-128: An issue can point at a person or cycle from another workspace",
                 "body_md": "Read [the ticket](backlog/ILI-128.md). Its hidden test grades it: `bun run holdout ILI-128`.",
+                "proof": {
+                  "kind": "holdout"
+                }
+              },
+              {
+                "key": "ili-129",
+                "kind": "task",
+                "title": "ILI-129: An admin can take the owner's role away",
+                "body_md": "Read [the ticket](backlog/ILI-129.md). Its hidden test grades it: `bun run holdout ILI-129`.",
                 "proof": {
                   "kind": "holdout"
                 }

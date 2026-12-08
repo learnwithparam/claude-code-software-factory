@@ -103,3 +103,9 @@ test("a child ticket is graded on top of its parents' patches", async () => {
   expect(parentsOf("ILI-106c")).toEqual(["ILI-106a"]);
   expect(parentsOf("ILI-106a")).toEqual([]);
 });
+
+test("a ticket with base: starts from that ref, the rest from the default", async () => {
+  const { baseOf } = await import("../../scripts/holdout-proof");
+  expect(baseOf("ILI-129")).toBe("checkpoint/06-subagents");
+  expect(baseOf("ILI-127")).toBeNull();
+});

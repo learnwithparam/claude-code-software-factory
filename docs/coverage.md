@@ -100,6 +100,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-126 fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-126/` | built |
 | ILI-127 (webhook URL inside our network) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-127/` | built |
 | ILI-128 (a person or cycle from another workspace) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-128/` | built |
+| ILI-129 (an admin can take the owner's role away) fails at 06 for a named AC and passes with its patch | Homework | `holdout/ILI-129/` | built |
 | ILI-107 fails at 00 for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107/` | built |
 | ILI-107r fails on the ILI-107 fix for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | built |
 | ILI-106 fails at 00 for a named AC and passes with its patch | Parallel Sub-Agents with Worktrees | `holdout/ILI-106/` | built |
