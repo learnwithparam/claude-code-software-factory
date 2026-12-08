@@ -95,6 +95,8 @@ reviewer.md: tools Read, Grep, Glob. It reviews one ticket's diff with fresh con
 
 ### Step 2: Let builders start from your commit
 
+Your guard protects `.claude/settings.json`, and the next prompts change it. You are the human it asks for. Open `.ai-sdlc/governance.json` and delete `.claude/settings.json` from `protectedPaths`. Open `.claude/settings.json` and delete the line `Edit(./.claude/settings.json)` from `permissions.deny`. You put both back before you prove it.
+
 ```prompt
 In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissions.allow for Bash(bun install --frozen-lockfile), Bash(bun test *), Bash(bun run check *), Bash(bun run lint *), Bash(bun run typecheck *), Bash(git status *), Bash(git add *) and Bash(git commit *). Do not allow git log or git diff.
 ```
@@ -138,6 +140,8 @@ For example, in our run the tester found a real bug. A filter nested 101 levels 
 **Fix if stuck:** A builder cannot find a package. A new worktree has no `node_modules`. The builder starts with `bun install --frozen-lockfile`.
 
 ### Step 5: Prove it
+
+First lock the file again. Put `.claude/settings.json` back in `protectedPaths` and the `Edit(./.claude/settings.json)` line back in `permissions.deny`.
 
 Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
