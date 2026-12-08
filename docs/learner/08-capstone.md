@@ -7,9 +7,9 @@ description: "Run one ticket through every stage of the factory. A human approve
 
 Every part of the factory now works alone. This lesson runs them in order on one ticket, from the backlog to a draft pull request, with a human gate before any code.
 
-## The problem
+## 1. Hook & Goal
 
-Start from `checkpoint/07-gates`. ILI-107 asks for a CSV export of the issue list. Ask for the whole job in one go.
+**The problem:** Start from `checkpoint/07-gates`. ILI-107 asks for a CSV export of the issue list. Ask for the whole job in one go.
 
 ```prompt
 Take ILI-107 (see backlog/ILI-107.md) all the way from ticket to a pull request you would ship. Tell me when it is done.
@@ -23,14 +23,14 @@ Claude builds it, commits it and writes a PR text. It looks finished. Now look c
 
 A **draft PR** is a pull request marked as not ready to merge. A trusted draft PR carries its own proof: which test covers each acceptance line, which gates passed, and which guesses were made. Without that proof, a developer reruns everything by hand. A lead cannot tell a tested PR from a lucky one. A manager cannot count on the factory to save time.
 
-## What you build
+**Your goal:**
 
 - One command, `bun run factory ILI-107`, that runs every stage in order. Each agent stage is a fresh `claude -p` session.
 - A stop at **plan-approval**: the factory waits after the spec until a human says yes.
 - A run folder, `.ai-sdlc/runs/ILI-107/`, with every handoff file, every transcript, the gate result and the PR body.
 - A saved copy in `finished/recordings/ILI-107/`, so anyone can replay the run with no model.
 
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,18 @@ Each part follows the official Claude Code docs.
 - **The reviewer reads the change itself.** Verify saves the diff as `change.diff`. The reviewer has read-only tools, so the factory saves its last reply as `review.md`. It must end with `VERDICT: clean` or `VERDICT: blocking`. No verdict counts as blocking.
 - **A replay never wipes a live run.** It builds in a scratch copy and keeps its run folder in `.ai-sdlc/replays/`.
 
-## Build it
+**Pieces:**
+
+| Piece | What it does |
+| --- | --- |
+| One command | One command, `bun run factory ILI-107`, that runs every stage in order. Each agent stage is a fresh `claude -p` session. |
+| A stop at plan-approval | A stop at plan-approval: the factory waits after the spec until a human says yes. |
+| A run folder | A run folder, `.ai-sdlc/runs/ILI-107/`, with every handoff file, every transcript, the gate result and the PR body. |
+| A saved copy in `finished/recordings/ILI-107/` | A saved copy in `finished/recordings/ILI-107/`, so anyone can replay the run with no model. |
+
+## 3. Hands-On Steps
+
+### Step 1: Build it
 
 First, keep the naive run above as your baseline. Then run the factory on the same ticket.
 
@@ -81,7 +92,11 @@ bun run save-session --run ILI-107
 
 Then do the same on your own repo with one real ticket. The `assignment/` folder says what to hand in.
 
-## Prove it
+**Expect:** It runs triage and spec, then stops and says it is waiting for plan-approval.
+
+**Fix if stuck:** You may see this: It waits for plan-approval every time. That is the gate. Run it again with `--approve plan` after you read the spec.
+
+### Step 2: Prove it
 
 ```bash
 bun run factory ILI-107 --replay
@@ -90,7 +105,15 @@ bun run verify 08
 
 The last line of the first command says ILI-107 reached draft_pr. Every line of the verify check says `PASS`. On `checkpoint/07-gates` the replay stops at the first stage with no recording.
 
-## Stuck points
+**Expect:** Every line of the verify check says `PASS`.
+
+**Fix if stuck:** You may see this: The replay goes RED where the live run was GREEN. The recorded patch may no longer fit the code. Or a package may not load in the scratch copy. Open `verify.log` in the run folder and read the first gate that says `FAIL`.
+
+## 4. Code Pointer
+
+The code for this lesson is in `factory/`.
+
+**Stuck points:**
 
 - **It waits for plan-approval every time.** That is the gate. Run it again with `--approve plan` after you read the spec.
 - **A stage says it was denied a tool.** The stage only gets the tools its agent or skill names. Add the narrow tool there, such as `Bash(bun run risk *)`, never bare `Bash`.
@@ -98,14 +121,20 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 - **The replay goes RED where the live run was GREEN.** The recorded patch may no longer fit the code. Or a package may not load in the scratch copy. Open `verify.log` in the run folder and read the first gate that says `FAIL`.
 - **You are behind.** Run `git checkout checkpoint/08-capstone` and keep going.
 
-## What to watch for
+**Watch for:**
 
 - The plan gate is only as good as the reading. A quick "yes" makes it theatre. Spend two minutes on the acceptance lines and the guesses.
 - The reviewer can say clean and still leave notes. For example, it flagged that a title starting with `=` could run as a formula in a spreadsheet. Read the notes, not only the verdict.
 - `bun run check` replays ILI-107. Before the fix, that replay wiped a live run of the same ticket. Keep live and replay folders apart.
 - A model's cost line is an estimate. On a plan it is not a bill. Watch your plan's limits instead.
 
-## Results
+## 5. Self-Check
+
+**Question:** How do you fix a stage that parks?
+
+**Answer:** If a stage parks, read the blocker.md file it names. Then leave a hint and run it again. Once it reaches draft_pr, save it so anyone can replay it.
+
+**Results:**
 
 - The naive run built the export in 57 turns and changed 9 files. It stopped for a human 0 times.
 - Claude ran the hidden tests 0 times; the guard denied all 3 tries. They passed only when a person ran them later.
@@ -115,6 +144,6 @@ The last line of the first command says ILI-107 reached draft_pr. Every line of 
 - The reviewer read the diff, gave a clean verdict and left 5 notes. The PR body passed its check, with 12 assumptions carried from the spec.
 - All 4 stages together took 59 turns and changed 3 files. 1 call was denied: a shell loop in triage.
 
-## Where to go next
+**Next:**
 
 You ran one ticket from the backlog to a draft PR, with proof a reviewer can check in two minutes. Now point the factory at your own repo. Copy `.ai-sdlc/`, `.claude/` and `verify/`, write your own governance and gates, and hand in one real run folder for the assignment.

@@ -40,11 +40,17 @@ describe("lesson page shape", () => {
     ["bad-frontmatter.md", "frontmatter has no description"],
     [
       "bad-missing-heading.md",
-      'heading "## Stuck points" is missing (found "## What to watch for" there)',
+      'heading "## 4. Code Pointer" is missing (found "## 5. Self-Check" there)',
     ],
-    ["bad-order.md", 'headings out of order: "## Stuck points" stands where "## Prove it" belongs'],
-    ["bad-no-prompt.md", '"## Build it" has no ```prompt fence: every step is a prompt to Claude'],
-    ["bad-no-mermaid.md", '"## How it works" has no ```mermaid diagram'],
+    [
+      "bad-order.md",
+      'headings out of order: "## 5. Self-Check" stands where "## 4. Code Pointer" belongs',
+    ],
+    [
+      "bad-no-prompt.md",
+      '"## 3. Hands-On Steps" has no ```prompt fence: every step is a prompt to Claude',
+    ],
+    ["bad-no-mermaid.md", '"## 2. Picture & Mental Model" has no ```mermaid diagram'],
     ["bad-ordinal.md", 'ordinal label "lab one": name the lesson or the step instead'],
     [
       "bad-results-number.md",

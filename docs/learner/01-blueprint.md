@@ -7,9 +7,9 @@ description: "Put the factory in two files, so every stage hands a real file to 
 
 A factory is a line of stages. Each stage reads one file and writes the next one. This lesson writes that line down, so a program can run it and a person can check it.
 
-## The problem
+## 1. Hook & Goal
 
-Start Claude Code in the repo, at `checkpoint/00-start`, and give it the plain ask a team would give.
+**The problem:** Start Claude Code in the repo, at `checkpoint/00-start`, and give it the plain ask a team would give.
 
 ```prompt
 Triage and plan ILI-101
@@ -26,14 +26,14 @@ Nothing changed, and the run folder is not there. The plan lives only in the cha
 
 A **handoff file** is the file one stage writes for the next stage to read. Without handoff files, every stage starts from zero. That costs a developer a re-run, a lead a review with no record, and a manager a factory that cannot be audited.
 
-## What you build
+**Your goal:**
 
 Two files in `.ai-sdlc/`:
 
 - `workflows.json` lists the stages: triage, spec, build, verify, review, pr. For each stage it names the file it reads, the file it writes, and the human gate where a person signs off.
 - `governance.json` rates every path by risk. For example, a secret file is high. A web page is medium. A doc is low. It also lists the paths no agent may touch, and the imports no layer may make.
 
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,16 @@ Each arrow is a file. A red verify or a review that asks for changes goes back t
 
 `bun run factory <ID>` reads these files and walks the stages. When a piece is missing, it stops and names the stage. That message tells you where your factory ends today.
 
-## Build it
+**Pieces:**
+
+| Piece | What it does |
+| --- | --- |
+| `workflows.json` | lists the stages: triage, spec, build, verify, review, pr. For each stage it names the file it reads, the file it writes, and the human gate where a person signs off. |
+| `governance.json` | rates every path by risk. For example, a secret file is high. A web page is medium. A doc is low. It also lists the paths no agent may touch, and the imports no layer may make. |
+
+## 3. Hands-On Steps
+
+### Step 1: Build it
 
 Ask Claude to write the blueprint. Leaders on the call own `governance.json`: read the tiers out loud and change any you disagree with.
 
@@ -69,7 +78,11 @@ Then ask where the factory stops now.
 Run bun run factory ILI-101 and bun run risk services/api/src/secrets/index.ts. Tell me what each printed and why.
 ```
 
-## Prove it
+**Expect:** Claude finishes and the files named above exist.
+
+**Fix if stuck:** You may see this: Claude asks to run a command and stops. Say yes, or run the command yourself and paste the output back.
+
+### Step 2: Prove it
 
 ```bash
 bun run verify 01
@@ -81,25 +94,39 @@ Every line says `PASS`. The factory no longer stops at the blueprint. It stops a
 stopped at triage: no .claude/skills/triage/SKILL.md
 ```
 
-## Stuck points
+**Expect:** Every line says `PASS`.
+
+**Fix if stuck:** You may see this: The factory still stops at the blueprint. Run `bun run factory ILI-101` and fix the first file it names.
+
+## 4. Code Pointer
+
+The code for this lesson is in `factory/`.
+
+**Stuck points:**
 
 - **Claude asks to run a command and stops.** Say yes, or run the command yourself and paste the output back.
 - **The factory still stops at the blueprint.** Run `bun run factory ILI-101` and fix the first file it names.
 - **Risk prints `low` for a secret file.** The high tier has no path that matches. Ask Claude to add `services/api/src/secrets/**` to it.
 - **You are behind.** Run `git checkout checkpoint/01-blueprint` and keep going.
 
-## What to watch for
+**Watch for:**
 
 - A stage whose input is not the output of the stage before it. The factory rejects it, and it should.
 - A loop with no limit. A stuck build would run all night.
 - Governance that only an engineer can read. A lead should be able to read the tiers and say yes.
 - Two things called workflows. Claude Code has its own `.claude/workflows/` folder for scripts that start many sub-agents. Our `.ai-sdlc/workflows.json` is not that. It is a plain map of stages that our factory reads, so it works with any tool.
 
-## Results
+## 5. Self-Check
+
+**Question:** Why does the factory stop at triage in this lesson?
+
+**Answer:** The factory stops at triage because the triage skill does not exist yet. A later lesson builds it.
+
+**Results:**
 
 - The plain ask wrote 0 handoff files, in 10 turns. The plan stayed in the chat.
 - With the blueprint in place, the factory run moves past the blueprint and names triage as the next gap.
 
-## Where to go next
+**Next:**
 
 The factory now knows its stages. Next, Claude needs to know the project, without reading a long file every time. That is Project Memory with CLAUDE.md.

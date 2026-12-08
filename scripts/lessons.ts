@@ -1,11 +1,11 @@
 // bun scripts/lessons.ts [files...]: every lesson page has the same shape.
 // It checks each docs/learner/NN-*.md page except 00-setup.md:
 // - frontmatter with a title and a description
-// - the nine ## headings, in order, and no other ## heading
-// - at least one ```prompt fence under "## Build it" (the learner prompts, never types code)
-// - at least one ```mermaid block under "## How it works"
+// - the five ## headings, in order, and no other ## heading
+// - a ```prompt fence under "## 3. Hands-On Steps" (the learner never types code)
+// - at least one ```mermaid block under "## 2. Picture & Mental Model"
 // - no ordinal labels such as "lab one" or "step 3": lessons get reordered
-// - every number under "## Results" comes from a docs/runs/*.json file, or is TBD-dry-run.
+// - every number under **Results:** in part 5 is in a docs/runs/*.json file, or is TBD-dry-run.
 //   A number with no run file fails now. TBD-dry-run warns until the dry run day, then fails.
 // Exit 1 on any error. Warnings print but do not fail.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -13,15 +13,11 @@ import { join, relative, resolve } from "node:path";
 import { ROOT } from "./structure";
 
 export const HEADINGS = [
-  "## The problem",
-  "## What you build",
-  "## How it works",
-  "## Build it",
-  "## Prove it",
-  "## Stuck points",
-  "## What to watch for",
-  "## Results",
-  "## Where to go next",
+  "## 1. Hook & Goal",
+  "## 2. Picture & Mental Model",
+  "## 3. Hands-On Steps",
+  "## 4. Code Pointer",
+  "## 5. Self-Check",
 ];
 
 // The timed dry run fills every TBD-dry-run number. From this day on, one left over fails.
@@ -111,11 +107,13 @@ function headingProblems(markdown: string): string[] {
 
 function fenceProblems(markdown: string): string[] {
   const problems: string[] = [];
-  if (!opensFence(sectionOf(markdown, "## Build it"), "prompt")) {
-    problems.push('"## Build it" has no ```prompt fence: every step is a prompt to Claude');
+  if (!opensFence(sectionOf(markdown, "## 3. Hands-On Steps"), "prompt")) {
+    problems.push(
+      '"## 3. Hands-On Steps" has no ```prompt fence: every step is a prompt to Claude',
+    );
   }
-  if (!opensFence(sectionOf(markdown, "## How it works"), "mermaid")) {
-    problems.push('"## How it works" has no ```mermaid diagram');
+  if (!opensFence(sectionOf(markdown, "## 2. Picture & Mental Model"), "mermaid")) {
+    problems.push('"## 2. Picture & Mental Model" has no ```mermaid diagram');
   }
   return problems;
 }
@@ -132,7 +130,10 @@ const ORDINAL_LABELS = [
 
 // Ordinal labels go stale when lessons move. Name the lesson instead.
 export function ordinalProblems(markdown: string): string[] {
-  const readable = linesOf(markdown).filter((line) => !line.isFence);
+  // The five-part layout needs "### Step N:" headings, so those lines are not labels.
+  const readable = linesOf(markdown).filter(
+    (line) => !line.isFence && !/^### Step \d+:/.test(line.text),
+  );
   const shown = readable.filter((line) => line.fence === "" || line.fence === "prompt");
   const text = shown.map((line) => line.text).join("\n");
   const hits = ORDINAL_LABELS.flatMap((pattern) => text.match(pattern) ?? []);
@@ -169,7 +170,11 @@ function matchesRun(token: string, numbers: Set<number>): boolean {
 }
 
 export function resultProblems(markdown: string, numbers: Set<number>, today: string) {
-  const text = claimsIn(sectionOf(markdown, "## Results"));
+  const check = sectionOf(markdown, "## 5. Self-Check");
+  const start = check.findIndex((line) => line.text.trim() === "**Results:**");
+  const end = check.findIndex((line) => line.text.trim() === "**Next:**");
+  const results = end < 0 ? check.slice(start + 1) : check.slice(start + 1, end);
+  const text = claimsIn(start < 0 ? [] : results);
   const problems: Omit<Problem, "file">[] = [];
   const unmatched = (text.match(/\d[\d,]*(?:\.\d+)?%?/g) ?? []).filter(
     (token) => !matchesRun(token, numbers),

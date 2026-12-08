@@ -7,9 +7,9 @@ description: "Split one long memory file into short files, so Claude loads only 
 
 Claude Code reads CLAUDE.md at the start of every session. That file is the project's memory. This lesson makes the memory short, true and split by area, so each task loads only what it needs.
 
-## The problem
+## 1. Hook & Goal
 
-At `checkpoint/01-blueprint` the repo ships a root CLAUDE.md that grew the way real ones do. Every team added a section and no one took one out. Open it and count.
+**The problem:** At `checkpoint/01-blueprint` the repo ships a root CLAUDE.md that grew the way real ones do. Every team added a section and no one took one out. Open it and count.
 
 ```bash
 wc -l CLAUDE.md
@@ -25,7 +25,7 @@ Claude still loads the whole file first. Every session pays for it, even a sessi
 
 **Project memory** is what Claude reads before your first word: CLAUDE.md files and rules files. A long memory costs a developer slower, pricier sessions. It costs a lead rules that no one can check. It costs a manager a bill that grows with every section.
 
-## What you build
+**Your goal:**
 
 - A root CLAUDE.md under 70 lines. The docs say keep each file under 200 lines, because longer files cost context and Claude follows them less well. Keep only what Claude cannot learn by reading the repo: the commands, the exact way to run one test file, the rules for the whole repo, and the gotchas that mislead.
 - No file layout in the root. Claude reads the folders itself.
@@ -35,7 +35,7 @@ Claude still loads the whole file first. Every session pays for it, even a sessi
 - `.ai-sdlc/CODING_STANDARDS.md` with a Rationalizations table: excuses an agent gives to cut a corner, and why each one is wrong.
 - Personal files kept out of git: CLAUDE.local.md for your own notes, and `.claude/settings.local.json` for your own settings.
 
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart TD
@@ -55,7 +55,21 @@ When a long session is summarized, the root file is read again from disk. Area f
 
 Memory is guidance, not a lock. Claude usually follows it, but nothing stops it. A rule with no exceptions, such as never reading `holdout/`, needs a hook or a deny rule. That comes in Tool Boundaries and Safety Hooks.
 
-## Build it
+**Pieces:**
+
+| Piece | What it does |
+| --- | --- |
+| A root CLAUDE.md under 70 lines. The docs say keep each file under 200 lines | A root CLAUDE.md under 70 lines. The docs say keep each file under 200 lines, because longer files cost context and Claude follows them less well. Keep only what Claude cannot learn by reading the repo: the commands, the exact way to run one test file, the rules for the whole repo, and the gotchas that mislead. |
+| No file layout in the root. Claude reads the folders itself. | No file layout in the root. Claude reads the folders itself. |
+| A CLAUDE.md in each area with its own rules | A CLAUDE.md in each area with its own rules: `apps/web`, `services/api`, `services/sync-worker`, `packages/filter` and `crates/ilinear-engine`. Claude loads one only when it reads or edits a file in that folder. |
+| Rules files in `.claude/rules/` | Rules files in `.claude/rules/`, one per kind of file: tests, browser tests, learner docs and backlog tickets. Each starts with a `paths:` list, and nothing else. Claude Code reads no other key in a rules file. |
+| `.ai-sdlc/GLOSSARY.md` | with the six words this course uses: handoff file, human gate, holdout, checkpoint, change type, risk tier. |
+| `.ai-sdlc/CODING_STANDARDS.md` | with a Rationalizations table: excuses an agent gives to cut a corner, and why each one is wrong. |
+| Personal files kept out of git | Personal files kept out of git: CLAUDE.local.md for your own notes, and `.claude/settings.local.json` for your own settings. |
+
+## 3. Hands-On Steps
+
+### Step 1: Build it
 
 Ask Claude to split the memory. The old file stays in git, so nothing is lost.
 
@@ -72,7 +86,11 @@ Check every path you put in backticks against the repo. Where the old file and t
 
 Claude asks before it writes inside `.claude/`. That folder controls Claude itself, so a person says yes to each file. Read each rules file before you approve it.
 
-## Prove it
+**Expect:** Claude finishes and the files named above exist.
+
+**Fix if stuck:** You may see this: The root file creeps back over 70 lines. Ask Claude which lines only matter for one folder, and move them there. `/doctor prompt-audit` also finds stale or clashing lines.
+
+### Step 2: Prove it
 
 ```bash
 bun run verify 02
@@ -82,14 +100,22 @@ Every line says `PASS`. One line checks that every backticked path in every memo
 
 Then see what Claude loaded. In a session, run `/memory` to list the memory files, and `/context all` to see what each one costs. Open a test file and run `/context all` again: the tests rules file now shows up.
 
-## Stuck points
+**Expect:** Every line says `PASS`.
+
+**Fix if stuck:** You may see this: A path check fails. The failure names the file and the path. Ask Claude to fix that line, or remove it.
+
+## 4. Code Pointer
+
+The code for this lesson is in `apps/web`, `services/api`, `services/sync-worker`, `packages/filter`, `crates/ilinear-engine`.
+
+**Stuck points:**
 
 - **A path check fails.** The failure names the file and the path. Ask Claude to fix that line, or remove it.
 - **A rules file never loads.** Check its frontmatter starts with three dashes on the first line and has a `paths:` list.
 - **The root file creeps back over 70 lines.** Ask Claude which lines only matter for one folder, and move them there. `/doctor prompt-audit` also finds stale or clashing lines.
 - **You are behind.** Run `git checkout checkpoint/02-memory` and keep going.
 
-## What to watch for
+**Watch for:**
 
 - A rule in two places. When one copy changes, the other lies, and Claude may follow either one.
 - A memory file that disagrees with the code. The code wins, then fix the memory.
@@ -97,12 +123,18 @@ Then see what Claude loaded. In a session, run `/memory` to list the memory file
 - Shouting. Adding IMPORTANT rarely fixes an ignored line. A short file does, or a hook.
 - An import such as @docs/api.md saves nothing. The imported file loads with the file that imports it.
 
-## Results
+## 5. Self-Check
+
+**Question:** Why does Claude ask before writing inside the .claude folder?
+
+**Answer:** That folder controls Claude itself, so a person approves each file. Claude asks before writing there. Read each rules file before you approve it.
+
+**Results:**
 
 - The root CLAUDE.md went from 732 lines to 58.
 - Paths the old file named that did not exist at the root: 13. After the split: 0.
 - A one word ask loaded 22,592 tokens before and 19,076 after, so every session starts 3,516 tokens lighter.
 
-## Where to go next
+**Next:**
 
 Claude now knows the project. Next, a ticket needs a spec that a machine can reject, and an epic needs to be cut into tickets. That is Agent-Readable Specs and Plans.

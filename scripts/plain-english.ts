@@ -310,6 +310,122 @@ export function problemsIn(file: string, markdown: string, gradeLimit: number): 
   return problems;
 }
 
+// A lesson page under docs/learner has five parts, in this order.
+// This mirrors shapeProblems in the teach repo.
+export const PARTS = [
+  "1. Hook & Goal",
+  "2. Picture & Mental Model",
+  "3. Hands-On Steps",
+  "4. Code Pointer",
+  "5. Self-Check",
+];
+export const HOOK_HEADING = `## ${PARTS[0]}`;
+
+function sectionsOf(text: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  let current: string | null = null;
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const heading = fenced ? null : /^## (.+)$/.exec(line);
+    if (heading) {
+      current = heading[1].trim();
+      out[current] = [];
+    } else if (current) out[current].push(line);
+  }
+  return out;
+}
+
+function hookMessages(hook: string): string[] {
+  const messages: string[] = [];
+  if (!/\*\*The problem:\*\*/.test(hook)) {
+    messages.push(
+      'part 1 needs a line that starts "**The problem:**" with the real fault a learner hits',
+    );
+  }
+  if (!/\*\*Your goal:\*\*/.test(hook)) {
+    messages.push(
+      'part 1 needs a line that starts "**Your goal:**" with what the learner finishes with',
+    );
+  }
+  return messages;
+}
+
+function pictureMessages(picture: string): string[] {
+  const messages: string[] = [];
+  const hasImage = /^!\[[^\]]*\]\([^)]+\)/m.test(picture);
+  if (!hasImage && !/```mermaid/.test(picture)) {
+    messages.push("part 2 needs one picture or diagram, with its caption under it");
+  }
+  const hasTable = /^\|.*\|\s*$/m.test(picture) && /^\|[\s:|-]+\|\s*$/m.test(picture);
+  if (!hasTable) messages.push("part 2 needs a table that says what each piece shows");
+  return messages;
+}
+
+function stepMessages(step: string): string[] {
+  const messages: string[] = [];
+  const title = step.split("\n")[0].trim();
+  const short = title.slice(0, 40);
+  if (!/^Step \d+: \S/.test(title)) {
+    messages.push(`step heading "### ${short}" must read "### Step N: what you do"`);
+  }
+  if (!/\*\*Expect:\*\*/.test(step) && !/^Expect:/m.test(step)) {
+    messages.push(`step "${short}" has no Expect line`);
+  }
+  if (!/\*\*Fix if stuck:\*\*/.test(step)) {
+    messages.push(`step "${short}" has no "**Fix if stuck:**" line`);
+  }
+  return messages;
+}
+
+function checkMessages(check: string): string[] {
+  const messages: string[] = [];
+  if (!/\*\*Question:\*\*/.test(check)) messages.push('part 5 needs a "**Question:**" line');
+  if (!/\*\*Answer:\*\*/.test(check)) messages.push('part 5 needs an "**Answer:**" line');
+  return messages;
+}
+
+export function lessonShapeProblems(file: string, text: string): Problem[] {
+  const sections = sectionsOf(text.replace(/^---\n[\s\S]*?\n---\n/, ""));
+  const found = Object.keys(sections);
+  if (found.join("|") !== PARTS.join("|")) {
+    const want = PARTS.join('", "');
+    const have = found.join('", "');
+    const message = `the ## headings are "${have}"; a page has exactly "${want}", in order`;
+    return [{ file, message }];
+  }
+  const body = (part: string) => sections[part].join("\n");
+  const steps = body(PARTS[2]).split(/^### /m).slice(1);
+  const messages = [
+    ...hookMessages(body(PARTS[0])),
+    ...pictureMessages(body(PARTS[1])),
+    ...(steps.length === 0 ? ['part 3 needs at least one "### Step N: ..." heading'] : []),
+    ...steps.flatMap(stepMessages),
+    ...(/`[^`]+`/.test(body(PARTS[3]))
+      ? []
+      : ["part 4 names the files where this lives, in backticks"]),
+    ...checkMessages(body(PARTS[4])),
+  ];
+  return messages.map((message) => ({ file, message }));
+}
+
+// Once one lesson page has the first heading, every lesson page needs all five parts.
+// So a half moved repo fails and does not pass quietly.
+function lessonPages(): string[] {
+  const folder = join(ROOT, "docs", "learner");
+  try {
+    return readdirSync(folder)
+      .filter((name) => /^\d\d-.*\.md$/.test(name))
+      .map((name) => join(folder, name));
+  } catch {
+    return [];
+  }
+}
+
+function fivePartRepo(): boolean {
+  return lessonPages().some((file) => readFileSync(file, "utf8").includes(HOOK_HEADING));
+}
+
 function configuredGrade(): number {
   const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const grade = packageJson.plainEnglish?.grade;
@@ -336,7 +452,14 @@ if (import.meta.main) {
       : markdownFiles(ROOT);
   const readProblems = (file: string) => problemsIn(file, readFileSync(file, "utf8"), gradeLimit);
   const problemsInFile = readProblems;
-  const problems = files.flatMap(problemsInFile);
+  const lessons = new Set(lessonPages());
+  const fiveParts = fivePartRepo();
+  const problems = files.flatMap((file) => [
+    ...problemsInFile(file),
+    ...(fiveParts && lessons.has(file)
+      ? lessonShapeProblems(file, readFileSync(file, "utf8"))
+      : []),
+  ]);
   for (const problem of problems) {
     console.error(`${relative(ROOT, problem.file)}: ${problem.message}`);
   }

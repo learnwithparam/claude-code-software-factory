@@ -7,9 +7,9 @@ description: "Pack the steps the factory repeats into skills, each with a short 
 
 Some steps happen on every ticket: sort it, spec it, split it, or prove a bug with a test. This lesson packs each one into a skill. A skill is a folder Claude can load when the work needs it, or that you run by typing its name.
 
-## The problem
+## 1. Hook & Goal
 
-Start from `checkpoint/03-specs` and ask for a bug fix the way most people do.
+**The problem:** Start from `checkpoint/03-specs` and ask for a bug fix the way most people do.
 
 ```prompt
 Fix ILI-112 (backlog/ILI-112.md).
@@ -19,7 +19,7 @@ Claude does good work. It even writes the tests before the fix. But look at git 
 
 A **skill** is a `SKILL.md` file in `.claude/skills/<name>/` that holds the steps for one job. Without one, a developer gets a different process on each run. A product owner cannot see the test that proves the bug. A lead cannot tell a real red test from a story about one.
 
-## What you build
+**Your goal:**
 
 - `.claude/skills/triage/SKILL.md`: names the ticket's type and risk tier and writes `triage.json`.
 - `.claude/skills/grill-and-spec/SKILL.md`: asks a person about each open choice, then writes a spec that check-spec accepts.
@@ -27,7 +27,7 @@ A **skill** is a `SKILL.md` file in `.claude/skills/<name>/` that holds the step
 - `.claude/skills/reproduce-bug/SKILL.md`: commits a failing test, then the fix, so git shows the order.
 - A real `/reproduce-bug ILI-112` run saved in `finished/recordings/skills/ILI-112/`.
 
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,19 @@ allowed-tools:
 
 There is one more setting worth knowing: `context: fork` runs the skill in a fresh sub-agent, so a long job does not fill your chat.
 
-## Build it
+**Pieces:**
+
+| Piece | What it does |
+| --- | --- |
+| `.claude/skills/triage/SKILL.md` | names the ticket's type and risk tier and writes `triage.json`. |
+| `.claude/skills/grill-and-spec/SKILL.md` | asks a person about each open choice, then writes a spec that check-spec accepts. |
+| `.claude/skills/decompose-epic/SKILL.md` | cuts an epic into tickets with as few blocks as it can. |
+| `.claude/skills/reproduce-bug/SKILL.md` | commits a failing test, then the fix, so git shows the order. |
+| A real `/reproduce-bug ILI-112` run saved in `finished/recordings/skills/ILI-112/`. | A real `/reproduce-bug ILI-112` run saved in `finished/recordings/skills/ILI-112/`. |
+
+## 3. Hands-On Steps
+
+### Step 1: Build it
 
 First, keep the naive run above as your baseline. A skill is only worth it if it beats that run on a number you can check.
 
@@ -83,7 +95,11 @@ Now start a fresh session and run the skill on the same bug.
 /reproduce-bug ILI-112
 ```
 
-## Prove it
+**Expect:** Claude finishes and the files named above exist.
+
+**Fix if stuck:** You may see this: The skill does not show up when you type a slash. The folder name and the `name:` line must match. The file must be called `SKILL.md`.
+
+### Step 2: Prove it
 
 ```bash
 git log --oneline -3
@@ -92,25 +108,39 @@ bun run verify 04
 
 The log shows a `test(ILI-112)` commit, then a `fix(ILI-112)` commit on top of it. Every line of the verify check says `PASS`.
 
-## Stuck points
+**Expect:** Every line of the verify check says `PASS`.
+
+**Fix if stuck:** You may see this: Claude asks before each commit. Your grant does not match the command. `Bash(git commit *)` covers `git commit -m "..."`.
+
+## 4. Code Pointer
+
+The code for this lesson is in `factory/`.
+
+**Stuck points:**
 
 - **The skill does not show up when you type a slash.** The folder name and the `name:` line must match. The file must be called `SKILL.md`.
 - **The ! command fails.** The skill needs a grant for it, such as `Bash(cat backlog/*)`.
 - **Claude asks before each commit.** Your grant does not match the command. `Bash(git commit *)` covers `git commit -m "..."`.
 - **You are behind.** Run `git checkout checkpoint/04-skills` and keep going.
 
-## What to watch for
+**Watch for:**
 
 - A grant that is too wide. `Bash(*)` lets the skill run anything with no prompt, so a skill is only as safe as its list.
 - A description that never matches. If Claude does not load a skill when it should, make the description name the words people use, such as "fix", "bug" or "ticket".
 - A new test that passes at once. It does not catch the bug. For example, our real run saw that the old test for a good save already passed. So it made the new test start from a conflict instead.
 - A skill that changes its own tests to go green. The skill says to stop and explain instead, and the gates lesson makes a check refuse it.
 
-## Results
+## 5. Self-Check
+
+**Question:** Why should a skill beat the naive run on a number?
+
+**Answer:** A skill is only worth it if it beats the naive run. The win must show on a number you can check. Keep the naive run as your baseline for comparison.
+
+**Results:**
 
 - The naive run made 0 commits, so 0 red tests were shown to come first. It tried the hidden tests 1 time.
 - The skill run made 2 commits, with the red test 1 commit before the fix. It tried the hidden tests 0 times, and the hidden tests pass on its fix.
 
-## Where to go next
+**Next:**
 
 A skill says what Claude should do. It cannot stop what Claude should never do. Next, deny rules and hooks block the dangerous moves and log each one. That is Tool Boundaries and Safety Hooks.

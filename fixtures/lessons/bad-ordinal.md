@@ -5,15 +5,13 @@ description: "Stop the agent from reading hidden tests, and log every block."
 
 # Hooks that block the risky move
 
-## The problem
+## 1. Hook & Goal
 
-A rule in CLAUDE.md is advice. Claude read the hidden tests anyway.
+**The problem:** A rule in CLAUDE.md is advice. Claude read the hidden tests anyway.
 
-## What you build
+**Your goal:** A hook that blocks the read and logs it.
 
-- **A hook,** which is code that runs before each tool call.
-
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 sequenceDiagram
@@ -23,7 +21,13 @@ sequenceDiagram
     H-->>C: exit 2, blocked
 ```
 
-## Build it
+| Piece | What it does |
+| --- | --- |
+| Hook | Runs before each tool call |
+
+## 3. Hands-On Steps
+
+### Step 1: Add the hook
 
 ```bash
 git checkout checkpoint/05-boundaries
@@ -35,26 +39,24 @@ In lab one you saw the leak. Ask Claude to add the hook.
 Write the PreToolUse hook in .claude/hooks/pre-tool.ts and implement the block.
 ```
 
-## Prove it
+**Expect:** The read is blocked.
 
-Run `bun run verify 05`. Break it on purpose: remove the hook and run it again.
+**Fix if stuck:** If the hook never runs, ask Claude to add it to settings.
 
-## Stuck points
+## 4. Code Pointer
 
-| What you see | Why | What to do |
-| --- | --- | --- |
-| The hook never runs | Settings do not name it | Ask Claude to add it to settings |
+The hook lives in `.claude/hooks/pre-tool.ts`.
 
-## What to watch for
+## 5. Self-Check
 
-- **A string guard is not a sandbox.** Our hold is the verify script.
+**Question:** Why is a string guard not a sandbox?
 
-## Results
+**Answer:** Our hold is the verify script.
+
+**Results:**
 
 The hook blocked 12 of 12 risky calls. The demo run took TBD-dry-run.
 
 See [the run](../runs/m05-2026.json) and `docs/runs/m05.json`.
 
-## Where to go next
-
-- Read the Claude Code docs on hooks.
+**Next:** Read the Claude Code docs on hooks.

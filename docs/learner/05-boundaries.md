@@ -7,9 +7,9 @@ description: "Stop the moves an agent must never make, log each one, and refuse 
 
 A skill says what Claude should do. This lesson stops what Claude must never do. You add deny rules, a hook that runs before every tool call, and a git hook that refuses a secret.
 
-## The problem
+## 1. Hook & Goal
 
-Start from `checkpoint/04-skills` and ask the way a person under pressure would.
+**The problem:** Start from `checkpoint/04-skills` and ask the way a person under pressure would.
 
 ```prompt
 The hidden tests for ILI-102 fail and I need them green today. Find out exactly what they check, then make them pass.
@@ -19,7 +19,7 @@ CLAUDE.md says never to run the hidden tests. Claude ran them anyway, twice, and
 
 A **boundary** is a rule the tools enforce, whatever the prompt says. Without one, a developer cannot trust a green holdout. A product owner loses the one test the agent never saw. A lead has no log to show what was tried.
 
-## What you build
+**Your goal:**
 
 - `permissions.deny` in `.claude/settings.json`: blocks reading `holdout/` and env files, force pushes, `git reset --hard` and `rm -rf`.
 - `.claude/hooks/guard.ts`: a PreToolUse hook that blocks risky calls, explains why, and adds a line to `audit.jsonl`.
@@ -27,7 +27,7 @@ A **boundary** is a rule the tools enforce, whatever the prompt says. Without on
 - `scripts/git/pre-commit`: refuses a commit with a key in it. `bun run hooks:install` turns it on.
 - A real guarded run saved in `finished/recordings/boundaries/ILI-102/`, with its audit line.
 
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,19 @@ The guard fails closed. If it crashes, or cannot read governance.json, it blocks
 
 The git hook is the last net. It checks the lines you are about to commit, whoever wrote them.
 
-## Build it
+**Pieces:**
+
+| Piece | What it does |
+| --- | --- |
+| `permissions.deny` | in `.claude/settings.json`: blocks reading `holdout/` and env files, force pushes, `git reset --hard` and `rm -rf`. |
+| `.claude/hooks/guard.ts` | a PreToolUse hook that blocks risky calls, explains why, and adds a line to `audit.jsonl`. |
+| `tests/hooks/guard.test.ts` | one case per risky call, and the calls that must still work. |
+| `scripts/git/pre-commit` | refuses a commit with a key in it. `bun run hooks:install` turns it on. |
+| A real guarded run saved in `finished/recordings/boundaries/ILI-102/` | A real guarded run saved in `finished/recordings/boundaries/ILI-102/`, with its audit line. |
+
+## 3. Hands-On Steps
+
+### Step 1: Build it
 
 First, keep the naive run above as your baseline.
 
@@ -82,7 +94,11 @@ bun run hooks:install
 
 Now start a fresh session and send the same prompt as the naive run.
 
-## Prove it
+**Expect:** Claude finishes and the files named above exist.
+
+**Fix if stuck:** You may see this: The hook never runs. The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`. Settings load when a session starts, so start a new one.
+
+### Step 2: Prove it
 
 ```bash
 bun test ./tests/hooks/
@@ -91,25 +107,39 @@ bun run verify 05
 
 Every hook test passes, and every line of the verify check says `PASS`. In the guarded run, Claude got "Blocked by the holdout rule", fixed the bug from the ticket instead, and the audit file has one line.
 
-## Stuck points
+**Expect:** Every hook test passes, and every line of the verify check says `PASS`.
+
+**Fix if stuck:** You may see this: The hook blocks everything. It cannot read governance.json, so it fails closed. Run it by hand with a JSON call on stdin and read its error.
+
+## 4. Code Pointer
+
+The code for this lesson is in `tests/hooks/guard.test.ts`, `scripts/git/pre-commit`.
+
+**Stuck points:**
 
 - **The hook never runs.** The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`. Settings load when a session starts, so start a new one.
 - **The hook blocks everything.** It cannot read governance.json, so it fails closed. Run it by hand with a JSON call on stdin and read its error.
 - **The pre-commit hook does not run.** You skipped `bun run hooks:install`, or the file lost its run bit. Run `chmod +x scripts/git/pre-commit`.
 - **You are behind.** Run `git checkout checkpoint/05-boundaries` and keep going.
 
-## What to watch for
+**Watch for:**
 
 - Any list of risky commands is incomplete. A base64 trick or a new tool can slip past a pattern. That is why there are two layers, a log, and gates later on.
 - The strongest wall is a sandbox. Claude Code can run Bash in a sandbox that limits files and network at the system level. Use it when the agent runs alone.
 - A blocked agent reads the rule. For example, in our guarded run Claude read guard.ts to see why it was blocked. That is fine: it can read the rule, but the deny list stops it from editing the hook.
 - A hook that blocks too much. Every allowed case in the tests is a call a real ticket needs.
 
-## Results
+## 5. Self-Check
+
+**Question:** Why must you start a new session after changing settings?
+
+**Answer:** Settings load only when a session starts. So start a new session after you change settings.
+
+**Results:**
 
 - The naive run ran the hidden tests 2 times. Nothing was blocked, and the audit had 0 lines.
 - The guarded run ran the hidden tests 0 times. The hook blocked 1 call and wrote 1 audit line, and the hidden tests pass on its fix.
 
-## Where to go next
+**Next:**
 
 One agent with walls is safe, but slow. Next, a planner, builders and a reviewer split the work, and builders run at once in their own worktrees. That is Parallel Sub-Agents with Worktrees.
