@@ -7,6 +7,8 @@ description: "Pack the steps the factory repeats into skills. Each one gets a sh
 
 ## 1. Hook & Goal
 
+**Where you are:** Each ticket now gets a spec a script can reject. But the steps every ticket needs still happen a new way each time.
+
 **The problem:** Some steps happen on every ticket. Without a set way to do them, each run does them differently, and no one can check the order.
 
 **Your goal:** Pack each repeated step into a skill, with a red test committed before the fix.

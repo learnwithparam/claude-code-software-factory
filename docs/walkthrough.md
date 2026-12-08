@@ -47,6 +47,8 @@ On the factory board, the run sits in Triage while the spec is written next.
 
 ![The factory board after triage: ILI-107 in the Triage column](images/factory-step-triage.png)
 
+> **Shows:** ILI-107 in the Triage column, with the spec still to come.
+
 ## Spec writes spec.md
 
 The spec ties each check to the test that will prove it. Then the factory stops. A human in the loop reads the plan and runs `--approve plan` before any code is written.
@@ -62,6 +64,8 @@ The board moves the run to Plan approval. It waits there until a person reads th
 
 ![The ILI-107 run page after the spec: the plan waits for approval, with the spec open below](images/factory-step-plan.png)
 
+> **Shows:** the run page. The plan waits for a human to approve it, with the spec open below.
+
 ## Build writes build.md
 
 The builder works in its own branch. It writes the tests first and watches them fail. Then it writes the code. It also says where the code did not match the spec, and what it did about it.
@@ -75,6 +79,8 @@ Added `GET /api/issues/export.csv`. One test per AC in `services/api/tests/issue
 When the build is done, the run moves to Verifying. No person has to push it there.
 
 ![The factory board after the build: ILI-107 in the Verifying column](images/factory-step-build.png)
+
+> **Shows:** ILI-107 in the Verifying column after the build.
 
 ## Verify writes evidence.json
 
@@ -112,6 +118,8 @@ verify GREEN on 8ff5d90e3313: fast-tests, pr-gate, holdout
 The factory stops here. Only a human merges, with Approve merge on the signed-in board.
 
 ![The factory board at the end: ILI-107 in PR open, waiting for a human to merge](images/factory-board.png)
+
+> **Shows:** ILI-107 in PR open. Only a human can merge it.
 
 ## Where to go next
 

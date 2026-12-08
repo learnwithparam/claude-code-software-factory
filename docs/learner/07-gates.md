@@ -7,6 +7,8 @@ description: "Let code decide when a ticket is done. A verify script per change 
 
 ## 1. Hook & Goal
 
+**Where you are:** Builders now run at once, and a reviewer reads each change. But Claude still decides on its own when a ticket is done.
+
 **The problem:** Claude decides for itself when a ticket is done. Its "done" rests on tests it wrote itself.
 
 **Your goal:** Code decides done. A verify script per change type, a lock on old tests, import walls and a Stop gate all give the same answer every time.

@@ -32,7 +32,7 @@ function lessonRows(): string[][] {
 }
 
 describe("README", () => {
-  test("opens with the four promise headings, then Lessons and Start here", () => {
+  test("opens with the four promise headings, then Start here before Lessons", () => {
     const found = headings();
     expect(found.slice(0, 4)).toEqual([
       "## Objective",
@@ -42,8 +42,8 @@ describe("README", () => {
     ]);
     const lessons = found.indexOf("## Lessons");
     const start = found.indexOf("## Start here");
-    expect(lessons).toBeGreaterThan(3);
-    expect(start).toBeGreaterThan(lessons);
+    expect(start).toBe(4);
+    expect(lessons).toBeGreaterThan(start);
   });
 
   test("shows a picture of the app and a mermaid diagram of the factory", () => {

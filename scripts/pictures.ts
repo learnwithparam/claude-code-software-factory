@@ -93,14 +93,43 @@ function linkProblems(root: string): string[] {
   return problems;
 }
 
+const CAPTION = /^> \*\*Shows:\*\* \S/;
+
+// A picture on its own line needs a caption right under it, so a reader knows what to look at.
+// The caption is the next line that is not blank: "> **Shows:** what the picture shows."
+function captionProblems(root: string): string[] {
+  const problems: string[] = [];
+  const pages = [join(root, "README.md"), ...markdownFiles(join(root, "docs"))];
+  for (const page of pages.filter((path) => existsSync(path))) {
+    const lines = proseOf(readFileSync(page, "utf8")).split("\n");
+    lines.forEach((line, index) => {
+      if (!/^\s*!\[/.test(line)) return;
+      const next = lines.slice(index + 1).find((later) => later.trim() !== "") ?? "";
+      if (!CAPTION.test(next)) {
+        problems.push(
+          `${relative(root, page)}: the picture "${line.trim().slice(0, 50)}" needs a "> **Shows:**" caption under it`,
+        );
+      }
+    });
+  }
+  return problems;
+}
+
 // Every problem with the pictures under one repo root, in plain words.
 export function pictureProblems(root: string): string[] {
-  return [...readmeProblems(root), ...lessonProblems(root), ...linkProblems(root)];
+  return [
+    ...readmeProblems(root),
+    ...lessonProblems(root),
+    ...linkProblems(root),
+    ...captionProblems(root),
+  ];
 }
 
 if (import.meta.main) {
   const problems = pictureProblems(ROOT);
   for (const problem of problems) console.log(`pictures: ${problem}`);
   if (problems.length > 0) process.exit(1);
-  console.log("pictures: the README and every lesson page show pictures, and every link works.");
+  console.log(
+    "pictures: the README and every lesson page show pictures, every link works and every picture has a caption.",
+  );
 }
