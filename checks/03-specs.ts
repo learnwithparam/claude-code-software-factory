@@ -92,11 +92,12 @@ const rules: Rule[] = [
     tryNext: "Add blocked_by: ILI-106a to ILI-106b and ILI-106c, then ask Claude to honor it",
   },
   {
-    says: "the factory parks a run at plan-approval until a human runs --approve plan",
+    // The plan gate itself ships with the factory. What 03 adds is that the gate only sees a checked spec.
+    says: "the factory checks the spec, then parks at plan-approval until a human runs --approve plan",
     kind: "behavioral",
     test: (dir) => {
-      const filter = ["-t", "the plan gate pauses the run until --approve plan"];
-      return runMainTest(dir, "factory/tests/run.test.ts", 1, filter);
+      const filter = ["-t", "the plan gate pauses the run until --approve plan|spec with a missing test"];
+      return runMainTest(dir, "factory/tests/run.test.ts", 2, filter);
     },
     tryNext: "Ask Claude to stop the factory after spec until bun run factory <ID> --approve plan",
   },
