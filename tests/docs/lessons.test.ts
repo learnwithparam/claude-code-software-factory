@@ -20,7 +20,7 @@ describe("lesson page shape", () => {
     expect(runValue(folder, "m05.json", "nested/missing")).toBeUndefined();
   });
 
-  test("a Results number with no run comment fails", () => {
+  test("a measured number with no run comment fails", () => {
     const markdown = readFileSync(join(folder, "good.md"), "utf8").replace(
       / <!-- run:[^>]*-->/,
       "",
@@ -29,14 +29,14 @@ describe("lesson page shape", () => {
     const errors = problems.filter((problem) => problem.level === "error");
     const hint = "add <!-- run: NN-file.json#key -->, one key per number";
     expect(errors.map((problem) => problem.message)).toEqual([
-      `Results line names 0 run keys but needs 2 keys for 12, 12: ${hint}`,
+      `Measured line names 0 run keys but needs 2 keys for 12, 12: ${hint}`,
     ]);
   });
 
-  test("a Results number that cites another lesson's run fails", () => {
+  test("a measured number that cites another lesson's run fails", () => {
     expect(errorsOn("good.md", BEFORE_DRY_RUN, "07-good.md")).toEqual([
-      'Results number "12" cites m05.json, which is not a 07- run',
-      'Results number "12" cites m05.json, which is not a 07- run',
+      'Measured number "12" cites m05.json, which is not a 07- run',
+      'Measured number "12" cites m05.json, which is not a 07- run',
     ]);
   });
 
@@ -52,7 +52,7 @@ describe("lesson page shape", () => {
 
   test("a TBD-dry-run left over fails from the dry run day", () => {
     expect(errorsOn("good.md", DRY_RUN_DAY)).toEqual([
-      `1 TBD-dry-run left under Results; it fails from ${DRY_RUN_DAY}`,
+      `1 TBD-dry-run left under "### What we measured"; it fails from ${DRY_RUN_DAY}`,
     ]);
   });
 
@@ -60,15 +60,21 @@ describe("lesson page shape", () => {
     ["bad-frontmatter.md", "frontmatter has no description"],
     [
       "bad-missing-heading.md",
-      'heading "## Stuck points" is missing (found "## What to watch for" there)',
+      'heading "## 4. Code Pointer" is missing (found "## 5. Self-Check" there)',
     ],
-    ["bad-order.md", 'headings out of order: "## Stuck points" stands where "## Prove it" belongs'],
-    ["bad-no-prompt.md", '"## Build it" has no ```prompt fence: every step is a prompt to Claude'],
-    ["bad-no-mermaid.md", '"## How it works" has no ```mermaid diagram'],
+    [
+      "bad-order.md",
+      'headings out of order: "## 4. Code Pointer" stands where "## 3. Hands-On Steps" belongs',
+    ],
+    [
+      "bad-no-prompt.md",
+      '"## 3. Hands-On Steps" has no ```prompt fence: every step is a prompt to Claude',
+    ],
+    ["bad-no-mermaid.md", '"## 2. Picture & Mental Model" has no ```mermaid diagram'],
     ["bad-ordinal.md", 'ordinal label "lab one": name the lesson or the step instead'],
     [
       "bad-results-number.md",
-      'Results number "11" does not match m05.json#measures/hooks.blocked (12)',
+      'Measured number "11" does not match m05.json#measures/hooks.blocked (12)',
     ],
   ];
 

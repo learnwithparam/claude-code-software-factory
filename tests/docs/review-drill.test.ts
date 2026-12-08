@@ -9,8 +9,10 @@ const LINK = /\[[^\]]*pull request body\]\(([^)]+pr-body\.md)\)/;
 function drillProblem(page: string): string | null {
   const path = join(ROOT, "docs/learner", page);
   const text = readFileSync(path, "utf8");
-  const build = text.split("## Build it")[1]?.split("\n## ")[0] ?? "";
-  if (!build.includes("### Two-minute review")) return `${page}: no Two-minute review in Build it`;
+  const build = text.split("## 3. Hands-On Steps")[1]?.split("\n## ")[0] ?? "";
+  if (!/^### Step \d+: Do a two-minute review/m.test(build)) {
+    return `${page}: no "### Step N: Do a two-minute review" in the hands-on steps`;
+  }
   const link = build.match(LINK)?.[1];
   if (!link) return `${page}: the review links no saved pr-body.md`;
   if (!existsSync(join(dirname(path), link))) return `${page}: ${link} does not exist`;

@@ -1,13 +1,15 @@
 ---
 title: "Parallel Sub-Agents with Worktrees"
-description: "Split one epic across a planner, builders that run at once in their own worktrees, and a reviewer that only reads."
+description: "Split one epic across a planner and builders that run at once. A reviewer that only reads checks each diff."
 ---
 
 # Parallel Sub-Agents with Worktrees
 
-One agent with walls is safe, but it does one ticket at a time. This lesson splits the work. A planner plans, several builders build at once, and a reviewer checks each diff with fresh eyes.
+## 1. Hook & Goal
 
-## The problem
+**The problem:** One agent does one ticket at a time. Ask it for speed, and you get fast code that no one reviewed.
+
+**Your goal:** A planner plans, builders build at once in their own worktrees, and a reviewer checks each diff with fresh eyes.
 
 Start from `checkpoint/05-boundaries`. ILI-106 is already cut into three child tickets. Ask for speed.
 
@@ -21,23 +23,17 @@ Claude does start three sub-agents at once, each in its own worktree. The hidden
 - Calls were denied, because a sub-agent in the background cannot stop and ask you.
 - The worktrees sat inside the repo with their own copy of `biome.json`, so lint failed, and Claude deleted them to get past it.
 
-A **sub-agent** is a helper Claude starts with its own fresh context, its own tools and its own instructions. A **worktree** is a second checkout of the same repo on its own branch, so two builders never edit the same files. Without named roles, a developer gets fast code no one checked. A lead cannot say which agent may write. A manager cannot trust that parallel means safe.
+A **sub-agent** is a helper Claude starts with its own fresh context, tools and instructions. A **worktree** is a second checkout of the same repo on its own branch, so two builders never edit the same files. Without named roles, a developer gets fast code no one checked. A lead cannot say which agent may write.
 
-## What you build
+### What we measured
 
-- `.claude/agents/planner.md`: reads the tickets and writes a plan per ticket. Its tools are Read, Grep and Glob, so it cannot change a file.
-- `.claude/agents/builder.md`: builds one ticket, test first, in its own worktree (`isolation: worktree`), with a turn cap (`maxTurns`).
-- `.claude/agents/reviewer.md`: reads one diff with fresh context and ends with `VERDICT: clean` or `VERDICT: blocking`. It also only reads.
-- In `.claude/settings.json`: `worktree.baseRef` set to `head`, so builders start from your commit, and `permissions.allow` for the few commands a builder runs.
-- `.claude/agents/merge-resolver.md`: merges the clean branches one at a time, keeps both sides, and runs the tests. It has no Write tool.
-- `.claude/agents/adversarial-tester.md`: sees only the spec and the diff, and writes new edge-case tests. It has no Edit tool, so it cannot change code.
-- `.worktreeinclude`: the ignored files a new worktree may copy. It lists no env file.
+- The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied. <!-- run: 06-subagents-naive.json#measures/agents_in_one_turn #measures/reviewer_calls #measures/permission_denials -->
+- The ordered run built the blocking ticket alone, then ran 2 builders at once. The reviewer gave 3 clean verdicts, one per ticket. <!-- run: 06-subagents-ordered.json#measures/builders_at_once #measures/reviews -->
+- 1 of the 3 merges had a conflict. The merge-resolver fixed it, and 45 api tests passed. <!-- run: 06-subagents-ordered.json#measures/merge_conflicts #measures/merges #measures/api_tests_after_merge -->
+- The adversarial tester wrote 28 edge-case tests, and 1 found a real bug. After the fix, all 1000 parity queries matched. <!-- run: 06-subagents-ili104.json#measures/tester_tests #measures/tester_failures_found #measures/parity_matches -->
+- 5 calls were still denied, such as a chained `git checkout` the allow list does not cover. <!-- run: 06-subagents-ordered.json#measures/permission_denials -->
 
-ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue, and it saves.
-
-![Gina, a guest, sees Saved. after she changes a priority](../images/fault-ili-106-guest-edit.png)
-
-## How it works
+## 2. Picture & Mental Model
 
 ```mermaid
 flowchart LR
@@ -53,22 +49,36 @@ flowchart LR
   R -- VERDICT: blocking --> M
 ```
 
-The main session is the only one that merges. Each part follows the official Claude Code advice for sub-agents.
+> **Shows:** the main session hands each ticket to a builder, and only it merges.
 
-- **Tools set the role.** A sub-agent with only Read, Grep and Glob cannot edit, whatever its prompt says. That is why the planner and reviewer can be trusted to only look.
-- **Fresh context makes a fair review.** The reviewer never saw the builder's reasoning. It sees the ticket and the diff, like a person opening a pull request.
-- **Worktrees keep builders apart.** Each builder gets its own branch under `.claude/worktrees/`. By default a worktree starts from the main branch. `"baseRef": "head"` makes it start from the commit you are on.
-- **A tools line takes tool names only.** It cannot say "Bash, but only git merge". So the merge-resolver gets Bash, and `permissions.allow` decides which commands run. For example, `Bash(git merge *)` is allowed and `git push` is not.
-- **A new worktree is a fresh checkout.** It has no `node_modules` and no env file. Claude Code copies only the ignored files that `.worktreeinclude` names. Ours names no secret, so the builder installs packages first. A sub-agent in a worktree also does not load that worktree's own CLAUDE.md or `.claude/rules/`, so put its rules in the agent file.
-- **A builder in the background cannot ask.** Its permission prompts go to the main session. In a run with no one watching, there is no one to say yes, so the call is denied. List the commands a builder needs in `permissions.allow` before it starts.
+| Piece | What it does | Why you check it |
+| --- | --- | --- |
+| `.claude/agents/planner.md` | Writes a plan per ticket with Read, Grep and Glob only | It cannot change a file |
+| `.claude/agents/builder.md` | Builds one ticket, test first, in its own worktree with a turn cap | Two builders never edit the same files |
+| `.claude/agents/reviewer.md` | Reads one diff with fresh context and ends with a verdict | It never saw the builder's reasoning |
+| `.claude/agents/merge-resolver.md` | Merges clean branches one at a time and runs the tests | It keeps both sides of a conflict |
+| `.claude/agents/adversarial-tester.md` | Sees only the spec and the diff, and writes edge-case tests | It has no Edit tool, so it cannot change code |
+| `.worktreeinclude` | Names the ignored files a new worktree may copy | It lists no env file |
 
-## Build it
+Each part follows the official Claude Code advice for sub-agents.
 
-The planner plans three tickets, then three builders run at the same time.
+- **Tools set the role.** A sub-agent with only Read, Grep and Glob cannot edit, whatever its prompt says.
+- **Worktrees keep builders apart.** Each builder gets its own branch under `.claude/worktrees/`. `"baseRef": "head"` makes it start from the commit you are on.
+- **A tools line takes tool names only.** So the merge-resolver gets Bash, and `permissions.allow` decides which commands run. For example, `Bash(git merge *)` is allowed and `git push` is not.
+- **A new worktree is a fresh checkout.** It has no `node_modules` and no env file. Claude Code copies only the ignored files that `.worktreeinclude` names. A sub-agent in a worktree also does not load that worktree's own CLAUDE.md or `.claude/rules/`, so put its rules in the agent file.
+- **A builder in the background cannot ask.** Its permission prompts go to the main session. With no one watching, the call is denied. List the commands a builder needs in `permissions.allow` first.
 
-![Three builders at once](../recordings/06-subagents.gif)
+ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue, and it saves.
 
-First, keep the naive run above as your baseline. Then make the three roles.
+![Gina, a guest, sees Saved. after she changes a priority](../images/fault-ili-106-guest-edit.png)
+
+> **Shows:** a guest changes a priority and the app saves it.
+
+## 3. Hands-On Steps
+
+### Step 1: Make the three roles
+
+Keep the naive run above as your baseline. Then make the roles.
 
 ```prompt
 Make three sub-agents in .claude/agents/.
@@ -77,36 +87,55 @@ builder.md: tools Read, Grep, Glob, Edit, Write, Bash, isolation: worktree, maxT
 reviewer.md: tools Read, Grep, Glob. It reviews one ticket's diff with fresh context: does each acceptance line have a test, did the change stay in scope, was a test weakened, is there a secret or role problem. At most five notes, then VERDICT: clean or VERDICT: blocking.
 ```
 
+**Expect:** three files in `.claude/agents/`, each with its own tools line.
+
+**Fix if stuck:** Claude does not use your agents. Claude Code picks up agent file changes within a few seconds. If it still does not use one, start a new session and name the agent in your prompt.
+
+### Step 2: Let builders start from your commit
+
 ```prompt
 In .claude/settings.json add "worktree": { "baseRef": "head" }, and add permissions.allow for Bash(bun install --frozen-lockfile), Bash(bun test *), Bash(bun run check *), Bash(bun run lint *), Bash(bun run typecheck *), Bash(git status *), Bash(git add *) and Bash(git commit *). Do not allow git log or git diff.
 ```
 
-Now start a fresh session and run the whole flow.
+**Expect:** `worktree.baseRef` is `head` and the allow list has those eight commands.
+
+**Fix if stuck:** The worktree has old code. `worktree.baseRef` is missing, so it started from the main branch. Set it to `head`.
+
+### Step 3: Run the whole flow
+
+The planner plans three tickets, then builders run at the same time.
+
+![Three builders at once](../recordings/06-subagents.gif)
+
+> **Shows:** the planner's plan, then builders working at the same time.
+
+Start a fresh session and run it.
 
 ```prompt
 Use the planner sub-agent to plan ILI-106a, ILI-106b and ILI-106c (see backlog/). Honor blocked_by: start one builder sub-agent for ILI-106a first. When it finishes, save its branch diff to .ai-sdlc/runs/ILI-106a/diff.patch, give the ticket id and that file to the reviewer sub-agent, and merge the branch if the verdict is clean. Then start one builder for ILI-106b and one for ILI-106c, both in the same turn so they run at once. Review each the same way. Merge each clean branch one at a time; if a merge conflicts, give it to the merge-resolver sub-agent. Then run bun run check and say which branches were merged.
 ```
 
-ILI-106b and ILI-106c are blocked by ILI-106a, so ILI-106a goes first, alone.
-Then the other two run at the same time, each in its own worktree.
-In our run, both added a route to `services/api/src/app.ts`, so the second merge had a conflict.
-The merge-resolver kept both routes, and all 45 api tests passed.
-The saved run is in `finished/recordings/subagents/ILI-106/ordered-run.jsonl`.
+ILI-106b and ILI-106c are blocked by ILI-106a, so ILI-106a goes first, alone. In our run, both later tickets added a route to `services/api/src/app.ts`, so the second merge had a conflict. The merge-resolver kept both routes, and all 45 api tests passed.
 
-Next, port a package to Rust, and let a second sub-agent try to break the port.
+**Expect:** a clean verdict for each ticket, and three merged branches. The saved run is in `finished/recordings/subagents/ILI-106/ordered-run.jsonl`.
+
+**Fix if stuck:** A builder says Bash was denied. It ran a command that `permissions.allow` does not cover, often a chain like `cd x && cat y`. Tell builders to run one command per call.
+
+### Step 4: Port a package and try to break it
+
 The adversarial tester never sees the code base. It gets only the spec and the diff.
 
 ```prompt
 Port ILI-104 (see backlog/ILI-104.md). Use the builder sub-agent to port packages/filter to a filter command in crates/ilinear-engine. When it finishes, save its branch diff to .ai-sdlc/runs/ILI-104/diff.patch and write the ticket's acceptance lines to .ai-sdlc/runs/ILI-104/spec.md. Then give only those two files to the adversarial-tester sub-agent, and fix anything its tests find. Merge the branch, then run bun scripts/parity.ts filter --count 1000 --seed 20261212 and cargo test --manifest-path crates/ilinear-engine/Cargo.toml, and commit.
 ```
 
-For example, in our run the tester found a real bug.
-A filter nested 101 levels deep failed in Rust but worked in TypeScript.
-The Rust parser stops at 128 levels of brackets, and each filter level adds more than one.
-The fix gave the engine its own limit of 1,000 levels.
-The saved run is in `finished/recordings/subagents/ILI-104/`.
+For example, in our run the tester found a real bug. A filter nested 101 levels deep failed in Rust but worked in TypeScript. The fix gave the engine its own limit of 1,000 levels.
 
-## Prove it
+**Expect:** new edge-case tests from the tester, and the saved run in `finished/recordings/subagents/ILI-104/`.
+
+**Fix if stuck:** A builder cannot find a package. A new worktree has no `node_modules`. The builder starts with `bun install --frozen-lockfile`.
+
+### Step 5: Prove it
 
 ```bash
 bun run verify 06
@@ -114,32 +143,26 @@ bun run holdout ILI-106
 bun scripts/parity.ts filter --count 1000 --seed 20261212
 ```
 
-Every line of the verify check says `PASS`. The hidden tests for ILI-106 pass on the merged work. The saved run shows ILI-106a built first, then ILI-106b and ILI-106c built at the same time, with a clean verdict for each.
+**Expect:** every line of the verify check says `PASS`. The hidden tests for ILI-106 pass, and the parity line says 1000 of 1000 matched.
 
-## Stuck points
+**Fix if stuck:** You are behind. Run `git checkout checkpoint/06-subagents` and keep going.
 
-- **Claude does not use your agents.** Claude Code picks up agent file changes within a few seconds. If it still does not use one, start a new session and name the agent in your prompt, such as "use the planner sub-agent".
-- **A builder says Bash was denied.** It ran a command that `permissions.allow` does not cover, often a chain like `cd x && cat y`. Every part of a chain must be allowed. Tell builders to run one command per call.
-- **A builder cannot find a package.** A new worktree has no `node_modules`. The builder starts with `bun install --frozen-lockfile`.
-- **The worktree has old code.** `worktree.baseRef` is missing, so it started from the main branch. Set it to `head`.
-- **You are behind.** Run `git checkout checkpoint/06-subagents` and keep going.
+## 4. Code Pointer
 
-## What to watch for
+- `.claude/agents/builder.md` holds the builder's tools, worktree and turn cap.
+- `.claude/settings.json` holds `worktree.baseRef` and the allow list.
 
-- Two builders on one file. For example, ILI-106b and ILI-106c both add a line to `services/api/src/app.ts`. The planner's Parallel section names that, so you merge one at a time.
-- An allow rule is also a door. `bun test *` runs code the builder wrote, and that code could read any file. The guard still blocks a direct run of `holdout/`, but the strongest wall is the sandbox from Tool Boundaries and Safety Hooks.
-- A clean review is not an approval. For example, ILI-106b changes `services/api/src/db.ts`, a high risk file, and governance asks for 2 approvals. In our run, Claude merged it anyway. A prompt cannot hold a merge. The factory's merge-approval gate can.
-- A reviewer that can edit. If it can fix what it finds, it stops being a reviewer. Keep its tools to Read, Grep and Glob.
-- Too many agents. Each one costs its own context. Split only work that truly does not depend on other work.
+Watch for these:
 
-## Results
+- Two builders on one file. For example, ILI-106b and ILI-106c both add a line to `services/api/src/app.ts`. The planner's Parallel section names that.
+- An allow rule is also a door. `bun test *` runs code the builder wrote. The strongest wall is the sandbox from Tool Boundaries and Safety Hooks.
+- A clean review is not an approval. ILI-106b changes `services/api/src/db.ts`, a high risk file. In our run, Claude merged it anyway. Only the factory's merge-approval gate can hold a merge.
+- A reviewer that can edit stops being a reviewer. Keep its tools to Read, Grep and Glob.
 
-- The naive run started 3 sub-agents in one turn and the hidden tests passed. But 0 reviews ran and 4 calls were denied. <!-- run: 06-subagents-naive.json#measures/agents_in_one_turn #measures/reviewer_calls #measures/permission_denials -->
-- The ordered run built the blocking ticket alone, then ran 2 builders at once. The reviewer gave 3 clean verdicts, one per ticket. <!-- run: 06-subagents-ordered.json#measures/builders_at_once #measures/reviews -->
-- 1 of the 3 merges had a conflict. The merge-resolver fixed it, and 45 api tests passed. <!-- run: 06-subagents-ordered.json#measures/merge_conflicts #measures/merges #measures/api_tests_after_merge -->
-- The adversarial tester wrote 28 edge-case tests, and 1 found a real bug. After the fix, all 1000 parity queries matched. <!-- run: 06-subagents-ili104.json#measures/tester_tests #measures/tester_failures_found #measures/parity_matches -->
-- 5 calls were still denied, such as a chained `git checkout` the allow list does not cover. <!-- run: 06-subagents-ordered.json#measures/permission_denials -->
+## 5. Self-Check
 
-## Where to go next
+**Question:** Why can you trust the reviewer not to change the code?
 
-The builders and the reviewer now work, but the agent still decides when it is done. Next, code decides: verify scripts, a gate that blocks a stop while tests fail, and a lock on test files. That is Deterministic Verification Gates.
+**Answer:** Its tools are Read, Grep and Glob only. Tools set the role, whatever its prompt says.
+
+**Next:** [Deterministic Verification Gates](./07-gates.md)

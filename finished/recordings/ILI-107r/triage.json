@@ -1,0 +1,16 @@
+{
+  "id": "ILI-107r",
+  "type": "security",
+  "risk": "medium",
+  "files": ["services/api/src/csv.ts", "services/api/tests/api.test.ts"],
+  "questions": [
+    "Should the guard apply to every CSV cell or only to the title column? AC-1 names only the title.",
+    "Should a title that starts with a tab or carriage return also get a leading '? The ticket lists only = + - @.",
+    "Should the quote character be added before or after the csvCell escaping of commas, quotes and new lines?"
+  ],
+  "assumptions": [
+    "The guard applies only to the title column, as AC-1 says. The key, state, assignee and other columns are not changed.",
+    "Only the four characters = + - @ at the start of a title trigger the guard. Tab and carriage return are not added.",
+    "The ' goes in front of the title first, then the normal CSV escaping runs, so a title with a comma or quote still quotes correctly."
+  ]
+}

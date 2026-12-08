@@ -20,6 +20,8 @@ The example app is iLinear, a small issue tracker. It ships with real faults, su
 
 ![The iLinear board at 1440 wide, signed in as Alice](docs/images/board-1440.png)
 
+> **Shows:** the board on a wide screen, with issues in their state columns.
+
 The factory runs each ticket through these stages. The stage list comes from `.ai-sdlc/workflows.json`.
 
 ```mermaid
@@ -72,9 +74,13 @@ The board on a phone, 375 wide:
 
 ![The iLinear board at 375 wide](docs/images/board-375.png)
 
+> **Shows:** the same board on a phone screen.
+
 One issue with its comments:
 
 ![Issue ACME-3 with two comments](docs/images/issue-with-comments.png)
+
+> **Shows:** one issue page with its comments.
 
 ### The faults you will fix
 
@@ -82,10 +88,16 @@ ILI-101: the board asks the api for the workspace, and the reply holds the webho
 
 ![The GET /api/workspaces reply with signingSecret marked](docs/images/fault-ili-101-secret.png)
 
+> **Shows:** the api reply that leaks a signing secret to the browser.
+
 ILI-106: Gina is a guest, yet she can change the priority of an issue, and it saves.
 
 ![Gina, a guest, sees Saved. after she changes a priority](docs/images/fault-ili-106-guest-edit.png)
 
+> **Shows:** a guest who can still change an issue.
+
 ILI-121: Alice is in Acme, yet search shows her issues from Globex.
 
 ![The GET /api/search reply with Globex issues marked](docs/images/fault-ili-121-search.png)
+
+> **Shows:** search results that include another workspace.

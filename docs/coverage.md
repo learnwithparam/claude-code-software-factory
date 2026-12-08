@@ -101,6 +101,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | ILI-127 (webhook URL inside our network) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-127/` | built |
 | ILI-128 (a person or cycle from another workspace) fails at 00 for a named AC and passes with its patch | Homework | `holdout/ILI-128/` | built |
 | ILI-107 fails at 00 for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107/` | built |
+| ILI-107r fails on the ILI-107 fix for a named AC and passes with its patch | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | built |
 | ILI-106 fails at 00 for a named AC and passes with its patch | Parallel Sub-Agents with Worktrees | `holdout/ILI-106/` | built |
 | ILI-106a fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106a/` | built |
 | ILI-106b fails on its parents' tree for a named AC and passes with its patch | Homework | `holdout/ILI-106b/` | built |
@@ -182,7 +183,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | A stage prompt names the ticket file once | Capstone Sprint from Issue to PR | `factory/tests/executors.test.ts::triage, whose input is the ticket, is told to start from the ticket once` | built |
 | The label workflow is optional and waits for factory:ready | Capstone Sprint from Issue to PR | `tests/repo.test.ts::the optional label workflow waits for factory:ready` | built |
 | The assignment diff matches the run's change by patch id | Capstone Sprint from Issue to PR | `assignment/check.test.ts::a change.diff that differs from the real diff fails` | built |
-| The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `holdout/ILI-107r/` | planned |
+| The ratchet turns a reviewer note into a hidden test | Capstone Sprint from Issue to PR | `checks/08-capstone.ts::the ratchet: a live ILI-107r run fixed the review's note, GREEN with its own holdout` | built |
 | ILI-106a, b and c each have their own hidden tests, graded on top of their parents | Homework | `tests/docs/holdout-proof.test.ts::a child ticket is graded on top of its parents' patches` | built |
 | Two new security tickets: SSRF and cross-workspace ids | Homework | `tests/repo.test.ts::all 21 workshop tickets are there` | built |
 | bun run verify ILI-125 grades one ticket | Homework | `tests/scripts/verify-ticket.test.ts::verify ILI-125 fails before its patch and passes after` | built |
@@ -190,7 +191,7 @@ Every rule in `checks/` and every holdout folder must be named in some row.
 | bin/factory triage runs only triage | Pre-work | `factory/tests/run.test.ts::stopAfter triage runs only triage, and a later run picks up at spec` | built |
 | bin/factory verify runs the gates for the ticket's type | Pre-work | `factory/tests/cli.test.ts::bin/factory verify runs the script for the ticket's change type` | built |
 | Each heavy run is recorded three times with min, median and max | Capstone Sprint from Issue to PR | `tests/docs/measures-coverage.test.ts::a variance folder with two runs fails` | planned |
-| Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a Results number with no run comment fails`, `tests/docs/lessons.test.ts::a Results number that cites another lesson's run fails` | built |
+| Every Results number on a page is tied to a key in its own lesson's run | Pre-work | `tests/docs/lessons.test.ts::a measured number with no run comment fails`, `tests/docs/lessons.test.ts::a measured number that cites another lesson's run fails` | built |
 | Every run file names a commit that is in git | Pre-work | `tests/docs/measures-coverage.test.ts::a run file whose commit is not in git fails` | built |
 | Every sentence on how Claude Code behaves links the docs | Pre-work | `tests/docs/claims.test.ts::every Claude Code claim has a docs link` | built |
 | The README and every lesson show a real screenshot | Pre-work | `tests/docs/pictures.test.ts::a README with no image fails`, `tests/docs/pictures.test.ts::a lesson page with no image fails, and an image inside a code fence does not count` | built |

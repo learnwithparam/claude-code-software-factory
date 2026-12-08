@@ -14,7 +14,9 @@
       "!apps/web/dist",
       "!.tsbuild",
       "!fixtures/lint",
-      "!**/*.md"
+      "!**/*.md",
+      "!scripts/learner-clarity.mjs",
+      "!scripts/plain-english.mjs"
     ]
   },
   "formatter": {

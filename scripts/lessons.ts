@@ -1,11 +1,12 @@
 // bun scripts/lessons.ts [files...]: every lesson page has the same shape.
 // It checks each docs/learner/NN-*.md page except 00-setup.md:
 // - frontmatter with a title and a description
-// - the nine ## headings, in order, and no other ## heading
-// - at least one ```prompt fence under "## Build it" (the learner prompts, never types code)
-// - at least one ```mermaid block under "## How it works"
+// - teach's five ## headings, in order, and no other ## heading (scripts/learner-clarity.mjs
+//   checks what goes inside each part; tests/docs/lessons.test.ts pins both lists together)
+// - at least one ```prompt fence under the hands-on steps (the learner prompts, never types code)
+// - at least one ```mermaid block under the picture part
 // - no ordinal labels such as "lab one" or "step 3": lessons get reordered
-// - every number under "## Results" is proved by a run key: the line ends with
+// - every number under "### What we measured" is proved by a run key: the line ends with
 //   <!-- run: NN-name.json#measures/turns #measures/files_changed -->, one key per number, in
 //   order, from a run file of the page's own number. TBD-dry-run warns until the dry run day.
 // Exit 1 on any error. Warnings print but do not fail.
@@ -14,16 +15,14 @@ import { join, relative, resolve } from "node:path";
 import { ROOT } from "./structure";
 
 export const HEADINGS = [
-  "## The problem",
-  "## What you build",
-  "## How it works",
-  "## Build it",
-  "## Prove it",
-  "## Stuck points",
-  "## What to watch for",
-  "## Results",
-  "## Where to go next",
+  "## 1. Hook & Goal",
+  "## 2. Picture & Mental Model",
+  "## 3. Hands-On Steps",
+  "## 4. Code Pointer",
+  "## 5. Self-Check",
 ];
+export const [HOOK, PICTURE, STEPS] = HEADINGS;
+export const MEASURED = "### What we measured";
 
 // The timed dry run fills every TBD-dry-run number. From this day on, one left over fails.
 export const DRY_RUN_DAY = "2026-12-10";
@@ -77,10 +76,12 @@ export function headingsOf(markdown: string): string[] {
   return texts.filter((text) => /^## /.test(text));
 }
 
-// The lines under one ## heading, up to the next ## heading outside code.
+// The lines under one heading, up to the next heading of the same or a higher level outside code.
 export function sectionOf(markdown: string, heading: string): Line[] {
   const lines = linesOf(markdown);
-  const isHeading = (line: Line) => line.fence === "" && /^## /.test(line.text);
+  const level = heading.indexOf(" ");
+  const isHeading = (line: Line) =>
+    line.fence === "" && new RegExp(`^#{1,${level}} `).test(line.text);
   const start = lines.findIndex((line) => isHeading(line) && line.text.trimEnd() === heading);
   if (start < 0) return [];
   const rest = lines.slice(start + 1);
@@ -112,11 +113,14 @@ function headingProblems(markdown: string): string[] {
 
 function fenceProblems(markdown: string): string[] {
   const problems: string[] = [];
-  if (!opensFence(sectionOf(markdown, "## Build it"), "prompt")) {
-    problems.push('"## Build it" has no ```prompt fence: every step is a prompt to Claude');
+  if (!opensFence(sectionOf(markdown, STEPS), "prompt")) {
+    problems.push(`"${STEPS}" has no \`\`\`prompt fence: every step is a prompt to Claude`);
   }
-  if (!opensFence(sectionOf(markdown, "## How it works"), "mermaid")) {
-    problems.push('"## How it works" has no ```mermaid diagram');
+  if (!sectionOf(markdown, HOOK).some((line) => line.text.trimEnd() === MEASURED)) {
+    problems.push(`"${HOOK}" has no "${MEASURED}": the before and after numbers of a real run`);
+  }
+  if (!opensFence(sectionOf(markdown, PICTURE), "mermaid")) {
+    problems.push(`"${PICTURE}" has no \`\`\`mermaid diagram`);
   }
   return problems;
 }
@@ -131,9 +135,15 @@ const ORDINAL_LABELS = [
   new RegExp(`\\bnext\\s+(?:${UNITS})\\b[^.\\n]{0,12}\\d`, "gi"),
 ];
 
+// teach's layout numbers the steps inside one lesson as "### Step 1: ...". Those stay put when
+// lessons move, so the heading itself is not an ordinal label.
+const STEP_HEADING = /^### Step \d+: /;
+
 // Ordinal labels go stale when lessons move. Name the lesson instead.
 export function ordinalProblems(markdown: string): string[] {
-  const readable = linesOf(markdown).filter((line) => !line.isFence);
+  const readable = linesOf(markdown).filter(
+    (line) => !line.isFence && !(line.fence === "" && STEP_HEADING.test(line.text)),
+  );
   const shown = readable.filter((line) => line.fence === "" || line.fence === "prompt");
   const text = shown.map((line) => line.text).join("\n");
   const hits = ORDINAL_LABELS.flatMap((pattern) => text.match(pattern) ?? []);
@@ -183,22 +193,22 @@ type RunKey = { name: string; key: string };
 // Empty when the key proves the number, else what is wrong.
 function keyProblem(token: string, cited: RunKey, page: string, root: string): string {
   if (page && !cited.name.startsWith(`${page}-`)) {
-    return `Results number "${token}" cites ${cited.name}, which is not a ${page}- run`;
+    return `Measured number "${token}" cites ${cited.name}, which is not a ${page}- run`;
   }
   const value = runValue(root, cited.name, cited.key);
   if (sameNumber(token, value)) return "";
   const found = value === undefined ? "no such key" : JSON.stringify(value);
-  return `Results number "${token}" does not match ${cited.name}#${cited.key} (${found})`;
+  return `Measured number "${token}" does not match ${cited.name}#${cited.key} (${found})`;
 }
 
-// Each number on a Results line must be proved by the matching key of its run comment.
+// Each number on a measured line must be proved by the matching key of its run comment.
 function lineProblems(line: string, page: string, root: string): string[] {
   const tokens = claimsIn(line).match(/\d[\d,]*(?:\.\d+)?%?/g) ?? [];
   const keys = runKeys(line);
   if (keys.length !== tokens.length) {
     const want = `${tokens.length} keys for ${tokens.join(", ") || "no numbers"}`;
     const fix = "add <!-- run: NN-file.json#key -->, one key per number";
-    return [`Results line names ${keys.length} run keys but needs ${want}: ${fix}`];
+    return [`Measured line names ${keys.length} run keys but needs ${want}: ${fix}`];
   }
   const empty = { name: "", key: "" };
   return tokens
@@ -207,9 +217,7 @@ function lineProblems(line: string, page: string, root: string): string[] {
 }
 
 export function resultProblems(markdown: string, page: string, root: string, today: string) {
-  const prose = sectionOf(markdown, "## Results").filter(
-    (line) => line.fence === "" && !line.isFence,
-  );
+  const prose = sectionOf(markdown, MEASURED).filter((line) => line.fence === "" && !line.isFence);
   const problems: Omit<Problem, "file">[] = prose.flatMap((line) =>
     lineProblems(line.text, page, root).map((message) => ({ level: "error" as const, message })),
   );
@@ -220,7 +228,7 @@ export function resultProblems(markdown: string, page: string, root: string, tod
       .split(NOT_YET_MEASURED).length - 1;
   if (waiting > 0) {
     const level = today >= DRY_RUN_DAY ? "error" : "warn";
-    const message = `${waiting} ${NOT_YET_MEASURED} left under Results`;
+    const message = `${waiting} ${NOT_YET_MEASURED} left under "${MEASURED}"`;
     problems.push({ level, message: `${message}; it fails from ${DRY_RUN_DAY}` });
   }
   return problems;

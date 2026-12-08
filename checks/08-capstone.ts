@@ -10,6 +10,7 @@ import { events, toolCalls, toolResults } from "./lib/transcript";
 
 const ID = "ILI-107";
 const SAVED = `finished/recordings/${ID}`;
+const RATCHET = "ILI-107r";
 
 type Workflow = { stages?: { id: string; kind?: string }[] };
 type History = { stage: string; at: string }[];
@@ -127,6 +128,25 @@ export const rules: Rule[] = [
       return runMainTest(dir, "assignment/check.test.ts", 6);
     },
     tryNext: `Run bun run factory ${ID} --replay, then bun test ./assignment/check.test.ts`,
+  },
+  {
+    says: "the ratchet: a live ILI-107r run fixed the review's note, GREEN with its own holdout",
+    kind: "behavioral",
+    test: (dir) => {
+      const folder = join(dir, "finished/recordings");
+      const saved = `${RATCHET}/state.json`;
+      if (!checkRecording(folder, `${RATCHET}/build.jsonl`).ok) return false;
+      for (const file of [saved, `${RATCHET}/evidence.json`, `${RATCHET}/change.diff`]) {
+        if (hashListed(folder, file, readManifest(folder))) return false;
+      }
+      const state = readJson<{ state?: string; mode?: string }>(folder, saved);
+      const evidence = readJson<Evidence>(folder, `${RATCHET}/evidence.json`);
+      const green = evidence?.status === "GREEN" && (evidence.gates ?? []).includes("holdout");
+      const patch = read(dir, `finished/reference/${RATCHET}.patch`);
+      const sameFix = patch !== "" && patch === read(folder, `${RATCHET}/change.diff`);
+      return state?.state === "draft_pr" && state.mode === "live" && green && sameFix;
+    },
+    tryNext: "Run bun run factory ILI-107r, save it with save-session --run, copy its change.diff",
   },
 ];
 

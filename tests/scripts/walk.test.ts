@@ -85,7 +85,7 @@ test("a crash on the tag before is shown as ERROR, not as a plain fail", () => {
 test("an edited walk doc fails the walk", () => {
   walk("--write");
   const doc = join(repo, "docs", "checkpoint-walk.md");
-  writeFileSync(doc, readFileSync(doc, "utf8").replace("NO", "yes"));
+  writeFileSync(doc, `${readFileSync(doc, "utf8")}\n| an edited row |\n`);
   expect(walk().output).toContain("docs/checkpoint-walk.md differs from this walk");
 });
 
