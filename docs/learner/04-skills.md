@@ -123,11 +123,11 @@ Subject: [PATCH 2/2] fix(ILI-112): only save a PATCH when its version matches
 
 ### Step 4: Prove it
 
-Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
 ```bash
 git log --oneline -3
-git checkout main -- checks finished
+git checkout main -- checks finished docs/recordings.lock
 bun run verify 04
 ```
 

@@ -136,12 +136,12 @@ Review the pull request the way the gates taught you. Open the [ILI-107 pull req
 
 When it reaches `draft_pr`, save it so anyone can replay it.
 
-Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
 ```bash
 bun run save-session --run ILI-107
 bun run factory ILI-107 --replay
-git checkout main -- checks finished
+git checkout main -- checks finished docs/recordings.lock
 bun run verify 08
 ```
 

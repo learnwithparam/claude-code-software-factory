@@ -162,12 +162,12 @@ If you are the product owner, write `holdout/ILI-105/scenarios.md` yourself, in 
 
 ### Step 7: Prove it
 
-Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy both from main first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
 ```bash
 bun run check-spec fixtures/specs/broken-spec.md backlog/ILI-105.md
 bun run check-spec .ai-sdlc/runs/ILI-105/spec.md
-git checkout main -- checks finished
+git checkout main -- checks finished docs/recordings.lock
 bun run verify 03
 ```
 

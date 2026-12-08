@@ -72,7 +72,7 @@ const rules: Rule[] = [
         const firstWord = description.split(" ")[0] ?? "";
         return (
           /^[A-Z][a-z]+s$/.test(firstWord) &&
-          /\bUse (it )?(when|whenever|to|before)\b/.test(description)
+          /\bUse (it )?(when|whenever|to|before|after)\b/.test(description)
         );
       }),
     tryNext: 'Start each description with a verb such as "Splits", then add "Use when ..."',
