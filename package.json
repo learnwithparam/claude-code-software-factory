@@ -29,6 +29,7 @@
     "walk": "bun scripts/test-checkpoints.ts",
     "nightly": "bun scripts/nightly.ts",
     "syllabus": "bun scripts/syllabus.ts",
+    "hooks:install": "git config core.hooksPath scripts/git",
     "save-session": "bun scripts/save-session.ts",
     "plain-english": "bun scripts/plain-english.ts",
     "readable": "bun scripts/readable.ts",

@@ -13,9 +13,9 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | CLAUDE.md memory | Project Memory with CLAUDE.md | `checks/02-memory.ts`, line cap, paths-only rules, real paths, one-file test command, glossary | built |
 | Agent-readable specs | Agent-Readable Specs and Plans | `checks/03-specs.ts`, check-spec, park on a weak spec, epic split, PM scenarios | built |
 | Skills with scoped tools | Custom Skills and Slash Commands | `checks/04-skills.ts`, narrow grants, no open Bash, typed-only for commits, a recorded red test first | built |
-| Pre-commit hooks | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a staged fake key fails | planned |
-| Dangerous command guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, risky commands exit 2 | planned |
-| Leaked secret guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a key in a write exits 2 | planned |
+| Pre-commit hooks | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a staged fake key fails | built |
+| Dangerous command guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, risky commands exit 2 | built |
+| Leaked secret guard | Tool Boundaries and Safety Hooks | `checks/05-boundaries.ts`, a key in a write exits 2 | built |
 | Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, role and worktree rules | planned |
 | Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error fails | planned |
 | Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, a bug test goes red then green | planned |

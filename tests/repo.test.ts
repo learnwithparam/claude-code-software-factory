@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { findSecret } from "../scripts/secret-shapes";
 import { ROOT } from "../scripts/structure";
 
 function trackedFiles(): string[] {
@@ -28,19 +29,16 @@ describe("CI never calls a model", () => {
 });
 
 describe("no secret shape in tracked files", () => {
-  // The pattern is built from parts so this file does not match itself.
-  const anthropicKey = new RegExp(`${"sk-"}ant-[A-Za-z0-9_-]{20,}`);
-  const githubToken = new RegExp(`${"gh"}p_[A-Za-z0-9]{30,}`);
   const files = trackedFiles().filter(
     (file) => !file.includes("node_modules") && !file.endsWith(".lock"),
   );
 
-  test("no whole Anthropic key or GitHub token is committed", () => {
+  test("no key, token or private key is committed", () => {
     const leaks = files.filter((file) => {
       const path = join(ROOT, file);
       if (!existsSync(path)) return false;
       const text = readFileSync(path, "utf8");
-      return anthropicKey.test(text) || githubToken.test(text);
+      return findSecret(text) !== null;
     });
     expect(leaks).toEqual([]);
   });

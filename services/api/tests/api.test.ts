@@ -104,11 +104,11 @@ describe("issues", () => {
   });
 });
 
-describe("two people change one issue (ILI-112)", () => {
+describe("stale changes", () => {
   test("AC-1: a change with an old version gets 409", async () => {
     const { app } = freshApp();
-    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-    const stale = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
+    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
+    const stale = await call(app, "alice", "PATCH", "/api/issues/ACME-3", {
       version: 1,
       priority: "low",
     });
@@ -116,31 +116,26 @@ describe("two people change one issue (ILI-112)", () => {
     expect(typeof stale.body.error).toBe("string");
   });
 
-  test("AC-2: the newer change is kept after a stale save", async () => {
+  test("AC-2: the newer change is kept", async () => {
     const { app } = freshApp();
-    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
+    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
+    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
     const issue = await call(app, "alice", "GET", "/api/issues/ACME-3");
     expect(issue.body.priority).toBe("urgent");
     expect(issue.body.version).toBe(2);
   });
 
-  test("AC-3: after a 409, a save with the current version still works", async () => {
+  test("AC-3: a change with the current version still works after a stale one", async () => {
     const { app } = freshApp();
-    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
-    const stale = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
-      version: 1,
-      priority: "low",
+    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
+    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
+    const current = await call(app, "alice", "PATCH", "/api/issues/ACME-3", {
+      version: 2,
+      priority: "high",
     });
-    expect(stale.status).toBe(409);
-    const fresh = await call(app, "bob", "GET", "/api/issues/ACME-3");
-    const retry = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
-      version: fresh.body.version,
-      priority: "low",
-    });
-    expect(retry.status).toBe(200);
-    expect(retry.body.priority).toBe("low");
-    expect(retry.body.version).toBe(3);
+    expect(current.status).toBe(200);
+    expect(current.body.priority).toBe("high");
+    expect(current.body.version).toBe(3);
   });
 });
 

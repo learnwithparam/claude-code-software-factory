@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the secret scan on staged lines. Installed by: bun run hooks:install
+exec bun "$(dirname "$0")/pre-commit.ts"

@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "ef4801dd9c2d0af9acb57eb23961bc471ddb672c"
+    "sha": "9bbebf9571db4f2f3d7356aadea38369de675973"
   },
   "tree": {
     "modules": [
@@ -184,6 +184,27 @@
         "key": "m05",
         "title": "Tool Boundaries and Safety Hooks",
         "units": [
+          {
+            "key": "m05-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-05-boundaries",
+                "kind": "lab",
+                "title": "Tool Boundaries and Safety Hooks",
+                "minutes": 45,
+                "body_md": "Read [the lesson](docs/learner/05-boundaries.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/05-boundaries`.",
+                "lab": {
+                  "slug": "05-boundaries",
+                  "repo_path": "checkpoint/05-boundaries"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          },
           {
             "key": "m05-tickets",
             "title": "Tickets",

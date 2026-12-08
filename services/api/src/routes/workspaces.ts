@@ -4,7 +4,6 @@ import type { Workspace } from "@ilinear/schema";
 import { Hono } from "hono";
 import { memberFromRow } from "../auth";
 import type { AppEnv } from "../env";
-import { signingKeyFor } from "../secrets";
 
 type MemberRow = Parameters<typeof memberFromRow>[0];
 
@@ -22,8 +21,8 @@ export const workspaceRoutes = new Hono<AppEnv>()
   .get("/workspaces", (context) => {
     const workspace = workspaceById(context.get("db"), context.get("member").workspaceId);
     if (!workspace) return context.json([]);
-    // The settings page shows the webhook signing secret next to each workspace.
-    return context.json([{ ...workspace, signingSecret: signingKeyFor(workspace.id) }]);
+    // Only public fields. The webhook signing secret never leaves the server.
+    return context.json([{ id: workspace.id, name: workspace.name, slug: workspace.slug }]);
   })
   .get("/members", (context) => {
     const rows = context
