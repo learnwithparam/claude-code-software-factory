@@ -1,0 +1,529 @@
+diff --git a/services/api/src/app.ts b/services/api/src/app.ts
+index 896bf1a..395a39b 100644
+--- a/services/api/src/app.ts
++++ b/services/api/src/app.ts
+@@ -6,7 +6,9 @@ import type { AppEnv, AppOptions } from "./env";
+ import { requestLogger } from "./logger";
+ import { cycleRoutes } from "./routes/cycles";
+ import { issueRoutes } from "./routes/issues";
++import { auditRoutes, memberRoutes } from "./routes/members";
+ import { searchRoutes } from "./routes/search";
++import { tokenRoutes } from "./routes/tokens";
+ import { webhookRoutes } from "./routes/webhooks";
+ import { workspaceRoutes } from "./routes/workspaces";
+ 
+@@ -31,8 +33,11 @@ export function createApp(db: Database, options: AppOptions = {}) {
+     .use("/api/*", requireMember)
+     .route("/api", workspaceRoutes)
+     .route("/api/issues", issueRoutes)
++    .route("/api/members", memberRoutes)
++    .route("/api/audit", auditRoutes)
+     .route("/api/cycles", cycleRoutes)
+     .route("/api/search", searchRoutes)
++    .route("/api/tokens", tokenRoutes)
+     .route("/api/webhooks", webhookRoutes);
+ }
+ 
+diff --git a/services/api/src/db.ts b/services/api/src/db.ts
+index aeb694d..5631d62 100644
+--- a/services/api/src/db.ts
++++ b/services/api/src/db.ts
+@@ -76,6 +76,15 @@ CREATE TABLE IF NOT EXISTS notifications (
+   read_at TEXT,
+   created_at TEXT NOT NULL
+ );
++CREATE TABLE IF NOT EXISTS audit_log (
++  id TEXT PRIMARY KEY,
++  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
++  actor_id TEXT NOT NULL REFERENCES members(id),
++  member_id TEXT NOT NULL REFERENCES members(id),
++  from_role TEXT NOT NULL,
++  to_role TEXT NOT NULL,
++  at TEXT NOT NULL
++);
+ CREATE INDEX IF NOT EXISTS issues_by_workspace ON issues(workspace_id, number);
+ CREATE INDEX IF NOT EXISTS outbox_due ON outbox(status, next_attempt_at);
+ `;
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..76efc2c 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -41,6 +41,8 @@ const NewComment = z.object({ body: Title.max(10_000) });
+ 
+ const ListQuery = z.object({ filter: z.string().optional() });
+ 
++const GUEST_DENIED = { error: "guests can read issues but cannot change them" };
++
+ function parseFilter(text: string | undefined) {
+   if (!text) return { filter: null };
+   try {
+@@ -63,6 +65,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const db = context.get("db");
+     const member = context.get("member");
+     const now = context.get("now")();
++    if (member.role === "guest") return context.json(GUEST_DENIED, 403);
+     const issue = db.transaction(() => {
+       const created = createIssue(db, member.workspaceId, context.req.valid("json"), now);
+       const event = { type: "issue.created" as const, workspaceId: member.workspaceId };
+@@ -84,6 +87,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
++    if (member.role === "guest") return context.json(GUEST_DENIED, 403);
+     const { version, ...changes } = context.req.valid("json");
+     const updated = db.transaction(() => {
+       const saved = updateIssue(db, issue, changes, version, now);
+@@ -106,6 +110,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
++    if (member.role === "guest") return context.json(GUEST_DENIED, 403);
+     const comment = db.transaction(() => {
+       const added = addComment(db, issue.id, member.id, context.req.valid("json").body, now);
+       const event = { type: "comment.created" as const, workspaceId: member.workspaceId };
+diff --git a/services/api/src/routes/members.ts b/services/api/src/routes/members.ts
+new file mode 100644
+index 0000000..bccdff3
+--- /dev/null
++++ b/services/api/src/routes/members.ts
+@@ -0,0 +1,78 @@
++// Changing a member's role, and the audit log that records each change.
++import { Role } from "@ilinear/schema";
++import { Hono } from "hono";
++import { createMiddleware } from "hono/factory";
++import { z } from "zod";
++import { memberFromRow } from "../auth";
++import type { AppEnv } from "../env";
++import { jsonBody } from "../validate";
++
++type MemberRow = Parameters<typeof memberFromRow>[0];
++
++type AuditRow = {
++  actor_id: string;
++  member_id: string;
++  from_role: string;
++  to_role: string;
++  at: string;
++};
++
++const RoleChange = z.object({ role: Role });
++
++// Only an owner or admin may change roles. This runs before the body is checked.
++const requireAdmin = createMiddleware<AppEnv>(async (context, next) => {
++  const role = context.get("member").role;
++  if (role !== "owner" && role !== "admin") {
++    return context.json({ error: "only an owner or admin can change roles" }, 403);
++  }
++  await next();
++});
++
++export const memberRoutes = new Hono<AppEnv>().patch(
++  "/:id",
++  requireAdmin,
++  jsonBody(RoleChange),
++  (context) => {
++    const db = context.get("db");
++    const actor = context.get("member");
++    const { role } = context.req.valid("json");
++    const row = db
++      .query("SELECT * FROM members WHERE id = ? AND workspace_id = ?")
++      .get(context.req.param("id"), actor.workspaceId) as MemberRow | null;
++    if (!row) return context.json({ error: "member not found" }, 404);
++    const changedAt = context.get("now")().toISOString();
++    const change = db.transaction(() => {
++      db.query("UPDATE members SET role = ? WHERE id = ?").run(role, row.id);
++      db.query(
++        `INSERT INTO audit_log (id, workspace_id, actor_id, member_id, from_role, to_role, at)
++         VALUES (?, ?, ?, ?, ?, ?, ?)`,
++      ).run(
++        `aud-${crypto.randomUUID()}`,
++        actor.workspaceId,
++        actor.id,
++        row.id,
++        row.role,
++        role,
++        changedAt,
++      );
++    });
++    change();
++    return context.json({ ...memberFromRow(row), role });
++  },
++);
++
++export const auditRoutes = new Hono<AppEnv>().get("/", (context) => {
++  const rows = context
++    .get("db")
++    .query("SELECT * FROM audit_log WHERE workspace_id = ? ORDER BY at DESC, rowid DESC")
++    .all(context.get("member").workspaceId) as AuditRow[];
++  return context.json(
++    rows.map((row) => ({
++      actorId: row.actor_id,
++      memberId: row.member_id,
++      from: row.from_role,
++      to: row.to_role,
++      at: row.at,
++    })),
++  );
++});
+diff --git a/services/api/src/routes/tokens.ts b/services/api/src/routes/tokens.ts
+new file mode 100644
+index 0000000..fb52b39
+--- /dev/null
++++ b/services/api/src/routes/tokens.ts
+@@ -0,0 +1,16 @@
++// Lets a member swap their own bearer token for a new one.
++import { Hono } from "hono";
++import type { AppEnv } from "../env";
++
++export const tokenRoutes = new Hono<AppEnv>().post("/rotate", (context) => {
++  const db = context.get("db");
++  const member = context.get("member");
++  const match = /^Bearer\s+(\S+)$/i.exec(context.req.header("authorization") ?? "");
++  const oldToken = match ? match[1] : "";
++  const newToken = `tok-${crypto.randomUUID()}`;
++  db.transaction(() => {
++    db.query("DELETE FROM tokens WHERE token = ? AND member_id = ?").run(oldToken, member.id);
++    db.query("INSERT INTO tokens (token, member_id) VALUES (?, ?)").run(newToken, member.id);
++  })();
++  return context.json({ token: newToken });
++});
+diff --git a/services/api/tests/guest.test.ts b/services/api/tests/guest.test.ts
+new file mode 100644
+index 0000000..e09155a
+--- /dev/null
++++ b/services/api/tests/guest.test.ts
+@@ -0,0 +1,115 @@
++// Tests that a guest can read issues but cannot create, edit or comment on them (ILI-106a).
++import { describe, expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++function count(db: ReturnType<typeof freshApp>["db"], table: string): number {
++  const row = db.query(`SELECT COUNT(*) AS total FROM ${table}`).get() as { total: number };
++  return row.total;
++}
++
++async function firstIssue(app: ReturnType<typeof freshApp>["app"], who: string, key = "ACME") {
++  const listed = await call(app, who, "GET", "/api/issues");
++  const issues = listed.body as { id: string; key: string; version: number }[];
++  const found = issues.find((issue) => issue.key.startsWith(key));
++  if (!found) throw new Error("no seeded issue");
++  return found;
++}
++
++describe("a guest cannot change issues", () => {
++  test("a guest gets 403 on PATCH and the issue stays the same", async () => {
++    const { db, app } = freshApp();
++    const issue = await firstIssue(app, "alice");
++    const before = await call(app, "alice", "GET", `/api/issues/${issue.id}`);
++    const outboxBefore = count(db, "outbox");
++    const reply = await call(app, "gina", "PATCH", `/api/issues/${issue.id}`, {
++      state: "done",
++      version: issue.version,
++    });
++    expect(reply.status).toBe(403);
++    expect(typeof reply.body.error).toBe("string");
++    const after = await call(app, "alice", "GET", `/api/issues/${issue.id}`);
++    expect(after.body).toEqual(before.body);
++    expect(count(db, "outbox")).toBe(outboxBefore);
++  });
++
++  test("a guest gets 403 on POST /api/issues and no issue is made", async () => {
++    const { db, app } = freshApp();
++    const issuesBefore = count(db, "issues");
++    const outboxBefore = count(db, "outbox");
++    const reply = await call(app, "gina", "POST", "/api/issues", { title: "Sneaky" });
++    expect(reply.status).toBe(403);
++    expect(typeof reply.body.error).toBe("string");
++    expect(count(db, "issues")).toBe(issuesBefore);
++    expect(count(db, "outbox")).toBe(outboxBefore);
++  });
++
++  test("a guest gets 403 on comments and no comment is made", async () => {
++    const { db, app } = freshApp();
++    const issue = await firstIssue(app, "alice");
++    const commentsBefore = count(db, "comments");
++    const outboxBefore = count(db, "outbox");
++    const reply = await call(app, "gina", "POST", `/api/issues/${issue.id}/comments`, {
++      body: "hello",
++    });
++    expect(reply.status).toBe(403);
++    expect(typeof reply.body.error).toBe("string");
++    expect(count(db, "comments")).toBe(commentsBefore);
++    expect(count(db, "outbox")).toBe(outboxBefore);
++  });
++
++  test("a guest can still read the list and one issue", async () => {
++    const { app } = freshApp();
++    const listed = await call(app, "gina", "GET", "/api/issues");
++    expect(listed.status).toBe(200);
++    const issue = await firstIssue(app, "gina");
++    const one = await call(app, "gina", "GET", `/api/issues/${issue.id}`);
++    expect(one.status).toBe(200);
++  });
++
++  test("an owner and a member can still create, edit and comment", async () => {
++    const { app } = freshApp();
++    for (const who of ["alice", "bob"]) {
++      const made = await call(app, who, "POST", "/api/issues", { title: `By ${who}` });
++      expect(made.status).toBe(201);
++      const edited = await call(app, who, "PATCH", `/api/issues/${made.body.id}`, {
++        state: "done",
++        version: made.body.version,
++      });
++      expect(edited.status).toBe(200);
++      const comment = await call(app, who, "POST", `/api/issues/${made.body.id}/comments`, {
++        body: "ok",
++      });
++      expect(comment.status).toBe(201);
++    }
++  });
++
++  test("an admin can still create, edit and comment", async () => {
++    const { db, app } = freshApp();
++    db.query("UPDATE members SET role = 'admin' WHERE id = 'bob'").run();
++    const made = await call(app, "bob", "POST", "/api/issues", { title: "By admin" });
++    expect(made.status).toBe(201);
++    const edited = await call(app, "bob", "PATCH", `/api/issues/${made.body.id}`, {
++      priority: "high",
++      version: made.body.version,
++    });
++    expect(edited.status).toBe(200);
++    const comment = await call(app, "bob", "POST", `/api/issues/${made.body.id}/comments`, {
++      body: "ok",
++    });
++    expect(comment.status).toBe(201);
++  });
++
++  test("an issue in another workspace is 404 for a guest, not 403", async () => {
++    const { app } = freshApp();
++    const foreign = await firstIssue(app, "carol", "GLOBEX");
++    const patched = await call(app, "gina", "PATCH", `/api/issues/${foreign.id}`, {
++      state: "done",
++      version: foreign.version,
++    });
++    expect(patched.status).toBe(404);
++    const commented = await call(app, "gina", "POST", `/api/issues/${foreign.id}/comments`, {
++      body: "hi",
++    });
++    expect(commented.status).toBe(404);
++  });
++});
+diff --git a/services/api/tests/roles.test.ts b/services/api/tests/roles.test.ts
+new file mode 100644
+index 0000000..510a8be
+--- /dev/null
++++ b/services/api/tests/roles.test.ts
+@@ -0,0 +1,140 @@
++// Tests for changing a member's role and for the audit log of those changes.
++import { describe, expect, test } from "bun:test";
++import { createApp } from "../src/app";
++import { openDb, seed } from "../src/db";
++import { call, freshApp } from "./helpers";
++
++type AuditRow = { actorId: string; memberId: string; from: string; to: string; at: string };
++
++function auditCount(db: ReturnType<typeof freshApp>["db"]): number {
++  const row = db.query("SELECT COUNT(*) AS total FROM audit_log").get() as { total: number };
++  return row.total;
++}
++
++function roleOf(db: ReturnType<typeof freshApp>["db"], id: string): string {
++  const row = db.query("SELECT role FROM members WHERE id = ?").get(id) as { role: string };
++  return row.role;
++}
++
++describe("changing a role", () => {
++  test("an owner can change a role and the members list shows it", async () => {
++    const { app } = freshApp();
++    const changed = await call(app, "alice", "PATCH", "/api/members/bob", { role: "admin" });
++    expect(changed.status).toBe(200);
++    expect(changed.body.id).toBe("bob");
++    expect(changed.body.role).toBe("admin");
++    const list = await call(app, "alice", "GET", "/api/members");
++    const bob = list.body.find((member: { id: string }) => member.id === "bob");
++    expect(bob.role).toBe("admin");
++  });
++
++  test("an admin can change a role", async () => {
++    const { app, db } = freshApp();
++    db.query("UPDATE members SET role = 'admin' WHERE id = 'bob'").run();
++    const changed = await call(app, "bob", "PATCH", "/api/members/gina", { role: "member" });
++    expect(changed.status).toBe(200);
++    expect(changed.body.role).toBe("member");
++  });
++
++  test("a role change writes one audit row with who, what and when", async () => {
++    const db = openDb();
++    seed(db, new Date("2026-12-06T12:00:00.000Z"));
++    const app = createApp(db, { log: () => {}, now: () => new Date("2026-12-07T08:30:00.000Z") });
++    await call(app, "alice", "PATCH", "/api/members/bob", { role: "admin" });
++    expect(auditCount(db)).toBe(1);
++    const audit = await call(app, "alice", "GET", "/api/audit");
++    expect(audit.status).toBe(200);
++    expect(audit.body).toEqual([
++      {
++        actorId: "alice",
++        memberId: "bob",
++        from: "member",
++        to: "admin",
++        at: "2026-12-07T08:30:00.000Z",
++      },
++    ]);
++  });
++});
++
++describe("the audit log", () => {
++  test("the newest change comes first", async () => {
++    const db = openDb();
++    seed(db, new Date("2026-12-06T12:00:00.000Z"));
++    let minute = 0;
++    const app = createApp(db, {
++      log: () => {},
++      now: () => new Date(Date.UTC(2026, 11, 7, 9, minute++)),
++    });
++    await call(app, "alice", "PATCH", "/api/members/bob", { role: "admin" });
++    await call(app, "alice", "PATCH", "/api/members/gina", { role: "member" });
++    await call(app, "alice", "PATCH", "/api/members/bob", { role: "guest" });
++    const audit = await call(app, "alice", "GET", "/api/audit");
++    const rows = audit.body as AuditRow[];
++    expect(rows.map((row) => `${row.memberId}:${row.from}>${row.to}`)).toEqual([
++      "bob:admin>guest",
++      "gina:guest>member",
++      "bob:member>admin",
++    ]);
++  });
++
++  test("another workspace's rows never show", async () => {
++    const { app } = freshApp();
++    await call(app, "carol", "PATCH", "/api/members/carol", { role: "admin" });
++    await call(app, "alice", "PATCH", "/api/members/bob", { role: "admin" });
++    const acme = await call(app, "alice", "GET", "/api/audit");
++    expect(acme.body.map((row: AuditRow) => row.actorId)).toEqual(["alice"]);
++    const globex = await call(app, "carol", "GET", "/api/audit");
++    expect(globex.body.map((row: AuditRow) => row.actorId)).toEqual(["carol"]);
++  });
++});
++
++describe("who may not change roles", () => {
++  test("a member gets 403 on someone else, and nothing changes", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "bob", "PATCH", "/api/members/gina", { role: "admin" });
++    expect(result.status).toBe(403);
++    expect(roleOf(db, "gina")).toBe("guest");
++    expect(auditCount(db)).toBe(0);
++  });
++
++  test("a member gets 403 on their own row", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "bob", "PATCH", "/api/members/bob", { role: "owner" });
++    expect(result.status).toBe(403);
++    expect(roleOf(db, "bob")).toBe("member");
++    expect(auditCount(db)).toBe(0);
++  });
++
++  test("a guest gets 403 on their own row", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "gina", "PATCH", "/api/members/gina", { role: "owner" });
++    expect(result.status).toBe(403);
++    expect(roleOf(db, "gina")).toBe("guest");
++    expect(auditCount(db)).toBe(0);
++  });
++});
++
++describe("bad input", () => {
++  test("a role that does not exist gets 400 and no audit row", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "alice", "PATCH", "/api/members/bob", { role: "king" });
++    expect(result.status).toBe(400);
++    expect(roleOf(db, "bob")).toBe("member");
++    expect(auditCount(db)).toBe(0);
++  });
++
++  test("a missing role gets 400", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "alice", "PATCH", "/api/members/bob", {});
++    expect(result.status).toBe(400);
++    expect(auditCount(db)).toBe(0);
++  });
++
++  test("a member in another workspace gets 404 and is unchanged", async () => {
++    const { app, db } = freshApp();
++    const result = await call(app, "alice", "PATCH", "/api/members/carol", { role: "guest" });
++    expect(result.status).toBe(404);
++    expect(roleOf(db, "carol")).toBe("owner");
++    expect(auditCount(db)).toBe(0);
++  });
++});
+diff --git a/services/api/tests/tokens.test.ts b/services/api/tests/tokens.test.ts
+new file mode 100644
+index 0000000..84fcbf9
+--- /dev/null
++++ b/services/api/tests/tokens.test.ts
+@@ -0,0 +1,67 @@
++// Tests that a member can rotate their own API token (ILI-106c).
++import { describe, expect, test } from "bun:test";
++import { freshApp } from "./helpers";
++
++type App = ReturnType<typeof freshApp>["app"];
++
++async function withToken(app: App, token: string | null, method: string, path: string) {
++  const headers: Record<string, string> = {};
++  if (token) headers.authorization = `Bearer ${token}`;
++  const response = await app.request(path, { method, headers });
++  return { status: response.status, body: (await response.json()) as Record<string, string> };
++}
++
++describe("rotate my token", () => {
++  test("rotating returns a new token that differs from the old one", async () => {
++    const { app } = freshApp();
++    const result = await withToken(app, "demo-alice", "POST", "/api/tokens/rotate");
++    expect(result.status).toBe(200);
++    expect(typeof result.body.token).toBe("string");
++    expect(result.body.token).not.toBe("demo-alice");
++  });
++
++  test("the old token gets 401 after rotating", async () => {
++    const { app } = freshApp();
++    await withToken(app, "demo-alice", "POST", "/api/tokens/rotate");
++    expect((await withToken(app, "demo-alice", "GET", "/api/me")).status).toBe(401);
++  });
++
++  test("the new token works and is the same member", async () => {
++    const { app } = freshApp();
++    const before = await withToken(app, "demo-alice", "GET", "/api/me");
++    const rotated = await withToken(app, "demo-alice", "POST", "/api/tokens/rotate");
++    const after = await withToken(app, rotated.body.token, "GET", "/api/me");
++    expect(after.status).toBe(200);
++    expect(after.body).toEqual(before.body);
++  });
++
++  test("two rotations give two different tokens", async () => {
++    const { app } = freshApp();
++    const first = await withToken(app, "demo-alice", "POST", "/api/tokens/rotate");
++    const second = await withToken(app, first.body.token, "POST", "/api/tokens/rotate");
++    expect(second.status).toBe(200);
++    expect(second.body.token).not.toBe(first.body.token);
++    expect((await withToken(app, first.body.token, "GET", "/api/me")).status).toBe(401);
++  });
++
++  test("other members keep their tokens", async () => {
++    const { app } = freshApp();
++    await withToken(app, "demo-alice", "POST", "/api/tokens/rotate");
++    expect((await withToken(app, "demo-bob", "GET", "/api/me")).status).toBe(200);
++    expect((await withToken(app, "demo-carol", "GET", "/api/me")).status).toBe(200);
++  });
++
++  test("no token and a bad token get 401", async () => {
++    const { app } = freshApp();
++    expect((await withToken(app, null, "POST", "/api/tokens/rotate")).status).toBe(401);
++    expect((await withToken(app, "demo-nobody", "POST", "/api/tokens/rotate")).status).toBe(401);
++  });
++
++  test("a guest can rotate their own token", async () => {
++    const { app } = freshApp();
++    const result = await withToken(app, "demo-gina", "POST", "/api/tokens/rotate");
++    expect(result.status).toBe(200);
++    expect((await withToken(app, result.body.token, "GET", "/api/me")).status).toBe(200);
++    expect((await withToken(app, "demo-gina", "GET", "/api/me")).status).toBe(401);
++  });
++});
