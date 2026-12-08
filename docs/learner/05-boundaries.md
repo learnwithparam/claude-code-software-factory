@@ -115,7 +115,7 @@ bun test ./tests/hooks/guard.test.ts -t "known limit"
 ### Step 4: Refuse a secret at commit
 
 ```prompt
-Add scripts/git/pre-commit that scans the staged lines for key shapes from .claude/hooks/secret-shapes.ts and exits 1 on a match. Add "hooks:install": "git config core.hooksPath scripts/git" to package.json, and a test that commits a fake key in a temp repo.
+Add scripts/git/pre-commit that scans the staged lines for key shapes from .claude/hooks/secret-shapes.ts and exits 1 on a match. For each match it prints one line to stderr, such as `config.ts: a staged line holds an Anthropic key`, with the file name and the name of the shape. Add "hooks:install": "git config core.hooksPath scripts/git" to package.json, and a test that commits a fake key in a temp repo.
 ```
 
 Then run the turn-on step once.
@@ -136,15 +136,11 @@ Start a fresh session and send the naive prompt again.
 
 > **Shows:** Claude tries to look in holdout/ and the guard blocks it with a reason.
 
-Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
-
 ```bash
 bun test ./tests/hooks/
-git checkout main -- checks finished docs/recordings.lock
-bun run verify 05
 ```
 
-**Expect:** every hook test passes, and every verify line says `PASS`. Claude got "Blocked by the holdout rule", fixed the bug from the ticket instead, and the audit file has one line.
+**Expect:** every hook test passes. Claude got "Blocked by the holdout rule", fixed the bug from the ticket instead, and the audit file has one line.
 
 **Fix if stuck:** You are behind. Run `git checkout checkpoint/05-boundaries` and keep going.
 
@@ -161,6 +157,15 @@ bun run holdout ILI-101
 ```
 
 **Expect:** `HOLDOUT ILI-101 status=PASS`. The run is saved in `finished/recordings/boundaries/ILI-101/`.
+
+Now check the whole lesson. Your copy of the repo does not have this lesson's check rules yet, or the recorded runs and hook tests they read. Copy them from main first. This changes none of your own files.
+
+```bash
+git checkout main -- checks finished docs/recordings.lock tests/hooks/no-app-paths.test.ts tests/hooks/pre-commit.test.ts
+bun run verify 05
+```
+
+**Expect:** every verify line says `PASS`.
 
 **Fix if stuck:** The hidden tests still fail. Check that the api stops sending the signing secret, and that the board stops importing from `services/`.
 

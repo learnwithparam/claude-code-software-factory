@@ -36,8 +36,14 @@ describe("the Prove it step of each lesson page", () => {
     const text = readFileSync(join(ROOT, "docs/learner", page ?? ""), "utf8");
 
     test(`lesson ${number} copies its check rules, then verifies, from its start tag`, () => {
-      const copy = text.match(/^git checkout (main) -- checks finished docs\/recordings\.lock$/m);
+      const copy = text.match(
+        /^git checkout (main) -- checks finished docs\/recordings\.lock((?: [\w./-]+)*)$/m,
+      );
       expect(copy?.[1]).toBe("main");
+      // A test file the page also copies must exist in main, or the learner's checkout fails.
+      for (const path of (copy?.[2] ?? "").split(" ").filter(Boolean)) {
+        expect(run(ROOT, ["git", "cat-file", "-e", `HEAD:${path}`]).code).toBe(0);
+      }
       expect(text.indexOf(copy?.[0] ?? "")).toBeLessThan(text.indexOf(`bun run verify ${number}`));
 
       const tree = join(scratch, number);
