@@ -7,6 +7,8 @@ description: "Run one ticket through every stage of the factory. A human approve
 
 ## 1. Hook & Goal
 
+**Where you are:** You have built every piece: the blueprint, memory, specs, skills, hooks, sub-agents and gates. Now one command joins them into one run.
+
 **The problem:** One prompt can build a whole ticket. But no human saw the plan, no gate ran the hidden tests, and the PR text has no proof.
 
 **Your goal:** One command runs every stage in order. A human approves the plan, and the run ends in a draft pull request that carries its own proof.

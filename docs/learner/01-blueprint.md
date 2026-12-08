@@ -7,6 +7,8 @@ description: "Put the factory in two files, so every stage hands a real file to 
 
 ## 1. Hook & Goal
 
+**Where you are:** The app runs and every check passes. There is no factory yet, so `bun run factory` stops and names the missing blueprint.
+
 **The problem:** A plan that lives only in the chat ends when the chat ends. The next stage has nothing to read, and no one can approve it.
 
 **Your goal:** Put the factory in two files, so a program can run each stage and a person can check it.

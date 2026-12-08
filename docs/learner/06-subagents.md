@@ -7,6 +7,8 @@ description: "Split one epic across a planner and builders that run at once. A r
 
 ## 1. Hook & Goal
 
+**Where you are:** Hooks now refuse the moves that are never allowed, and log each one. But the factory still builds one ticket at a time.
+
 **The problem:** One agent does one ticket at a time. Ask it for speed, and you get fast code that no one reviewed.
 
 **Your goal:** A planner plans, builders build at once in their own worktrees, and a reviewer checks each diff with fresh eyes.

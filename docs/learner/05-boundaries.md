@@ -7,6 +7,8 @@ description: "Stop the moves an agent must never make. Log each one, and refuse 
 
 ## 1. Hook & Goal
 
+**Where you are:** The repeated steps are now skills, each with a short list of tools. But nothing stops Claude when it breaks a rule.
+
 **The problem:** A rule in a text file is a request, not a wall. Under pressure, Claude runs the hidden tests anyway, and nothing writes it down.
 
 **Your goal:** Deny rules, a hook that runs before every tool call, and a git hook that refuses a secret.
