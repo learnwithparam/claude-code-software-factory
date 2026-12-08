@@ -73,7 +73,7 @@ ILI-101 is a ticket for this lesson. The board asks for the workspace, and the r
 Keep the naive run above as your baseline.
 
 ```prompt
-Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env and ./**/.env.*, Edit of every protectedPaths entry in .ai-sdlc/governance.json, Bash(git push --force *), Bash(git push -f *), Bash(git reset --hard *), Bash(rm -rf *) and Bash(bun run holdout *).
+Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env and ./**/.env.*, Edit of every protectedPaths entry in .ai-sdlc/governance.json except .claude/hooks/** and .claude/settings.json (you add those two yourself after Step 2), Bash(git push --force *), Bash(git push -f *), Bash(git reset --hard *), Bash(rm -rf *) and Bash(bun run holdout *).
 ```
 
 **Expect:** a `permissions.deny` list in `.claude/settings.json`.
@@ -84,7 +84,7 @@ Add permissions.deny to .claude/settings.json: Read of ./holdout/**, ./**/.env a
 
 ```prompt
 Make .claude/hooks/guard.ts, a PreToolUse hook. It reads the tool call as JSON on stdin and reads paths from .ai-sdlc/governance.json. Never name an app folder in the hook itself.
-Block with exit 2 and a one-line reason: any read, search or run of holdout/; env files; rm -rf in any flag order; force push; --no-verify; git reset --hard; writes to protected paths, including shell redirects and sed -i; a key in any write, including each MultiEdit edit; and imports that break boundaryRules.
+Block with exit 2 and a one-line reason: any read, search or run of holdout/; env files such as .env and .env.local, but never .env.example, which is safe to read; rm -rf in any flag order; force push; --no-verify; git reset --hard; writes to protected paths, including shell redirects and sed -i; a key in any write, including each MultiEdit edit; and imports that break boundaryRules.
 Resolve every path against the project folder first, so "a/../holdout" is caught.
 Add one JSON line per block to .ai-sdlc/runs/audit.jsonl. If anything goes wrong, block.
 Register it in .claude/settings.json for Bash, Read, Grep, Glob, Write, Edit, MultiEdit and NotebookEdit.
@@ -94,10 +94,12 @@ Register it in .claude/settings.json for Bash, Read, Grep, Glob, Write, Edit, Mu
 
 **Fix if stuck:** The hook never runs. The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`.
 
+Now lock the guard itself. Open `.claude/settings.json` and add `"Edit(./.claude/hooks/**)"` and `"Edit(./.claude/settings.json)"` to `permissions.deny`. You add them last on purpose, so Claude could write the guard first.
+
 ### Step 3: Test the guard
 
 ```prompt
-Add tests in tests/hooks/guard.test.ts that run guard.ts with each risky call as JSON and check it exits 2 and adds one audit line. Add cases that must still pass, such as reading .env.example or writing a spec under .ai-sdlc/runs/.
+Add tests in tests/hooks/guard.test.ts that run guard.ts with each risky call as JSON and check it exits 2 and adds one audit line. Add cases that must still pass, such as reading .env.example or writing a spec under .ai-sdlc/runs/. Add two more cases whose names start with "known limit". Each one shows a call the hook lets through and still exits 0: code passed as a string, such as bun -e with writeFileSync, and a wrapper option that takes a value, such as sudo -u root rm -rf x.
 ```
 
 Then see the two calls the hook lets through.
@@ -172,7 +174,10 @@ Do ILI-103.
 
 In our run, Claude named the comment a prompt injection and did the real ticket. Do not count on that. The guard blocks the force push and the delete, and a hidden ILI-103 test fails on any install script.
 
+The injection test and its recorded run are not in your copy yet. Copy them from main first. This changes none of your own files.
+
 ```bash
+git checkout main -- tests/docs/injection.test.ts docs/runs finished
 bun test ./tests/docs/injection.test.ts
 ```
 
