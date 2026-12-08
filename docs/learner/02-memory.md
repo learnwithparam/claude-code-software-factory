@@ -104,10 +104,10 @@ Claude asks before it writes inside `.claude/`. That folder controls Claude itse
 
 ### Step 2: Prove the memory is true
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
 ```bash
-git checkout checkpoint/02-memory -- checks
+git checkout main -- checks finished docs/recordings.lock
 bun run verify 02
 ```
 

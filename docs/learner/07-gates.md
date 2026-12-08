@@ -79,15 +79,19 @@ ILI-115 is one of the tickets your gates check. After its reference patch, a sav
 
 ### Step 1: Make the gates
 
+Your guard from the boundaries lesson protects the files this lesson builds: `.ai-sdlc/gates.json`, `verify/`, `.claude/hooks/` and `.claude/settings.json`. Claude cannot write them, and that is the point. You are the human it asks for.
+
+Open `.ai-sdlc/governance.json` and delete those four lines from `protectedPaths`. Open `.claude/settings.json` and delete the four matching `Edit(...)` lines from `permissions.deny`. Put all eight back after you add the Stop gate.
+
 Keep the naive run above as your baseline. Then ask Claude for the gates.
 
 ```prompt
 Make .ai-sdlc/gates.json with five change types: security, bug, feature, dependency, port. Each names a script verify/<type>.sh and a list of gates. Bug and security run test-lock, fast-tests, pr-gate, holdout. Feature, port and dependency run fast-tests, pr-gate, holdout. Without the holdout, a dependency ticket would pass with the upgrade never done.
-Each verify script calls one shared runner that reads gates.json, runs the gates in order, stops at the first that fails, and prints SDLC_GATES status=GREEN|RED type=<type> failed=<gate>.
+Each verify script calls one shared runner, verify/gates.ts, started as bun verify/gates.ts <type> <ILI-id>. It reads gates.json, runs the gates in order, stops at the first that fails, and prints SDLC_GATES status=GREEN|RED type=<type> failed=<gate>. It takes the repo folder from the VERIFY_ROOT variable and the base commit from VERIFY_BASE when they are set, so a test can point it at a small fixture repo.
 test-lock fails with "tests changed" if a test file that was already there lost or changed a line. Adding tests is fine.
 pr-gate checks the boundaryRules in governance.json with Biome noRestrictedImports, only on changed files, then runs Biome check on them and the typecheck.
 holdout runs bun run holdout and shows only its last line.
-Add tests with small fixture repos: an edited old test, a deleted old test, a plain import, a dynamic import, an alias and a re-export across a wall, and a debugger line.
+Put the tests in tests/verify/gates.test.ts. Add tests with small fixture repos: an edited old test, a deleted old test, a plain import, a dynamic import, an alias and a re-export across a wall, and a debugger line.
 ```
 
 **Expect:** `verify/bug.sh` and four more scripts, with tests that pass.
@@ -103,6 +107,8 @@ Make a Stop hook in .claude/hooks/stop-gate.ts and add it under hooks.Stop in .c
 **Expect:** the hook under `hooks.Stop` in `.claude/settings.json`, and its tests pass.
 
 **Fix if stuck:** The Stop gate never runs. Claude Code picks up hook changes while it runs. If it still does not fire, start a new session. In a run with `claude -p`, do not pass `--bare`. It skips the hooks in settings files.
+
+Now lock the files again. Put the four lines back in `protectedPaths` and the four `Edit(...)` lines back in `permissions.deny`, so Claude cannot loosen its own gates. Do this before you fix the ticket: the Stop gate runs the guard tests, and they fail while the lines are missing.
 
 ### Step 3: Fix the ticket under the gates
 
@@ -145,12 +151,12 @@ Read .ai-sdlc/runs/ILI-102/pr-body.md and .ai-sdlc/runs/ILI-102/change.diff. Lis
 
 ### Step 5: Prove the gates hold
 
-Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+Your copy of the repo does not have this lesson's check rules yet, or the recorded runs they read. Copy them from main first. This changes none of your own files.
 
 ```bash
 bash verify/bug.sh ILI-102
 bun run risk services/api/src/migrations/001_issues_by_state.sql
-git checkout checkpoint/07-gates -- checks
+git checkout main -- checks finished docs/recordings.lock
 bun run verify 07
 ```
 
