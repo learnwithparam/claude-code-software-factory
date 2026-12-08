@@ -7,7 +7,8 @@ import { ROOT } from "../../scripts/structure";
 import { commitFile, makeRepo, removeRepo, TICKET } from "./fixture";
 
 // The ILI-105 replays run on a copy, so a run folder they write never lands in this repo.
-const LEFT_OUT = new Set(["node_modules", ".git", "target"]);
+// Worktrees are left out too: a machine with a few of them held 10 GB, and the copy timed out.
+const LEFT_OUT = new Set(["node_modules", ".git", "target", ".worktrees", "worktrees"]);
 let copy = "";
 beforeAll(() => {
   copy = mkdtempSync(join(tmpdir(), "factory-cli-root-"));
