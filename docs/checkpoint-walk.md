@@ -10,9 +10,9 @@ Written by `bun run walk --write`. Every rule of a lesson must fail on the tag b
 | checkpoint/03-specs | 475a038f2c3b | 2026-12-08 | 8/8 | 8/8 | triage | yes |
 | checkpoint/04-skills | 105c75308bdf | 2026-12-08 | 9/9 | 9/9 | spec | yes |
 | checkpoint/05-boundaries | 89357fb31ca6 | 2026-12-08 | 7/7 | 7/7 | spec | yes |
-| checkpoint/06-subagents | d87ab2f871f1 | 2026-12-08 | 11/11 | 11/11 | verify | yes |
-| checkpoint/07-gates | f1781c46da06 | 2026-12-08 | 8/8 | 8/8 | triage | yes |
-| checkpoint/08-capstone | 44918e28e0aa | 2026-12-08 | 7/7 | 7/7 | draft_pr | yes |
+| checkpoint/06-subagents | 81dce840f0e1 | 2026-12-08 | 12/12 | 12/12 | verify | yes |
+| checkpoint/07-gates | 6ecbf3029e6e | 2026-12-08 | 8/8 | 8/8 | triage | yes |
+| checkpoint/08-capstone | 55b55736dc12 | 2026-12-08 | 7/7 | 7/7 | draft_pr | yes |
 
 9/9 tags hold, rule by rule
 
@@ -97,6 +97,7 @@ Written by `bun run walk --write`. Every rule of a lesson must fail on the tag b
 - behavioral, before FAIL, at PASS: 106a built first, then 106b and 106c at once, both merged, tests green
 - behavioral, before FAIL, at PASS: the engine has filter and parity is 1000/1000
 - behavioral, before FAIL, at PASS: the ILI-104 run's adversarial tester read only the spec and the diff, and wrote tests
+- behavioral, before FAIL, at PASS: ILI-106 is fixed: its hidden tests pass
 
 ### checkpoint/07-gates
 
