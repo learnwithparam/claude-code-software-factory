@@ -1,0 +1,1 @@
+gh pr create --draft --label factory --title "ILI-107r: A CSV title must never run as a spreadsheet formula" --body-file /Users/param/learn/learnwithparam/lwp-repos/claude-code-software-factory/.worktrees/ratchet/.ai-sdlc/runs/ILI-107r/pr-body.md

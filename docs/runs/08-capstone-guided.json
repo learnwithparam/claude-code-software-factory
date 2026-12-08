@@ -1,0 +1,30 @@
+{
+  "measures": {
+    "agent_stage_sessions": 4,
+    "distinct_sessions": 4,
+    "plan_stops_for_a_human": 1,
+    "verify_rounds": 1,
+    "verify_green": 1,
+    "holdout_run_by_the_gate": 1,
+    "review_notes": 5,
+    "review_blocking": 0,
+    "pr_body_check_pass": 1,
+    "assumptions_in_spec": 12,
+    "files_changed": 4,
+    "turns_all_stages": 68,
+    "cost_usd_estimate_all_stages": 0.56,
+    "permission_denials": 2,
+    "replay_reaches_draft_pr": 1,
+    "holdout_fails_on_main": 1,
+    "capstone.draft_pr": 1,
+    "holdout.proven": 1
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "a62732df-895e-4736-b20a-5e32c8da15d4",
+    "num_turns": 34
+  },
+  "commit": "27e0279eac9e7df708b77f3f6f062cbfc7ecb36b",
+  "at": "2026-12-07T19:42:50.300Z",
+  "note": "Live bun run factory ILI-107 --offline in a clone of verify-honest at the commit above, outside any temp folder so each stage loads project memory. Triage and spec ran, and the factory stopped at plan-approval; a human read spec.md and ran --approve plan. Build, verify (GREEN round 1: fast-tests, pr-gate, holdout), review (VERDICT: clean, read change.diff) and pr ran to draft_pr. The claude block is the build stage; each agent stage has its own session. Cost is the CLI's own estimate on a Max plan. The review's second note (a title that starts with = becomes a spreadsheet formula) is the ratchet ticket ILI-107r."
+}

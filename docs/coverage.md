@@ -19,7 +19,7 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 | Planner, Builder, Reviewer sub-agents | Parallel Sub-Agents with Worktrees | `checks/06-subagents.ts`, read-only roles, worktrees from HEAD, a recorded run with 3 builders at once | built |
 | Linters | Deterministic Verification Gates | `checks/07-gates.ts`, a planted lint error and four import wall crossings fail the pull request gate | built |
 | Test gates | Deterministic Verification Gates | `checks/07-gates.ts`, the Stop gate blocks failing tests, the test lock refuses an edited old test, ILI-102 hidden tests pass | built |
-| Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | planned |
+| Ship a backlog issue to a verified PR | Capstone Sprint from Issue to PR | `checks/08-capstone.ts`, the replay ends in a draft PR | built |
 | Bring a Claude plan or an API key | Pre-work | `scripts/doctor.ts`, it checks sign in and warns on a key | built |
 | Pre-wired starter repo | Pre-work | `checks/00-start.ts`, the app runs and the three planted defects fail | built |
 

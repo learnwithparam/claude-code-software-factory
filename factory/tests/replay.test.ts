@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { REPLAYS } from "../config";
 import { replayExecutor, type StageExecutor, savePatch } from "../executors";
 import { headSha } from "../git";
 import { readManifest, saveRun } from "../recordings";
@@ -84,6 +85,16 @@ describe("replay", () => {
     expect(stagesOf(end)).toContain("verify:red");
     const built = readFileSync(join(replayed, "src/feature.txt"), "utf8");
     expect(built).toBe("ready\n");
+  });
+
+  test("a replay in its own folder leaves a live run of the same ticket alone", async () => {
+    await recordRun();
+    const live = join(runFolder(replayed), "spec.md");
+    mkdirSync(dirname(live), { recursive: true });
+    writeFileSync(live, "## Acceptance\n");
+    const end = await runTicket({ ...replayOptions(), runsFolder: REPLAYS, fresh: true });
+    expect(end.line).toBe(`factory: ${TICKET} reached draft_pr (${REPLAYS}/${TICKET})`);
+    expect(readFileSync(live, "utf8")).toBe("## Acceptance\n");
   });
 
   test("an edited transcript stops the replay", async () => {

@@ -1,0 +1,22 @@
+{
+  "ticket": "ILI-107",
+  "type": "feature",
+  "status": "GREEN",
+  "failed": "",
+  "gates": [
+    "fast-tests",
+    "pr-gate",
+    "holdout"
+  ],
+  "script": "verify/feature.sh",
+  "line": "SDLC_GATES status=GREEN type=feature failed=",
+  "base": "f4384182d6ddefba4bd8c5a7bd01eb4ecd100b2c",
+  "head": "d6cbf026346ce7899fba45e66f77a0ffb52eec18",
+  "files": [
+    "services/api/src/csv.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/routes/issues.ts",
+    "services/api/tests/api.test.ts"
+  ],
+  "at": "2026-12-07T20:15:07.316Z"
+}

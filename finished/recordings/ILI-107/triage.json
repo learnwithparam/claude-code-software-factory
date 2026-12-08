@@ -1,0 +1,26 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts",
+    "services/api/tests/issues-export.test.ts",
+    "apps/web/src/pages/Board.tsx"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Filter: GET /api/issues/export.csv takes the same optional `filter` query parameter as GET /api/issues (a JSON-encoded Filter) and parses it with the same parseFilter. A bad filter returns the same 400 JSON error as the list route.",
+    "Case rule for contains: the api copy in services/api/src/filter.ts is case-insensitive, so the export uses that copy, the same as the list route. The packages/filter copy may disagree; the export does not change that.",
+    "Assignee: the assignee column is the member's name from the members table, joined by assignee_id. A null assignee gives an empty cell.",
+    "Estimate: a null estimate gives an empty cell. State and priority are written as stored (for example backlog, none).",
+    "Escaping: a cell that contains a comma, double quote, CR or LF is wrapped in double quotes, and inner double quotes are doubled (RFC 4180). Rows end with CRLF, and the header is the first row.",
+    "Response: Content-Type text/csv; charset=utf-8 and Content-Disposition: attachment; filename=\"issues.csv\". Errors stay JSON as the api rule says.",
+    "Routing: the export route is registered before GET /:id in routes/issues.ts, so `export.csv` is not read as an issue id.",
+    "Scope: the export reads only the caller's workspace (listIssues with member.workspaceId), so AC-4 holds without a separate check. Other workspaces give no rows, not 403.",
+    "Board button: the ticket asks only for the endpoint. The assumption is that no export button is added to Board.tsx in this change; the file is listed only as a possible touch and stays out unless a later ticket asks for it.",
+    "Typed client: services/api/src/routes.ts gets no new entry unless the implementer needs one for a test; the export is not called through the JSON client.",
+    "Line count: the export is not paginated. It returns every issue that matches, the same as the list route."
+  ]
+}

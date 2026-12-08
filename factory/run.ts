@@ -34,6 +34,8 @@ export type RunOptions = {
   approve?: HumanGate[];
   openPr?: boolean;
   fresh?: boolean;
+  // Where run folders go under runsRoot. A replay passes REPLAYS.
+  runsFolder?: string;
   // Stop once this stage is done, as bin/factory triage does. A later run picks up from there.
   stopAfter?: string;
   log?: (line: string) => void;
@@ -55,7 +57,7 @@ type Run = {
 type Step = { outcome: Outcome } | { park: Park };
 type Park = { failure: string; question: string; resumeAt: string };
 
-export const runDirOf = (runsRoot: string, id: string) => join(runsRoot, RUNS, id);
+export const runDirOf = (runsRoot: string, id: string, folder = RUNS) => join(runsRoot, folder, id);
 const now = () => new Date().toISOString();
 
 function saveState(run: Run): void {
@@ -169,13 +171,20 @@ function feedbackFile(run: Run): string | null {
   return path && existsSync(path) ? path : null;
 }
 
-export function outcomeOf(outputFile: string): Outcome {
+// A review must end with a verdict. Fail closed: only VERDICT: clean, and no blocking or changes
+// anywhere, counts as done. Other stages are done unless they ask for changes.
+export function outcomeOf(outputFile: string, needsVerdict = false): Outcome {
   const text = readFileSync(outputFile, "utf8");
+  const asksChanges = /^\W*verdict:\W*(changes|blocking)\b/im.test(text);
+  if (needsVerdict) {
+    const clean = /^\W*verdict:\W*clean\b/im.test(text);
+    return clean && !asksChanges ? "done" : "changes";
+  }
   try {
     const value = JSON.parse(text) as { verdict?: string; outcome?: string };
     return value.verdict === "changes" || value.outcome === "changes" ? "changes" : "done";
   } catch {
-    return /^\s*verdict:\s*changes\b/im.test(text) ? "changes" : "done";
+    return asksChanges ? "changes" : "done";
   }
 }
 
@@ -248,7 +257,8 @@ async function runAgentStage(
       : "What should the spec change so check-spec passes?";
     return { ...parkHere(stage, weak, question), sessionId: result.sessionId };
   }
-  return { outcome: outcomeOf(request.outputFile), sessionId: result.sessionId };
+  const needsVerdict = stage.agent === "reviewer";
+  return { outcome: outcomeOf(request.outputFile, needsVerdict), sessionId: result.sessionId };
 }
 
 function writeJson(path: string, value: unknown): void {
@@ -271,6 +281,8 @@ function runVerifyStage(run: Run, stage: Stage, round: number): Step {
   const evidence = verifyNow(run);
   if (typeof evidence === "string") return parkHere(stage, evidence, "Which gates should run?");
   writeJson(join(run.runDir, stage.output), evidence);
+  const diff = git(run.options.workDir, "diff", run.options.base, "HEAD").output;
+  writeFileSync(join(run.runDir, CHANGE_DIFF), diff);
   keepRoundCopy(run, stage, round);
   copyFileSync(join(run.runDir, VERIFY_LOG), join(run.runDir, `round${round}`, VERIFY_LOG));
   run.log(`  ${evidence.line || `verify ${evidence.status}`}`);
@@ -503,7 +515,7 @@ const BLOCKER_DONE = ["draft_pr", "approved"];
 
 function openBlocker(options: RunOptions, blockedBy: string[]): string | null {
   const isOpen = (id: string) => {
-    const state = readState(runDirOf(options.runsRoot, id));
+    const state = readState(runDirOf(options.runsRoot, id, options.runsFolder));
     return !state || !BLOCKER_DONE.includes(state.state);
   };
   return blockedBy.find(isOpen) ?? null;
@@ -519,7 +531,7 @@ export async function runTicket(options: RunOptions): Promise<RunEnd> {
   const blocker = openBlocker(options, loaded.value.ticket.blockedBy);
   if (blocker)
     return { line: `refused: ${options.id} is blocked by ${blocker}`, state: null, code: 1 };
-  const runDir = runDirOf(options.runsRoot, options.id);
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const existing = options.fresh ? null : readState(runDir);
   if (existing && !resumable(existing)) {
     return {
@@ -543,7 +555,7 @@ export function approveMerge(options: RunOptions): RunEnd {
   if (isMissing(loaded) || !loaded.ok) {
     return { line: "stopped at blueprint: the factory files are missing", state: null, code: 1 };
   }
-  const runDir = runDirOf(options.runsRoot, options.id);
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const state = readState(runDir);
   if (!state || !["draft_pr", "stale"].includes(state.state)) {
     const where = state?.stage ?? loaded.value.workflow.stages.at(-1)?.id;
@@ -622,7 +634,7 @@ function pinMergeApproval(run: Run): RunEnd {
 // The last word before a merge: the merge approval must name the commit the branch is at now.
 // Any commit after the approval, a rebase included, makes it stale until it is approved again.
 export function checkMerge(options: RunOptions): RunEnd {
-  const runDir = runDirOf(options.runsRoot, options.id);
+  const runDir = runDirOf(options.runsRoot, options.id, options.runsFolder);
   const state = readState(runDir);
   const approval = state?.approvals.find((given) => given.gate === "merge-approval");
   const head = headSha(options.workDir);

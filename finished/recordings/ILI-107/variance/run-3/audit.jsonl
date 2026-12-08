@@ -1,0 +1,1 @@
+{"at":"2026-12-07T20:05:15.522Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls backlog/ 2>/dev/null | head -50; echo ---; ls .ai-sdlc/runs/ILI-107/; echo ---; cat .ai-sdlc/governance.json; echo ---; ls services/api/src apps/web 2>/dev/null; echo ---; git status --short | head; git branch --show-current"}

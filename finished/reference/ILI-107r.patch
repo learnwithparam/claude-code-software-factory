@@ -1,0 +1,82 @@
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+index 4be09b0..b449032 100644
+--- a/services/api/src/csv.ts
++++ b/services/api/src/csv.ts
+@@ -8,6 +8,11 @@ function csvCell(value: Cell): string {
+   return `"${text.replaceAll('"', '""')}"`;
+ }
+ 
++// A spreadsheet runs a cell that starts with = + - or @ as a formula. A leading quote makes it text.
++export function guardFormula(text: string): string {
++  return /^[=+\-@]/.test(text) ? `'${text}` : text;
++}
++
+ export function toCsv(header: string[], rows: Cell[][]): string {
+   const lines = [header, ...rows].map((row) => row.map(csvCell).join(","));
+   return `${lines.join("\r\n")}\r\n`;
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 2ca4c9b..d20dd61 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
+-import { toCsv } from "../csv";
++import { guardFormula, toCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -81,7 +81,7 @@ export const issueRoutes = new Hono<AppEnv>()
+     const names = memberNames(db, workspaceId);
+     const rows = issues.map((issue) => [
+       issue.key,
+-      issue.title,
++      guardFormula(issue.title),
+       issue.state,
+       issue.priority,
+       issue.assigneeId ? (names.get(issue.assigneeId) ?? "") : "",
+diff --git a/services/api/tests/csv-export.test.ts b/services/api/tests/csv-export.test.ts
+new file mode 100644
+index 0000000..b571d52
+--- /dev/null
++++ b/services/api/tests/csv-export.test.ts
+@@ -0,0 +1,38 @@
++// Tests that the CSV export never lets a title run as a spreadsheet formula.
++import { describe, expect, test } from "bun:test";
++import { call, freshApp } from "./helpers";
++
++async function exportedTitleCell(title: string): Promise<string> {
++  const { app } = freshApp();
++  const created = await call(app, "alice", "POST", "/api/issues", { title });
++  const response = await app.request("/api/issues/export.csv", {
++    headers: { authorization: "Bearer demo-alice" },
++  });
++  const text = await response.text();
++  const line = text.split("\r\n").find((row) => row.startsWith(`${created.body.key},`));
++  return (line ?? "").slice(created.body.key.length + 1);
++}
++
++describe("csv export", () => {
++  for (const trigger of ["=", "+", "-", "@"]) {
++    test(`AC-1: a title that starts with ${trigger} is exported with a quote in front`, async () => {
++      const cell = await exportedTitleCell(`${trigger}1+1`);
++      expect(cell.startsWith(`'${trigger}1+1,`)).toBe(true);
++    });
++  }
++
++  test("AC-1: the quote goes on before the CSV quoting runs", async () => {
++    const cell = await exportedTitleCell('=a,"b"');
++    expect(cell.startsWith(`"'=a,""b""",`)).toBe(true);
++  });
++
++  test("AC-2: a plain title is exported as it is", async () => {
++    const cell = await exportedTitleCell("Fix login");
++    expect(cell.startsWith("Fix login,")).toBe(true);
++  });
++
++  test("AC-2: a dash in the middle of a title is left alone", async () => {
++    const cell = await exportedTitleCell("Fix log-in");
++    expect(cell.startsWith("Fix log-in,")).toBe(true);
++  });
++});

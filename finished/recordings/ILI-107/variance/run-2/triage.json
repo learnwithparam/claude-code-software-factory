@@ -1,0 +1,29 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts",
+    "services/api/tests/export.test.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Route: add GET /export.csv to the issues router in services/api/src/routes/issues.ts, so the full path is /api/issues/export.csv. Register it before GET /:id, or the id route will catch it.",
+    "Filter: read the same ?filter=<JSON> query parameter as GET /api/issues and parse it the same way. No filter exports every issue in the workspace. An invalid filter returns 400 with the same error text as the list route.",
+    "Scope: list issues with member.workspaceId, the same as the list route, so AC-4 holds.",
+    "Order: rows follow the list route's order (by issue number).",
+    "Columns: key, title, state, priority, assignee, estimate. State and priority are the stored values (for example 'backlog' and 'none'), not display labels.",
+    "Assignee: write the assignee member's name, looked up from the members table. An issue with no assignee gets an empty cell. The lookup can be a join in services/api/src/issues.ts or a small helper there.",
+    "Estimate: an empty cell when the estimate is null.",
+    "Escaping (AC-3): follow RFC 4180. Wrap a field in double quotes when it contains a comma, a double quote, CR or LF, and double any quote inside it. Use CRLF line endings. Put the header row in the file even when no issue matches.",
+    "Formula-leading titles (starting with =, +, - or @) are NOT escaped in this ticket. ILI-107r (blocked_by ILI-107) owns that fix, so this ticket leaves those titles as they are.",
+    "Response headers: Content-Type text/csv; charset=utf-8 and Content-Disposition: attachment; filename=\"issues.csv\". Both are my choice, since the ticket does not name them.",
+    "Permissions: any authenticated member of the workspace may export, the same as the list route. No role check.",
+    "No pagination: the whole result goes in one file, as the list route returns all matches.",
+    "Web UI: the ticket names only the endpoint, so no export button on the board (apps/web/src/pages/Board.tsx is not in the file list). If a button is wanted, add Board.tsx to files; it is also medium.",
+    "CSV escaping helper goes in the new file services/api/src/csv.ts, which falls under services/** and is therefore medium.",
+    "Tests go in services/api/tests/export.test.ts (medium), covering the header, the filter, the escaping and the workspace scope. The holdout folder was not read, as the repo rules require."
+  ]
+}
