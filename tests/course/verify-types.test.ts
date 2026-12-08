@@ -70,6 +70,8 @@ beforeAll(() => {
     cpSync(join(ROOT, ".ai-sdlc", file), join(start, ".ai-sdlc", file));
   }
   git("init", "-q");
+  // The fast tests export older checkpoints, as they do in a learner's clone.
+  git("fetch", "-q", "--no-tags", ROOT, "refs/tags/checkpoint/*:refs/tags/checkpoint/*");
   git("add", "-A");
   git("commit", "-qm", "start");
   base = git("rev-parse", "HEAD");

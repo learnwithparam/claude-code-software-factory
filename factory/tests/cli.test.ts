@@ -1,18 +1,30 @@
 // The factory command line, run as a learner runs it. No model runs.
-import { expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { ROOT } from "../../scripts/structure";
 import { commitFile, makeRepo, removeRepo, TICKET } from "./fixture";
+
+// The ILI-105 replays run on a copy, so a run folder they write never lands in this repo.
+const LEFT_OUT = new Set(["node_modules", ".git", "target"]);
+let copy = "";
+beforeAll(() => {
+  copy = mkdtempSync(join(tmpdir(), "factory-cli-root-"));
+  cpSync(ROOT, copy, { recursive: true, filter: (path) => !LEFT_OUT.has(basename(path)) });
+});
+afterAll(() => rmSync(copy, { recursive: true, force: true }));
 
 test("a replay deletes its scratch copy, even when it stops early", () => {
   // ILI-105 has no recording, so the replay makes its copy, then stops at triage.
   const scratch = mkdtempSync(join(tmpdir(), "factory-cli-"));
-  const replay = Bun.spawnSync(["bun", "bin/factory", "run", "ILI-105", "--replay"], {
-    cwd: ROOT,
-    env: { ...process.env, TMPDIR: scratch },
-  });
+  const replay = Bun.spawnSync(
+    ["bun", "bin/factory", "run", "ILI-105", "--replay", "--root", copy],
+    {
+      cwd: ROOT,
+      env: { ...process.env, TMPDIR: scratch },
+    },
+  );
   const left = readdirSync(scratch);
   rmSync(scratch, { recursive: true, force: true });
   expect(replay.stdout.toString()).toContain("no recording ILI-105/triage.jsonl");
@@ -41,10 +53,13 @@ test("bin/factory verify runs the script for the ticket's change type", () => {
 
 test("bin/factory triage on a ticket with no recording stops at triage", () => {
   const scratch = mkdtempSync(join(tmpdir(), "factory-triage-"));
-  const triage = Bun.spawnSync(["bun", "bin/factory", "triage", "ILI-105", "--replay"], {
-    cwd: ROOT,
-    env: { ...process.env, TMPDIR: scratch },
-  });
+  const triage = Bun.spawnSync(
+    ["bun", "bin/factory", "triage", "ILI-105", "--replay", "--root", copy],
+    {
+      cwd: ROOT,
+      env: { ...process.env, TMPDIR: scratch },
+    },
+  );
   rmSync(scratch, { recursive: true, force: true });
   expect(triage.stdout.toString()).toContain("no recording ILI-105/triage.jsonl");
 }, 60_000);
