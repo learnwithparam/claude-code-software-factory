@@ -123,8 +123,11 @@ Subject: [PATCH 2/2] fix(ILI-112): only save a PATCH when its version matches
 
 ### Step 4: Prove it
 
+Your copy of the repo does not have this lesson's check rules yet. Copy them from the checkpoint tag first. This changes none of your own files.
+
 ```bash
 git log --oneline -3
+git checkout checkpoint/04-skills -- checks
 bun run verify 04
 ```
 
