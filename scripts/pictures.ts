@@ -106,9 +106,9 @@ function captionProblems(root: string): string[] {
       if (!/^\s*!\[/.test(line)) return;
       const next = lines.slice(index + 1).find((later) => later.trim() !== "") ?? "";
       if (!CAPTION.test(next)) {
-        problems.push(
-          `${relative(root, page)}: the picture "${line.trim().slice(0, 50)}" needs a "> **Shows:**" caption under it`,
-        );
+        const picture = line.trim().slice(0, 50);
+        const where = relative(root, page);
+        problems.push(`${where}: the picture "${picture}" needs a "> **Shows:**" caption under it`);
       }
     });
   }
@@ -129,7 +129,6 @@ if (import.meta.main) {
   const problems = pictureProblems(ROOT);
   for (const problem of problems) console.log(`pictures: ${problem}`);
   if (problems.length > 0) process.exit(1);
-  console.log(
-    "pictures: the README and every lesson page show pictures, every link works and every picture has a caption.",
-  );
+  console.log("pictures: the README and every lesson page show pictures.");
+  console.log("pictures: every link works and every picture has a caption.");
 }
