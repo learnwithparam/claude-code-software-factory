@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "file": "blueprint/naive-ILI-101/naive-run.jsonl",
+    "sha256": "0be553201624e89b9a0e914b4891af62d71408e0ba20577b80eb86c57658fca0",
+    "claudeCodeVersion": "2.1.337",
+    "savedAt": "2026-12-07T16:05:22.565Z"
+  }
+]

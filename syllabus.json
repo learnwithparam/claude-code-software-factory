@@ -2,7 +2,7 @@
   "source": {
     "repo": "learnwithparam/claude-code-software-factory",
     "ref": "main",
-    "sha": "4d0449230dbc828f0bb074e2b8a2e8df2cc8f987"
+    "sha": "191191c5b5f8a4cae466e7c0de8109e9115be1b9"
   },
   "tree": {
     "modules": [
@@ -23,6 +23,33 @@
                 "lab": {
                   "slug": "00-setup",
                   "repo_path": "checkpoint/00-start"
+                },
+                "proof": {
+                  "kind": "check"
+                },
+                "rubric_key": "cohort"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "m01",
+        "title": "Factory Blueprint",
+        "units": [
+          {
+            "key": "m01-lesson",
+            "title": "Lesson",
+            "items": [
+              {
+                "key": "lab-01-blueprint",
+                "kind": "lab",
+                "title": "Factory Blueprint",
+                "minutes": 30,
+                "body_md": "Read [the lesson](docs/learner/01-blueprint.md), then prompt Claude to build it. Jump to the finished state with `git checkout checkpoint/01-blueprint`.",
+                "lab": {
+                  "slug": "01-blueprint",
+                  "repo_path": "checkpoint/01-blueprint"
                 },
                 "proof": {
                   "kind": "check"

@@ -1,0 +1,73 @@
+{
+  "baseBranch": "main",
+  "defaultTier": "low",
+  "tiers": [
+    {
+      "tier": "high",
+      "paths": [
+        "services/api/src/secrets/**",
+        "services/api/src/auth.ts",
+        "services/api/src/auth/**",
+        "services/api/src/db.ts",
+        "services/api/src/migrations/**",
+        "services/sync-worker/**",
+        "crates/ilinear-engine/**",
+        ".ai-sdlc/workflows.json",
+        ".claude/**",
+        "bin/**",
+        "checks/**",
+        "config/**",
+        "factory/**",
+        "scripts/**"
+      ]
+    },
+    {
+      "tier": "medium",
+      "paths": [
+        "apps/**",
+        "services/**",
+        "packages/**",
+        "assignment/**",
+        "e2e/**",
+        "finished/**",
+        "fixtures/**",
+        "tests/**"
+      ]
+    },
+    {
+      "tier": "low",
+      "paths": ["docs/**", "backlog/**", "**/*.md", ".ai-sdlc/runs/**", ".ai-sdlc/*.md"]
+    }
+  ],
+  "approvals": {
+    "low": 1,
+    "medium": 1,
+    "high": 2,
+    "protected": 2
+  },
+  "protectedPaths": [
+    ".github/**",
+    ".claude/hooks/**",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".ai-sdlc/governance.json",
+    ".ai-sdlc/gates.json",
+    "bunfig.toml",
+    "holdout/**",
+    "verify/**"
+  ],
+  "hiddenPaths": ["holdout/**"],
+  "secretPaths": ["**/.env", "**/.env.*", "services/api/src/secrets/**"],
+  "boundaryRules": [
+    {
+      "from": "apps/web/",
+      "denyImport": "services/"
+    },
+    {
+      "from": "packages/",
+      "denyImport": "services/"
+    }
+  ],
+  "maxOpenFactoryPRs": 3,
+  "requireFreshBase": true
+}

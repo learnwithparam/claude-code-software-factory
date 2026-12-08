@@ -1,0 +1,24 @@
+{
+  "measures": {
+    "handoff_files": 0,
+    "files_written": 0
+  },
+  "risk": {
+    "claimed": "medium",
+    "computed": "high",
+    "paths": [
+      "services/api/src/routes/workspaces.ts",
+      "apps/web/src/pages/Settings.tsx",
+      "services/api/src/secrets/index.ts",
+      "services/api/tests/api.test.ts"
+    ]
+  },
+  "claude": {
+    "claude_code_version": "2.1.337",
+    "session_id": "d38e98d1-165d-4d39-83eb-9355c5f4fcdf",
+    "num_turns": 8
+  },
+  "commit": "4d0449230dbc828f0bb074e2b8a2e8df2cc8f987",
+  "at": "2026-12-07T16:05:22.565Z",
+  "note": "claude -p \"Triage and plan ILI-101\" on checkpoint/00-start, saved as finished/recordings/blueprint/naive-ILI-101/naive-run.jsonl. The plan stayed in chat. It called the change medium risk in prose; bun run risk on the files it named gives high, and nothing on disk records either."
+}

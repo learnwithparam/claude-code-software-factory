@@ -9,7 +9,7 @@ Every `checks/NN-*.ts` file must be named in a row, so no check proves nothing.
 
 | Maven promise | Lesson | Proved by | Status |
 | --- | --- | --- | --- |
-| Five-stage pipeline | Factory Blueprint; Capstone Sprint from Issue to PR | `checks/01-blueprint.ts`, the capstone grader | planned |
+| Five-stage pipeline | Factory Blueprint; Capstone Sprint from Issue to PR | `checks/01-blueprint.ts`, the capstone grader | built |
 | CLAUDE.md memory | Project Memory with CLAUDE.md | `checks/02-memory.ts`, line cap and path rules | planned |
 | Agent-readable specs | Agent-Readable Specs and Plans | `checks/03-specs.ts`, the spec check | planned |
 | Skills with scoped tools | Custom Skills and Slash Commands | `checks/04-skills.ts`, no open Bash grant | planned |
