@@ -111,7 +111,7 @@ git checkout main -- checks finished docs/recordings.lock
 bun run verify 02
 ```
 
-One line checks that every backticked path in every memory file is real. Another checks that each rules file has only a `paths:` key. For example, a rules file copied from another tool with `globs:` instead fails that line. Claude Code would ignore that key and load the rule in every session.
+One line checks that every backticked path in every memory file is real. Another checks that each rules file has only a `paths:` key. For example, a rules file copied from another tool with `globs:` instead fails that line. Claude Code ignores that key and loads the rule in every session.
 
 **Expect:** every line says `PASS`.
 
@@ -144,7 +144,7 @@ In a session, run `/memory` to list the memory files, and `/context all` to see 
 
 Watch for these:
 
-- A rule in two places. When one copy changes, the other lies, and Claude may follow either one.
+- A rule in two places. When one copy changes, the other lies, and Claude can follow either one.
 - A memory file that disagrees with the code. The code wins, then fix the memory.
 - Rules that read like hopes. "Write good tests" helps no one. "Use freshApp from the helpers file" does.
 - An import such as @docs/api.md saves nothing. The imported file loads with the file that imports it.

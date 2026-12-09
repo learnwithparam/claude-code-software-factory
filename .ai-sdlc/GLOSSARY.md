@@ -43,7 +43,7 @@ Every type but dependency must pass its holdout.
 How careful a human must be with a change: low, medium, high or protected.
 `.ai-sdlc/governance.json` gives each path a tier and says how many approvals each tier needs.
 `factory/risk.ts` rates a change. It takes the highest file tier, then adds size and missing tests.
-The agent may raise a tier. It may never lower one.
+The agent can raise a tier. It can never lower one.
 
 ## workspace
 
@@ -76,4 +76,4 @@ The api never calls it directly. It writes to the outbox instead.
 
 A table of messages still to send, one row per change and webhook.
 `services/api/src/outbox.ts` writes the rows. `services/sync-worker` sends them and retries with backoff.
-Each row should be sent once, even when two workers run.
+Each row must be sent once, even when two workers run.

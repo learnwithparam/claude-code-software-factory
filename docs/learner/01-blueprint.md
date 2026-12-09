@@ -13,7 +13,7 @@ description: "Put the factory in two files, so every stage hands a real file to 
 
 **Your goal:** Put the factory in two files, so a program can run each stage and a person can check it.
 
-Start Claude Code in the repo, at `checkpoint/00-start`, and give it the plain ask a team would give.
+Start Claude Code in the repo, at `checkpoint/00-start`, and give it the plain ask a team gives.
 
 ```prompt
 Triage and plan ILI-101
@@ -156,8 +156,8 @@ This has two parts. Leaders fill in [the risk and merge sheet](../leaders/risk-a
 
 Watch for these:
 
-- A stage whose input is not the output of the stage before it. The factory rejects it, and it should.
-- A loop with no limit. A stuck build would run all night.
+- A stage whose input is not the output of the stage before it. The factory rejects it, and that is right.
+- A loop with no limit. A stuck build will run all night.
 - Two things called workflows. Claude Code can save a script that starts many sub-agents in a `.claude/workflows/` folder. Our `.ai-sdlc/workflows.json` is not that. For example, it works with any tool, because it is a plain map of stages.
 
 ## 5. Self-Check

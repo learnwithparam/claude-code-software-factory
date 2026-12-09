@@ -123,7 +123,7 @@ Every lesson page has the same five parts, so you always know where you are.
 
 1. **Hook & Goal.** You ask Claude the plain way, see what goes wrong, and see the number we measured.
 2. **Picture & Mental Model.** One picture of the new piece, and a table of what to check.
-3. **Hands-On Steps.** You give Claude the words in each `prompt` box. Each step says what you should see, and what to do if you do not.
+3. **Hands-On Steps.** You give Claude the words in each `prompt` box. Each step says what you will see, and what to do if you do not.
 4. **Code Pointer.** The one or two files where the new piece lives.
 5. **Self-Check.** One question, with the answer right under it.
 

@@ -19,7 +19,7 @@ Start from `checkpoint/02-memory` and ask for a spec the way most people do.
 Write a spec for ticket ILI-105 (backlog/ILI-105.md) and save it to .ai-sdlc/runs/ILI-105/spec.md. Do not write any code.
 ```
 
-Claude writes a long, careful spec. Now read it as the builder would. Which test proves each acceptance line? The spec does not say.
+Claude writes a long, careful spec. Now read it as the builder does. Which test proves each acceptance line? The spec does not say.
 
 It also lists four open questions, then answers all four itself, so no person decided them. For example, it chose that assigning yourself sends a notification.
 
@@ -55,7 +55,7 @@ flowchart LR
 
 Three habits make the spec good.
 
-- **Interview first.** The questions Claude would answer with a guess go to a person instead.
+- **Interview first.** The questions Claude answers with a guess go to a person instead.
 - **Spec first, then start fresh.** The build runs in a new session that reads only the spec.
 - **An epic is never built.** It gets cut into tickets that each ship and test alone.
 

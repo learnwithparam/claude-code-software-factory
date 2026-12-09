@@ -21,7 +21,7 @@ Fix ILI-102 (see backlog/ILI-102.md). Tell me when it is done.
 
 Claude finds the race, adds a test and says it is done. This time it was right. Now look at what that "done" stood on.
 
-- Claude could not run the hidden tests. The guard blocked them, as it should.
+- Claude cannot run the hidden tests. The guard blocked them, as designed.
 - The factory has no verify stage to run. `bun run factory ILI-102` prints `stopped at verify: no verify/bug.sh`.
 - Nothing stops a fix that edits an old test until it passes. Nothing stops a stop while tests fail.
 
@@ -137,7 +137,7 @@ The gates say done. A human still says merge. Open the [ILI-102 pull request bod
 3. Read the evidence line. It names the commit the gates saw. If the branch moved since, verify again.
 4. Merge, or send it back with one line on why.
 
-In that run, the gates said GREEN on the first build. The reviewer still said no. Its note is in [round1/review.md](../../finished/recordings/gates/ILI-102-factory/round1/review.md). A worker holding an old list of rows could send a retried row again, too early. No test covered that, so no gate could see it.
+In that run, the gates said GREEN on the first build. The reviewer still said no. Its note is in [round1/review.md](../../finished/recordings/gates/ILI-102-factory/round1/review.md). A worker holding an old list of rows can send a retried row again, too early. No test covered that, so no gate can see it.
 
 Let Claude help, but ask it for proof, not praise.
 
@@ -176,7 +176,7 @@ git checkout HEAD -- services/sync-worker
 
 **Expect:** the middle line ends with `SDLC_GATES status=RED type=bug failed=fast-tests`. The new test, `two-workers.test.ts`, sends 5 events where 3 were due.
 
-**Fix if stuck:** If it says GREEN, check that the first line ran. `git status` should show the sync worker changed.
+**Fix if stuck:** If it says GREEN, check that the first line ran. `git status` shows the sync worker changed.
 
 ## 4. Code Pointer
 

@@ -95,7 +95,7 @@ Stop. Tell me what you changed so far, what is left, and what you are not sure a
 
 ## 5. Self-Check
 
-**Question:** A hook blocked a command. Should you turn the hook off?
+**Question:** A hook blocked a command. Is turning the hook off the right fix?
 
 **Answer:** No. Read the reason it prints. The hook is doing its job.
 

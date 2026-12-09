@@ -25,7 +25,7 @@ Claude does start three sub-agents at once, each in its own worktree. The hidden
 - Calls were denied, because a sub-agent in the background cannot stop and ask you.
 - The worktrees sat inside the repo with their own copy of `biome.json`, so lint failed, and Claude deleted them to get past it.
 
-A **sub-agent** is a helper Claude starts with its own fresh context, tools and instructions. A **worktree** is a second checkout of the same repo on its own branch, so two builders never edit the same files. Without named roles, a developer gets fast code no one checked. A lead cannot say which agent may write.
+A **sub-agent** is a helper Claude starts with its own fresh context, tools and instructions. A **worktree** is a second checkout of the same repo on its own branch, so two builders never edit the same files. Without named roles, a developer gets fast code no one checked. A lead cannot say which agent can write.
 
 ### What we measured
 
@@ -80,7 +80,7 @@ ILI-106a is one of the epic's tickets. Today Gina, a guest, can change an issue,
 
 ### Step 1: Make the roles
 
-Keep the naive run above as your baseline. Your ask already built and committed the three tickets, so the later steps would find nothing to build. Put your branch back to where you started, then open a new `claude` session.
+Keep the naive run above as your baseline. Your ask already built and committed the three tickets, so the later steps find nothing to build. Put your branch back to where you started, then open a new `claude` session.
 
 The three tickets at this checkpoint name an older route and status code than the hidden tests use. Take the final tickets from `main` and commit them, so every builder starts from them.
 

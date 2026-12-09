@@ -27,7 +27,11 @@ const SKIPPED_FOLDERS = new Set([
 
 // Copies of teach's learner-page checker. teach checks they match its files byte for byte,
 // so they keep teach's style and are not read here.
-const VENDORED = new Set(["scripts/learner-clarity.mjs", "scripts/plain-english.mjs"]);
+const VENDORED = new Set([
+  "scripts/learner-clarity.mjs",
+  "scripts/plain-english.mjs",
+  "scripts/plain-rules.mjs",
+]);
 
 // Short names a beginner already knows. Everything else is a whole word.
 const ALLOWED_SHORT_NAMES = new Set(["i", "j", "id", "ok", "db", "fs", "os", "io", "ui"]);

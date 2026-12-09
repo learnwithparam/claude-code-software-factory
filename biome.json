@@ -16,6 +16,7 @@
       "!fixtures/lint",
       "!**/*.md",
       "!scripts/learner-clarity.mjs",
+      "!scripts/plain-rules.mjs",
       "!scripts/plain-english.mjs"
     ]
   },

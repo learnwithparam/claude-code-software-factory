@@ -66,7 +66,7 @@ On Linux, `--with-deps` also adds the system libraries the browser needs. A fres
 
 **Expect:** the download ends with no error.
 
-**Fix if stuck:** On Linux it may ask for your sudo password. Give it, or ask whoever runs the machine.
+**Fix if stuck:** On Linux it can ask for your sudo password. Give it, or ask whoever runs the machine.
 
 ### Step 3: Sign in to Claude Code
 

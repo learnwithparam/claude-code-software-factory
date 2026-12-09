@@ -28,7 +28,7 @@ const CLAIMS: Claim[] = [
   },
   {
     page: "02-memory.md",
-    says: "Claude Code would ignore that key and load the rule in every session.",
+    says: "Claude Code ignores that key and loads the rule in every session.",
     url: `${DOCS}memory#rule-frontmatter-reference`,
   },
   {
@@ -118,7 +118,7 @@ const CLAIMS: Claim[] = [
   },
   {
     page: "08-capstone.md",
-    says: "With `--permission-mode dontAsk`, any call that would ask you is denied.",
+    says: "With `--permission-mode dontAsk`, any call that asks you is denied.",
     url: `${DOCS}permission-modes#allow-only-pre-approved-tools-with-dontask-mode`,
   },
 ];

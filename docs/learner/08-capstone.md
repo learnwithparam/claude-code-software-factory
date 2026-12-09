@@ -22,7 +22,7 @@ Take ILI-107 (see backlog/ILI-107.md) all the way from ticket to a pull request 
 Claude builds it, commits it and writes a PR text. It looks finished. Now look closer.
 
 - No human saw the plan before code. Claude picked the scope alone, and added a board button too.
-- Claude tried to run the hidden tests 3 times. The guard said no each time, as it should. So no gate ever ran them.
+- Claude tried to run the hidden tests 3 times. The guard said no each time, as designed. So no gate ever ran them.
 - The PR text has no proof behind it. `bun factory/check-pr-body.ts` says `FAIL no evidence.json`.
 
 A **draft PR** is a pull request marked as not ready to merge. A trusted draft PR carries its own proof. It says which test covers each acceptance line, which gates passed, and which guesses were made. Without that proof, a developer reruns everything by hand. A lead cannot tell a tested PR from a lucky one.
@@ -64,7 +64,7 @@ flowchart LR
 Each part follows the official Claude Code docs.
 
 - **One fresh session per stage.** Each stage runs `claude -p` with its own flags from `config/claude-code.ts`. A stage starts with only its input file.
-- **Tools come from the stage.** With `--permission-mode dontAsk`, any call that would ask you is denied. Reads inside the repo still run. An agent stage gets the tools in its agent file.
+- **Tools come from the stage.** With `--permission-mode dontAsk`, any call that asks you is denied. Reads inside the repo still run. An agent stage gets the tools in its agent file.
 - **The reviewer reads the change itself.** Verify saves the diff as `change.diff`. The reviewer's last reply must end with `VERDICT: clean` or `VERDICT: blocking`. No verdict counts as blocking.
 - **A replay never wipes a live run.** It builds in a scratch copy and keeps its run folder in `.ai-sdlc/replays/`.
 
@@ -197,7 +197,7 @@ If your own repo is not ready, use ILI-125, the cycle burndown chart. Its hidden
 Watch for these:
 
 - The plan gate is only as good as the reading. A quick "yes" makes it theatre.
-- The reviewer can say clean and still leave notes. For example, it flagged that a title starting with `=` could run as a formula in a spreadsheet.
+- The reviewer can say clean and still leave notes. For example, it flagged that a title starting with `=` can run as a formula in a spreadsheet.
 - `bun run check` replays ILI-107. Keep live and replay folders apart.
 - A model's cost line is an estimate. On a plan it is not a bill.
 

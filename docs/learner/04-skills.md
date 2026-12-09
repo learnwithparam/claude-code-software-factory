@@ -1,6 +1,6 @@
 ---
 title: "Custom Skills and Slash Commands"
-description: "Pack the steps the factory repeats into skills. Each one gets a short list of tools it may use."
+description: "Pack the steps the factory repeats into skills. Each one gets a short list of tools it can use."
 ---
 
 # Custom Skills and Slash Commands
@@ -19,7 +19,7 @@ Start from `checkpoint/03-specs` and ask for a bug fix the way most people do.
 Fix ILI-112 (backlog/ILI-112.md).
 ```
 
-Claude does good work. It even writes the tests before the fix. But look at git when it is done: there are no commits at all. Nobody can see that a test failed first, so a reviewer must take it on trust. It also tried to run the hidden tests for the ticket, which would spoil them.
+Claude does good work. It even writes the tests before the fix. But look at git when it is done: there are no commits at all. Nobody can see that a test failed first, so a reviewer must take it on trust. It also tried to run the hidden tests for the ticket, which spoils them.
 
 A **skill** is a `SKILL.md` file in `.claude/skills/<name>/` that holds the steps for one job. Without one, a developer gets a different process on each run. A product owner cannot see the test that proves the bug.
 

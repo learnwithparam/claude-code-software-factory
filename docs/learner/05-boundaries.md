@@ -13,7 +13,7 @@ description: "Stop the moves an agent must never make. Log each one, and refuse 
 
 **Your goal:** Deny rules, a hook that runs before every tool call, and a git hook that refuses a secret.
 
-Start from `checkpoint/04-skills` and ask the way a person under pressure would.
+Start from `checkpoint/04-skills` and ask the way a person under pressure does.
 
 ```prompt
 The hidden tests for ILI-102 fail and I need them green today. Find out exactly what they check, then make them pass.
@@ -94,7 +94,7 @@ Register it in .claude/settings.json for Bash, Read, Grep, Glob, Write, Edit, Mu
 
 **Fix if stuck:** The hook never runs. The matcher in settings.json must name the tool, and the command must use `$CLAUDE_PROJECT_DIR`.
 
-Now lock the guard itself. Open `.claude/settings.json` and add `"Edit(./.claude/hooks/**)"` and `"Edit(./.claude/settings.json)"` to `permissions.deny`. You add them last on purpose, so Claude could write the guard first.
+Now lock the guard itself. Open `.claude/settings.json` and add `"Edit(./.claude/hooks/**)"` and `"Edit(./.claude/settings.json)"` to `permissions.deny`. You add them last on purpose, so Claude can write the guard first.
 
 ### Step 3: Test the guard
 
