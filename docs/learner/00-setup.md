@@ -7,9 +7,11 @@ description: "Install the tools and sign in to Claude Code. Then see every check
 
 ## 1. Hook & Goal
 
-**The problem:** A missing tool shows up in the middle of a lesson, when you have the least time to fix it.
+**The app:** iLinear is a small issue tracker. A team keeps its tickets in it, and a sync worker sends each change on to other tools.
 
-**Your goal:** One command says your machine is ready, before the workshop starts.
+**The problem:** A team has forty tickets in its backlog, and Claude can write code for each one. Who proves that each change does what its ticket says, and that the work already shipped still works? This course builds that proof into a factory, so a ticket reaches a pull request only when the checks pass.
+
+**Your goal:** Get your machine ready, so the first factory run can start.
 
 You need four tools.
 
