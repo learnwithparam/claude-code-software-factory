@@ -31,6 +31,7 @@ const VENDORED = new Set([
   "scripts/learner-clarity.mjs",
   "scripts/plain-english.mjs",
   "scripts/plain-rules.mjs",
+  "scripts/app-hook.mjs",
 ]);
 
 // Short names a beginner already knows. Everything else is a whole word.

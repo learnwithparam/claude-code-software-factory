@@ -17,6 +17,7 @@
       "!**/*.md",
       "!scripts/learner-clarity.mjs",
       "!scripts/plain-rules.mjs",
+      "!scripts/app-hook.mjs",
       "!scripts/plain-english.mjs"
     ]
   },
