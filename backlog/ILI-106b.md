@@ -15,7 +15,7 @@ Covers ILI-106 AC-2.
 
 There is no way to change a member's role today, and nothing records who changed what. Add PATCH /api/members/:id. Its body is `{ "role": "..." }` and sets role to owner, admin, member or guest. Check it with `jsonBody` and `Role` from `packages/schema`. Reply 200 with the member, including its new role. Add an `audit_log` table in `src/db.ts` and GET /api/audit to read it. Each audit row has the fields actorId, memberId, from, to and at. The role update and its audit row are written in one `db.transaction(...)`. Time comes from `context.get("now")()`.
 
-Only an owner or admin may change roles. This ticket does not gate issue edits (ILI-106a) or touch tokens (ILI-106c).
+Only an owner or admin can change roles. This ticket does not gate issue edits (ILI-106a) or touch tokens (ILI-106c).
 
 ## Acceptance
 
