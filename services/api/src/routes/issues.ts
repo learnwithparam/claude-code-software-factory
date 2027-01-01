@@ -2,6 +2,7 @@
 import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
 import { Hono } from "hono";
 import { z } from "zod";
+import { issuesCsv } from "../csv";
 import type { AppEnv } from "../env";
 import { matches } from "../filter";
 import {
@@ -70,6 +71,25 @@ export const issueRoutes = new Hono<AppEnv>()
       return created;
     })();
     return context.json(issue, 201);
+  })
+  .get("/export.csv", queryOf(ListQuery), (context) => {
+    const parsed = parseFilter(context.req.valid("query").filter);
+    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
+    const db = context.get("db");
+    const { workspaceId } = context.get("member");
+    const issues = listIssues(db, workspaceId);
+    const filter = parsed.filter;
+    const members = db
+      .query("SELECT id, name FROM members WHERE workspace_id = ?")
+      .all(workspaceId) as { id: string; name: string }[];
+    const csv = issuesCsv(
+      filter ? issues.filter((issue) => matches(issue, filter)) : issues,
+      new Map(members.map((member) => [member.id, member.name])),
+    );
+    return context.body(csv, 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="ilinear-issues.csv"',
+    });
   })
   .get("/:id", (context) => {
     const db = context.get("db");

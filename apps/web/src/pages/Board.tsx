@@ -1,7 +1,7 @@
 // The board: every issue in the workspace, in one column per state.
 // Canceled work folds into a narrow rail at the end, the way Linear hides it.
 import { type ReactNode, useState } from "react";
-import { fetchIssues, fetchMembers, fetchViewer } from "../api";
+import { fetchIssues, fetchIssuesCsv, fetchMembers, fetchViewer } from "../api";
 import { useLoad } from "../hooks";
 import { priorityRank, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
@@ -29,6 +29,40 @@ function byPriorityThenKey(left: Issue, right: Issue): number {
 
 function issueCount(total: number): string {
   return total === 1 ? "1 issue" : `${total} issues`;
+}
+
+// A plain link would send no token, so the text is fetched first and saved from memory.
+function saveFile(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function ExportButton({ assigneeId }: { assigneeId: string | null }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  async function exportCsv() {
+    setProblem(null);
+    try {
+      saveFile("ilinear-issues.csv", await fetchIssuesCsv(assigneeId));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "request failed");
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={exportCsv}>
+        Export CSV
+      </button>
+      {problem && (
+        <p className="status error" role="alert">
+          Could not export: {problem}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function Board() {
@@ -72,6 +106,7 @@ export function Board() {
             Assigned to me <span className="scope-count">{mine.length}</span>
           </ScopeButton>
         </fieldset>
+        <ExportButton assigneeId={scope === "mine" ? viewerId : null} />
       </header>
       <div className="columns">
         {STATES.map((column) => (

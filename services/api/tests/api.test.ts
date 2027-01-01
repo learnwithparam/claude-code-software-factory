@@ -156,6 +156,101 @@ describe("filter", () => {
   });
 });
 
+describe("CSV export", () => {
+  type App = ReturnType<typeof freshApp>["app"];
+
+  async function exportCsv(app: App, who: string, filter?: unknown) {
+    const query = filter ? `?filter=${encodeURIComponent(JSON.stringify(filter))}` : "";
+    const headers = { authorization: `Bearer demo-${who}` };
+    const response = await app.request(`/api/issues/export.csv${query}`, { headers });
+    return { status: response.status, headers: response.headers, text: await response.text() };
+  }
+
+  async function memberId(app: App, who: string, name: string) {
+    const members = (await call(app, who, "GET", "/api/members")).body;
+    return members.find((member: { name: string }) => member.name === name).id as string;
+  }
+
+  test("AC-1: the file has a header row and names the assignee", async () => {
+    const { app } = freshApp();
+    const assigneeId = await memberId(app, "alice", "Bob Diaz");
+    const issue = { title: "Plan it", state: "todo", priority: "high", assigneeId, estimate: 3 };
+    await call(app, "alice", "POST", "/api/issues", issue);
+    const result = await exportCsv(app, "alice");
+    expect(result.status).toBe(200);
+    expect(result.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(result.headers.get("content-disposition")).toBe(
+      'attachment; filename="ilinear-issues.csv"',
+    );
+    const rows = result.text.split("\r\n");
+    expect(rows[0]).toBe("key,title,state,priority,assignee,estimate");
+    expect(rows).toContain("ACME-25,Plan it,todo,high,Bob Diaz,3");
+  });
+
+  test("AC-1: no assignee and no estimate are empty cells", async () => {
+    const { app } = freshApp();
+    await call(app, "alice", "POST", "/api/issues", { title: "Nobody yet" });
+    const result = await exportCsv(app, "alice");
+    expect(result.text.split("\r\n")).toContain("ACME-25,Nobody yet,backlog,none,,");
+  });
+
+  test("AC-2: only issues that match the filter are in the file", async () => {
+    const { app } = freshApp();
+    const filter = { field: "state", op: "eq", value: "done" };
+    const query = encodeURIComponent(JSON.stringify(filter));
+    const listed = (await call(app, "alice", "GET", `/api/issues?filter=${query}`)).body as Issue[];
+    const result = await exportCsv(app, "alice", filter);
+    expect(result.status).toBe(200);
+    const keys = result.text
+      .split("\r\n")
+      .slice(1, -1)
+      .map((row) => row.split(",")[0]);
+    expect(listed.length).toBeGreaterThan(0);
+    expect(keys).toEqual(listed.map((issue) => issue.key));
+  });
+
+  test("AC-2: a filter that matches nothing leaves only the header", async () => {
+    const { app } = freshApp();
+    const filter = { field: "assigneeId", op: "eq", value: "nobody" };
+    const result = await exportCsv(app, "alice", filter);
+    expect(result.text).toBe("key,title,state,priority,assignee,estimate\r\n");
+  });
+
+  test("AC-2: a bad filter gets the same 400 as the list", async () => {
+    const { app } = freshApp();
+    const result = await call(app, "alice", "GET", "/api/issues/export.csv?filter=nope");
+    expect(result).toEqual({ status: 400, body: { error: "filter is not valid JSON" } });
+  });
+
+  test("AC-3: commas, quotes and new lines in a title are escaped", async () => {
+    const { app } = freshApp();
+    await call(app, "alice", "POST", "/api/issues", { title: 'Fix "login", then\r\nretry' });
+    const result = await exportCsv(app, "alice");
+    expect(result.text).toContain('\r\nACME-25,"Fix ""login"", then\r\nretry",backlog,none,,\r\n');
+  });
+
+  test("AC-4: issues from another workspace never appear", async () => {
+    const { app } = freshApp();
+    const filter = { field: "state", op: "neq", value: "nothing" };
+    for (const result of [await exportCsv(app, "carol"), await exportCsv(app, "carol", filter)]) {
+      expect(result.status).toBe(200);
+      const rows = result.text.split("\r\n").slice(1, -1);
+      expect(rows.length).toBe(8);
+      expect(rows.every((row) => row.startsWith("GLOBEX-"))).toBe(true);
+    }
+  });
+
+  test("AC-4: a member name from another workspace is never shown", async () => {
+    const { app, db } = freshApp();
+    const outsider = await memberId(app, "alice", "Bob Diaz");
+    db.query("UPDATE issues SET assignee_id = ? WHERE key = 'GLOBEX-1'").run(outsider);
+    const result = await exportCsv(app, "carol");
+    expect(result.status).toBe(200);
+    expect(result.text).toContain("GLOBEX-1,");
+    expect(result.text).not.toContain("Bob Diaz");
+  });
+});
+
 describe("outbox", () => {
   test("a change writes one outbox row per workspace webhook", async () => {
     const { app, db } = freshApp();
