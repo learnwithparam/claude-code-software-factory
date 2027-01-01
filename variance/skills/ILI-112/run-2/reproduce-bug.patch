@@ -1,0 +1,110 @@
+diff --git a/services/api/src/issues.ts b/services/api/src/issues.ts
+index 0c9ed60..9c676e3 100644
+--- a/services/api/src/issues.ts
++++ b/services/api/src/issues.ts
+@@ -136,17 +136,27 @@ function columnValue(field: keyof IssueChanges, changes: IssueChanges) {
+   return value as string | number | null;
+ }
+ 
+-// Saves the changes and moves the issue to its next version.
+-export function updateIssue(db: Database, issue: Issue, changes: IssueChanges, now: Date) {
++// Saves the changes and moves the issue to its next version, but only when the issue is
++// still at the version the caller last saw. Returns null when that version is stale.
++export function updateIssue(
++  db: Database,
++  issue: Issue,
++  changes: IssueChanges,
++  seenVersion: number,
++  now: Date,
++): Issue | null {
+   const fields = (Object.keys(changes) as (keyof IssueChanges)[]).filter(
+     (field) => field in COLUMNS && changes[field] !== undefined,
+   );
+   const sets = fields.map((field) => `${COLUMNS[field]} = ?`);
+   const values = fields.map((field) => columnValue(field, changes));
+-  db.query(
+-    `UPDATE issues SET ${[...sets, "version = version + 1", "updated_at = ?"].join(", ")}
+-     WHERE id = ?`,
+-  ).run(...values, now.toISOString(), issue.id);
++  const result = db
++    .query(
++      `UPDATE issues SET ${[...sets, "version = version + 1", "updated_at = ?"].join(", ")}
++       WHERE id = ? AND version = ?`,
++    )
++    .run(...values, now.toISOString(), issue.id, seenVersion);
++  if (result.changes === 0) return null;
+   return findIssue(db, issue.workspaceId, issue.id) as Issue;
+ }
+ 
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 13b2218..89a9c25 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -84,12 +84,20 @@ export const issueRoutes = new Hono<AppEnv>()
+     const now = context.get("now")();
+     const issue = findIssue(db, member.workspaceId, context.req.param("id"));
+     if (!issue) return context.json({ error: "issue not found" }, 404);
++    const patch = context.req.valid("json");
+     const updated = db.transaction(() => {
+-      const saved = updateIssue(db, issue, context.req.valid("json"), now);
++      const saved = updateIssue(db, issue, patch, patch.version, now);
++      if (!saved) return null;
+       const event = { type: "issue.updated" as const, workspaceId: member.workspaceId };
+       enqueueEvent(db, { ...event, data: saved }, now);
+       return saved;
+     })();
++    if (!updated) {
++      return context.json(
++        { error: "issue was changed by someone else, reload and try again" },
++        409,
++      );
++    }
+     return context.json(updated, 200);
+   })
+   .post("/:id/comments", jsonBody(NewComment), (context) => {
+diff --git a/services/api/tests/api.test.ts b/services/api/tests/api.test.ts
+index 56ae17c..cc0c8b8 100644
+--- a/services/api/tests/api.test.ts
++++ b/services/api/tests/api.test.ts
+@@ -104,6 +104,41 @@ describe("issues", () => {
+   });
+ });
+ 
++describe("stale changes (ILI-112)", () => {
++  test("a change with an old version gets 409", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    const stale = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
++      version: 1,
++      priority: "low",
++    });
++    expect(stale.status).toBe(409);
++    expect(typeof stale.body.error).toBe("string");
++  });
++
++  test("a stale change keeps the newer priority", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
++    const issue = await call(app, "bob", "GET", "/api/issues/ACME-3");
++    expect(issue.body.priority).toBe("urgent");
++    expect(issue.body.version).toBe(2);
++  });
++
++  test("after a stale change, a change with the current version is saved", async () => {
++    const { app } = freshApp();
++    await call(app, "alice", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "urgent" });
++    await call(app, "bob", "PATCH", "/api/issues/ACME-3", { version: 1, priority: "low" });
++    const retry = await call(app, "bob", "PATCH", "/api/issues/ACME-3", {
++      version: 2,
++      priority: "low",
++    });
++    expect(retry.status).toBe(200);
++    expect(retry.body.priority).toBe("low");
++    expect(retry.body.version).toBe(3);
++  });
++});
++
+ describe("filter", () => {
+   test("an eq filter keeps only matching issues", async () => {
+     const { app } = freshApp();
