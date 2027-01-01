@@ -1,7 +1,9 @@
-// Issues: list with a filter, create, read with comments, change, and comment.
-import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+// Issues: list with a filter, export as CSV, create, read with comments, change, and comment.
+import type { Database } from "bun:sqlite";
+import { type Filter, FilterSchema, IssueState, Priority } from "@ilinear/schema";
 import { Hono } from "hono";
 import { z } from "zod";
+import { issuesToCsv } from "../csv";
 import type { AppEnv } from "../env";
 import { matches } from "../filter";
 import {
@@ -51,13 +53,38 @@ function parseFilter(text: string | undefined) {
   }
 }
 
+// The workspace's issues that the filter keeps. No filter keeps them all.
+function filteredIssues(db: Database, workspaceId: string, filter: Filter | null | undefined) {
+  const issues = listIssues(db, workspaceId);
+  return filter ? issues.filter((issue) => matches(issue, filter)) : issues;
+}
+
+type NameRow = { id: string; name: string };
+
+function memberNames(db: Database, workspaceId: string): Map<string, string> {
+  const query = db.query("SELECT id, name FROM members WHERE workspace_id = ?");
+  const rows = query.all(workspaceId) as NameRow[];
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 export const issueRoutes = new Hono<AppEnv>()
   .get("/", queryOf(ListQuery), (context) => {
     const parsed = parseFilter(context.req.valid("query").filter);
     if (parsed.problem) return context.json({ error: parsed.problem }, 400);
-    const issues = listIssues(context.get("db"), context.get("member").workspaceId);
-    const filter = parsed.filter;
-    return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
+    const { workspaceId } = context.get("member");
+    return context.json(filteredIssues(context.get("db"), workspaceId, parsed.filter));
+  })
+  // Must come before /:id, which would read export.csv as an issue id.
+  .get("/export.csv", queryOf(ListQuery), (context) => {
+    const parsed = parseFilter(context.req.valid("query").filter);
+    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
+    const db = context.get("db");
+    const { workspaceId } = context.get("member");
+    const issues = filteredIssues(db, workspaceId, parsed.filter);
+    return context.body(issuesToCsv(issues, memberNames(db, workspaceId)), 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="issues.csv"',
+    });
   })
   .post("/", jsonBody(NewIssue), (context) => {
     const db = context.get("db");

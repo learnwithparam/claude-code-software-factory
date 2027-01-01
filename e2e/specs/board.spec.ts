@@ -1,5 +1,48 @@
-// Signing in shows your own workspace's board, and only that.
+// Signing in shows your own workspace's board, and only that. The board also saves it as CSV.
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
 import { expect, SEED, signInAs, test } from "../fixtures";
+
+// Clicks the download button and returns the saved file's name and its issue rows.
+async function downloadCsv(page: Page) {
+  const button = page.getByRole("button", { name: "Download CSV" });
+  await expect(button).toBeVisible();
+  const started = page.waitForEvent("download");
+  await button.click();
+  const download = await started;
+  const text = await readFile(await download.path(), "utf8");
+  return { name: download.suggestedFilename(), rows: text.split("\r\n").slice(1, -1) };
+}
+
+test("Download CSV saves every issue under All issues", async ({ page }) => {
+  await signInAs(page, "Alice");
+  const file = await downloadCsv(page);
+  expect(file.name).toBe("issues.csv");
+  expect(file.rows).toHaveLength(SEED.acmeIssues);
+});
+
+test("Download CSV saves only your issues under Assigned to me", async ({ page }) => {
+  await signInAs(page, "Alice");
+  await page.getByRole("button", { name: "Assigned to me" }).click();
+  const cards = page.locator("[data-issue-key]");
+  await expect(cards).not.toHaveCount(SEED.acmeIssues);
+  const mine = await cards.count();
+  const file = await downloadCsv(page);
+  expect(file.rows).toHaveLength(mine);
+  expect(file.rows.every((row) => row.includes(",Alice Park,"))).toBe(true);
+});
+
+test.describe("a download the api refuses", () => {
+  test.use({ allowedStatus: 401 });
+
+  test("shows why it failed", async ({ page }) => {
+    await signInAs(page, "Alice");
+    await expect(page.locator("[data-issue-key]")).toHaveCount(SEED.acmeIssues);
+    await page.evaluate(() => localStorage.setItem("ilinear.token", "demo-nobody"));
+    await page.getByRole("button", { name: "Download CSV" }).click();
+    await expect(page.getByRole("alert")).toContainText("Could not download the CSV");
+  });
+});
 
 test("Alice sees the Acme board and no Globex issues", async ({ page }) => {
   await signInAs(page, "Alice");

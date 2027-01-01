@@ -1,7 +1,7 @@
 // The board: every issue in the workspace, in one column per state.
 // Canceled work folds into a narrow rail at the end, the way Linear hides it.
 import { type ReactNode, useState } from "react";
-import { fetchIssues, fetchMembers, fetchViewer } from "../api";
+import { fetchIssues, fetchIssuesCsv, fetchMembers, fetchViewer } from "../api";
 import { useLoad } from "../hooks";
 import { priorityRank, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
@@ -72,6 +72,8 @@ export function Board() {
             Assigned to me <span className="scope-count">{mine.length}</span>
           </ScopeButton>
         </fieldset>
+        {/* The key clears an old error when the scope changes. */}
+        <DownloadCsv key={scope} assigneeId={scope === "mine" ? viewerId : undefined} />
       </header>
       <div className="columns">
         {STATES.map((column) => (
@@ -100,6 +102,44 @@ function ScopeButton({ current, value, onPick, children }: ScopeProps) {
     <button type="button" aria-pressed={current === value} onClick={() => onPick(value)}>
       {children}
     </button>
+  );
+}
+
+function saveFile(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+// Saves the issues the board shows as a CSV file.
+function DownloadCsv({ assigneeId }: { assigneeId: string | undefined }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function download() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      saveFile(await fetchIssuesCsv(assigneeId), "issues.csv");
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "request failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="download">
+      <button type="button" disabled={busy} onClick={download}>
+        Download CSV
+      </button>
+      {problem && (
+        <p className="download-error" role="alert">
+          Could not download the CSV: {problem}
+        </p>
+      )}
+    </div>
   );
 }
 

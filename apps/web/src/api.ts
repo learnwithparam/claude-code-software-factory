@@ -12,17 +12,22 @@ export class ApiError extends Error {
   }
 }
 
-async function call<Shape>(path: string, init: RequestInit = {}): Promise<Shape> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${savedToken() ?? ""}`);
   if (init.body) headers.set("content-type", "application/json");
   const response = await fetch(`/api${path}`, { ...init, headers });
-  const body = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
     const words = typeof body?.error === "string" ? body.error : `request failed`;
     throw new ApiError(response.status, words);
   }
-  return body as Shape;
+  return response;
+}
+
+async function call<Shape>(path: string, init: RequestInit = {}): Promise<Shape> {
+  const response = await send(path, init);
+  return (await response.json().catch(() => ({}))) as Shape;
 }
 
 // A list can come back bare or wrapped as { issues: [...] }. Both mean the same list.
@@ -58,6 +63,15 @@ export async function fetchMembers(): Promise<Member[]> {
 
 export async function fetchIssues(): Promise<Issue[]> {
   return listFrom<Issue>(await call("/issues"), "issues");
+}
+
+// The CSV of every issue, or only one person's. It is fetched here because a plain
+// link would not carry the token.
+export async function fetchIssuesCsv(assigneeId?: string): Promise<Blob> {
+  const filter = { field: "assigneeId", op: "eq", value: assigneeId };
+  const query = assigneeId ? `?filter=${encodeURIComponent(JSON.stringify(filter))}` : "";
+  const response = await send(`/issues/export.csv${query}`);
+  return response.blob();
 }
 
 export async function fetchIssue(id: string): Promise<IssueWithComments> {

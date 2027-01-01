@@ -334,6 +334,18 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.download-error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -1182,6 +1194,14 @@ button:disabled {
   .scope button {
     flex: 1;
     justify-content: center;
+  }
+
+  .download {
+    width: 100%;
+  }
+
+  .download button {
+    flex: 1;
   }
 
   .columns {
