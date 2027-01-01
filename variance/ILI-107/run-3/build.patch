@@ -1,0 +1,136 @@
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..95f7e39
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,11 @@
++// Turns rows of cells into CSV text, escaped the RFC 4180 way.
++
++function escapeCell(cell: string): string {
++  if (!/[",\r\n]/.test(cell)) return cell;
++  return `"${cell.replaceAll('"', '""')}"`;
++}
++
++// Every row ends with CRLF, the last one too.
++export function toCsv(rows: string[][]): string {
++  return rows.map((row) => `${row.map(escapeCell).join(",")}\r\n`).join("");
++}
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..483da7b 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -2,6 +2,7 @@
+ import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { toCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -71,6 +72,33 @@ export const issueRoutes = new Hono<AppEnv>()
+     })();
+     return context.json(issue, 201);
+   })
++  // Above "/:id", which would otherwise read "export.csv" as an issue id.
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const { workspaceId } = context.get("member");
++    const filter = parsed.filter;
++    const all = listIssues(db, workspaceId);
++    const issues = filter ? all.filter((issue) => matches(issue, filter)) : all;
++    const members = db
++      .query("SELECT id, name FROM members WHERE workspace_id = ?")
++      .all(workspaceId) as { id: string; name: string }[];
++    const names = new Map(members.map((member) => [member.id, member.name]));
++    const rows = issues.map((issue) => [
++      issue.key,
++      issue.title,
++      issue.state,
++      issue.priority,
++      names.get(issue.assigneeId ?? "") ?? "",
++      String(issue.estimate ?? ""),
++    ]);
++    const header = ["key", "title", "state", "priority", "assignee", "estimate"];
++    return context.body(toCsv([header, ...rows]), 200, {
++      "Content-Type": "text/csv; charset=utf-8",
++      "Content-Disposition": 'attachment; filename="issues.csv"',
++    });
++  })
+   .get("/:id", (context) => {
+     const db = context.get("db");
+     const issue = findIssue(db, context.get("member").workspaceId, context.req.param("id"));
+diff --git a/services/api/tests/export.test.ts b/services/api/tests/export.test.ts
+new file mode 100644
+index 0000000..83350c8
+--- /dev/null
++++ b/services/api/tests/export.test.ts
+@@ -0,0 +1,67 @@
++// The CSV export: its header, the filter, the escaping and the workspace scope.
++import { describe, expect, test } from "bun:test";
++import type { Filter } from "@ilinear/schema";
++import { call, freshApp } from "./helpers";
++
++type App = ReturnType<typeof freshApp>["app"];
++
++const HEADER = "key,title,state,priority,assignee,estimate";
++
++async function exportCsv(app: App, who: string, filter?: Filter) {
++  const query = filter ? `?filter=${encodeURIComponent(JSON.stringify(filter))}` : "";
++  const response = await app.request(`/api/issues/export.csv${query}`, {
++    headers: { authorization: `Bearer demo-${who}` },
++  });
++  return { status: response.status, headers: response.headers, text: await response.text() };
++}
++
++describe("CSV export", () => {
++  test("AC-1: the file has a header row and names each assignee", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "alice");
++    expect(result.status).toBe(200);
++    expect(result.headers.get("content-type")).toBe("text/csv; charset=utf-8");
++    expect(result.headers.get("content-disposition")).toBe('attachment; filename="issues.csv"');
++    const rows = result.text.split("\r\n");
++    expect(rows.slice(0, 2)).toEqual([
++      HEADER,
++      "ACME-1,Login fails on Safari after password reset,backlog,none,Alice Park,1",
++    ]);
++  });
++
++  test("AC-2: only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "alice", { field: "state", op: "eq", value: "done" });
++    expect(result.status).toBe(200);
++    const keys = result.text.split("\r\n").map((row) => row.split(",")[0]);
++    expect(keys).toEqual(["key", "ACME-5", "ACME-11", "ACME-17", "ACME-23", ""]);
++  });
++
++  test("AC-3: commas, quotes and new lines inside a title are escaped", async () => {
++    const { app } = freshApp();
++    for (const title of ["one, two", 'say "hi"', "first\nsecond"]) {
++      await call(app, "bob", "POST", "/api/issues", { title });
++    }
++    const added: Filter = { field: "key", op: "in", value: ["ACME-25", "ACME-26", "ACME-27"] };
++    const result = await exportCsv(app, "alice", added);
++    expect(result.status).toBe(200);
++    expect(result.text).toBe(
++      [
++        HEADER,
++        'ACME-25,"one, two",backlog,none,,',
++        'ACME-26,"say ""hi""",backlog,none,,',
++        'ACME-27,"first\nsecond",backlog,none,,',
++        "",
++      ].join("\r\n"),
++    );
++  });
++
++  test("AC-4: issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const all = await exportCsv(app, "alice");
++    expect(all.status).toBe(200);
++    expect(all.text).not.toContain("GLOBEX-");
++    const globexOnly: Filter = { field: "title", op: "contains", value: "Invoice" };
++    expect((await exportCsv(app, "alice", globexOnly)).text).toBe(`${HEADER}\r\n`);
++  });
++});

@@ -1,0 +1,28 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/app.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "Change type is feature, as the ticket says. It is not an epic: one route plus a CSV escaping helper ships and tests alone.",
+    "Risk is medium. services/api/src/issues.ts came back medium from `bun run risk`. Bash was denied later in the run, so the other files were not checked with the tool. None of them is auth.ts, db.ts or src/secrets/, which the api notes mark as high risk.",
+    "The export takes the same `filter` query parameter as GET /api/issues, a JSON string, and uses the same parseFilter and matches helpers in services/api/src/routes/issues.ts. An invalid filter gets 400 with the same error text as the list route.",
+    "The route runs the filter in memory with services/api/src/filter.ts, the copy the list route already uses, not packages/filter. Its case-insensitive contains is the behaviour the board gets today.",
+    "Only issues from context.get(\"member\").workspaceId are read, through listIssues. Another workspace's issues never appear (AC-4). Nothing is returned as 404 in this route, since it is a list.",
+    "Rows keep the order of the list route (ORDER BY number), with no pagination.",
+    "The assignee column holds the member's name, looked up from the members table in the same workspace. An unassigned issue gets an empty cell. An id that matches no member also gets an empty cell.",
+    "Estimate and an unset estimate: the number as text, or an empty cell when null. State and priority are written as their stored values, not labels.",
+    "Escaping follows RFC 4180: a cell with a comma, double quote, CR or LF is wrapped in double quotes, and inner quotes are doubled (AC-3). Lines end with CRLF, as RFC 4180 specifies.",
+    "Response is 200 with Content-Type text/csv; charset=utf-8 and a Content-Disposition attachment header with filename issues.csv. Errors stay JSON, as the api notes require.",
+    "The header row is exactly: key, title, state, priority, assignee, estimate (AC-1).",
+    "No UI change on the board. The ticket names only the GET route, so apps/web is not in the file list.",
+    "Formula injection (a title starting with =, +, - or @) is not in ILI-107. It is covered by ILI-107r, which is blocked by this ticket, so this change does not escape it.",
+    "No change to the database schema, the outbox, webhooks or the worker."
+  ]
+}
