@@ -9,6 +9,7 @@ import { IssuePage } from "./pages/IssuePage";
 import { Settings } from "./pages/Settings";
 import { SignIn } from "./pages/SignIn";
 import { Avatar } from "./parts/Avatar";
+import { CommandPalette } from "./parts/CommandPalette";
 import { type Match, ROUTES } from "./routes";
 import { forgetToken, savedToken } from "./session";
 
@@ -51,6 +52,7 @@ function Shell({ route, token }: { route: Match; token: string }) {
       <main id="main" className="page" tabIndex={-1}>
         <Page route={route} />
       </main>
+      <CommandPalette />
     </div>
   );
 }
@@ -58,7 +60,9 @@ function Shell({ route, token }: { route: Match; token: string }) {
 function Page({ route }: { route: Match }) {
   if (route.name === "issue" && route.id) return <IssuePage id={route.id} />;
   if (route.name === "settings") return <Settings />;
-  return <Board />;
+  // The key starts a fresh board for each view, so one view never shows another's cards.
+  const viewId = new URLSearchParams(window.location.hash.split("?")[1]).get("view");
+  return <Board key={viewId ?? ""} viewId={viewId} />;
 }
 
 function signOut() {

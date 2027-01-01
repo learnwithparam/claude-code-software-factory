@@ -89,6 +89,13 @@ export const Notification = z.object({
   createdAt: z.string(),
 });
 
+// A named filter a member saved. filter is the JSON text of a Filter, as it was sent.
+export const View = z.object({
+  id: z.string(),
+  name: z.string(),
+  filter: z.string(),
+});
+
 // A filter is a small tree: an "and" or "or" of field checks.
 // packages/filter evaluates it in TypeScript; crates/ilinear-engine is the Rust port target.
 export type Filter =
@@ -131,3 +138,4 @@ export type Webhook = z.infer<typeof Webhook>;
 export type OutboxRow = z.infer<typeof OutboxRow>;
 export type Notification = z.infer<typeof Notification>;
 export type RunState = z.infer<typeof RunState>;
+export type View = z.infer<typeof View>;

@@ -1,7 +1,7 @@
 // The board: every issue in the workspace, in one column per state.
 // Canceled work folds into a narrow rail at the end, the way Linear hides it.
 import { type ReactNode, useState } from "react";
-import { fetchIssues, fetchMembers, fetchViewer } from "../api";
+import { fetchIssues, fetchMembers, fetchViewer, fetchViews } from "../api";
 import { useLoad } from "../hooks";
 import { priorityRank, STATES } from "../labels";
 import { Avatar } from "../parts/Avatar";
@@ -9,16 +9,23 @@ import { LineIcon, PriorityIcon, StateIcon } from "../parts/Icons";
 import { issueHref } from "../routes";
 import type { Issue, IssueState, Member } from "../schema";
 
-type BoardData = { issues: Issue[]; members: Member[]; viewerId: string };
+type BoardData = {
+  issues: Issue[];
+  members: Member[];
+  viewerId: string;
+  viewName: string | null;
+};
 type Scope = "all" | "mine";
 
-async function loadBoard(): Promise<BoardData> {
+async function loadBoard(viewId: string | null): Promise<BoardData> {
+  const view = viewId ? (await fetchViews()).find((entry) => entry.id === viewId) : null;
+  if (view === undefined) throw new Error("this view was not found");
   const [issues, members, viewer] = await Promise.all([
-    fetchIssues(),
+    fetchIssues(view?.filter),
     fetchMembers(),
     fetchViewer(),
   ]);
-  return { issues, members, viewerId: viewer.member.id };
+  return { issues, members, viewerId: viewer.member.id, viewName: view?.name ?? null };
 }
 
 function byPriorityThenKey(left: Issue, right: Issue): number {
@@ -31,8 +38,8 @@ function issueCount(total: number): string {
   return total === 1 ? "1 issue" : `${total} issues`;
 }
 
-export function Board() {
-  const { state } = useLoad(loadBoard, "board");
+export function Board({ viewId }: { viewId: string | null }) {
+  const { state } = useLoad(() => loadBoard(viewId), `board ${viewId ?? ""}`);
   const [scope, setScope] = useState<Scope>("all");
   if (state.status === "loading") return <p className="status">Loading the board…</p>;
   if (state.status === "failed") {
@@ -42,7 +49,7 @@ export function Board() {
       </p>
     );
   }
-  const { members, viewerId } = state.data;
+  const { members, viewerId, viewName } = state.data;
   const mine = state.data.issues.filter((issue) => issue.assigneeId === viewerId);
   const issues = scope === "mine" ? mine : state.data.issues;
   const names = new Map(members.map((member) => [member.id, member.name]));
@@ -51,6 +58,11 @@ export function Board() {
     <>
       <header className="page-header">
         <h1>Board</h1>
+        {viewName !== null && (
+          <p className="view-name" data-testid="view-name">
+            {viewName}
+          </p>
+        )}
         <p className="count" data-testid="issue-count">
           {issueCount(issues.length)}
         </p>

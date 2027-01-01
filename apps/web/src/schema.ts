@@ -4,6 +4,7 @@ export type {
   Comment,
   Issue,
   Member,
+  View,
   Workspace,
 } from "../../../packages/schema/src/index.ts";
 
