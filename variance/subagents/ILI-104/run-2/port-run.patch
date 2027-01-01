@@ -1,0 +1,1086 @@
+diff --git a/crates/ilinear-engine/CLAUDE.md b/crates/ilinear-engine/CLAUDE.md
+index 27cbb76..54f3694 100644
+--- a/crates/ilinear-engine/CLAUDE.md
++++ b/crates/ilinear-engine/CLAUDE.md
+@@ -11,6 +11,9 @@ Exit 0 means done, 1 means bad input and 2 means no such command. See `src/main.
+ - Return a `Result` for anything that can fail. No `unwrap()` outside tests. No `unsafe`.
+ - Keep network and database code out.
+ - The only crate in use is serde_json. Give a reason before you add one.
++- A command gets the raw stdin text and parses it itself. serde_json drops lone surrogates, refuses
++  1e400 and nesting past 128 levels, and can round long numbers wrongly. When that matters, read
++  the input with `src/json.rs`, which keeps strings as UTF-16 and numbers as JSON.parse does.
+ - The TypeScript code is the truth. A port must match it byte for byte.
+ 
+ ## Checks
+diff --git a/crates/ilinear-engine/src/filter.rs b/crates/ilinear-engine/src/filter.rs
+new file mode 100644
+index 0000000..dee86ce
+--- /dev/null
++++ b/crates/ilinear-engine/src/filter.rs
+@@ -0,0 +1,356 @@
++//! The `filter` command: a port of packages/filter/src/index.ts, which stays the truth.
++//! Input is `{"filter": ..., "issues": [...]}`, output is `{"ids": [...]}`.
++//! It reads its input with `json.rs`, not serde_json, so strings are UTF-16 code units and
++//! numbers are the doubles JSON.parse would make.
++use crate::EngineError;
++use crate::json::{self, Json};
++
++enum Filter<'a> {
++    And(Vec<Filter<'a>>),
++    Or(Vec<Filter<'a>>),
++    Check { field: &'a [u16], operator: Operator, value: &'a Json },
++}
++
++#[derive(Clone, Copy)]
++enum Operator {
++    Eq,
++    Neq,
++    In,
++    Gt,
++    Lt,
++    Contains,
++}
++
++const NULL: Json = Json::Null;
++
++pub fn command(input: &str) -> Result<String, EngineError> {
++    let document = json::parse(input)?;
++    let filter = parse_filter(document.get("filter").ok_or_else(|| bad("no `filter`"))?)?;
++    let Some(Json::List(issues)) = document.get("issues") else {
++        return Err(bad("`issues` must be a list"));
++    };
++    let mut output = String::from("{\"ids\":[");
++    let mut first = true;
++    for issue in issues {
++        let Some(Json::Text(id)) = issue.get("id") else {
++            return Err(bad("each issue needs a string `id`"));
++        };
++        if evaluate(&filter, issue) {
++            if !first {
++                output.push(',');
++            }
++            first = false;
++            json::write_string(id, &mut output);
++        }
++    }
++    output.push_str("]}");
++    Ok(output)
++}
++
++fn bad(detail: &str) -> EngineError {
++    EngineError::BadInput(detail.to_string())
++}
++
++fn as_text(value: Option<&Json>) -> Option<&[u16]> {
++    match value {
++        Some(Json::Text(units)) => Some(units),
++        _ => None,
++    }
++}
++
++// The whole tree is checked up front, so a bad node is reported even if no issue reaches it.
++fn parse_filter(node: &Json) -> Result<Filter<'_>, EngineError> {
++    // "and" wins over "or", and both win over a field check, as in the TypeScript code.
++    if let Some(children) = node.get("and") {
++        return Ok(Filter::And(parse_children(children)?));
++    }
++    if let Some(children) = node.get("or") {
++        return Ok(Filter::Or(parse_children(children)?));
++    }
++    let field = as_text(node.get("field"))
++        .ok_or_else(|| bad("a filter needs `and`, `or` or a string `field`"))?;
++    let operator = match as_text(node.get("op")).map(String::from_utf16_lossy).as_deref() {
++        Some("eq") => Operator::Eq,
++        Some("neq") => Operator::Neq,
++        Some("in") => Operator::In,
++        Some("gt") => Operator::Gt,
++        Some("lt") => Operator::Lt,
++        Some("contains") => Operator::Contains,
++        _ => return Err(bad("`op` must be eq, neq, in, gt, lt or contains")),
++    };
++    let value = node.get("value").unwrap_or(&NULL);
++    Ok(Filter::Check { field, operator, value })
++}
++
++fn parse_children(children: &Json) -> Result<Vec<Filter<'_>>, EngineError> {
++    let Json::List(children) = children else {
++        return Err(bad("`and` and `or` take a list"));
++    };
++    children.iter().map(parse_filter).collect()
++}
++
++fn evaluate(filter: &Filter<'_>, issue: &Json) -> bool {
++    match filter {
++        Filter::And(children) => children.iter().all(|child| evaluate(child, issue)),
++        Filter::Or(children) => children.iter().any(|child| evaluate(child, issue)),
++        Filter::Check { field, operator, value } => {
++            let actual = issue.get_units(field).unwrap_or(&NULL);
++            match operator {
++                Operator::Eq => equal(actual, value),
++                Operator::Neq => !equal(actual, value),
++                Operator::In => match value {
++                    Json::List(items) => items.iter().any(|item| equal(actual, item)),
++                    _ => false,
++                },
++                Operator::Gt => is_ordered(value, actual),
++                Operator::Lt => is_ordered(actual, value),
++                Operator::Contains => contains(actual, value),
++            }
++        }
++    }
++}
++
++// Like JavaScript's ===, with lists compared item by item and objects equal to nothing.
++fn equal(left: &Json, right: &Json) -> bool {
++    match (left, right) {
++        (Json::Null, Json::Null) => true,
++        (Json::Bool(left), Json::Bool(right)) => left == right,
++        (Json::Number(left), Json::Number(right)) => left == right,
++        (Json::Text(left), Json::Text(right)) => left == right,
++        (Json::List(left), Json::List(right)) => {
++            let mut pairs = left.iter().zip(right);
++            left.len() == right.len() && pairs.all(|(first, second)| equal(first, second))
++        }
++        _ => false,
++    }
++}
++
++// True when smaller < larger, for two numbers or two strings (by UTF-16 code units) only.
++fn is_ordered(smaller: &Json, larger: &Json) -> bool {
++    match (smaller, larger) {
++        (Json::Number(smaller), Json::Number(larger)) => smaller < larger,
++        (Json::Text(smaller), Json::Text(larger)) => smaller < larger,
++        _ => false,
++    }
++}
++
++fn contains(actual: &Json, expected: &Json) -> bool {
++    match (actual, expected) {
++        // By UTF-16 code units, so half of an emoji is found in a whole one, as in JavaScript.
++        (Json::Text(text), Json::Text(part)) => {
++            let mut windows = text.windows(part.len().max(1));
++            part.is_empty() || windows.any(|window| window == part.as_slice())
++        }
++        (Json::List(items), _) => items.iter().any(|item| equal(item, expected)),
++        _ => false,
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use serde_json::{Value, json};
++
++    // Whether one issue with these fields matches the filter.
++    fn matches(filter: Value, mut issue: Value) -> bool {
++        issue["id"] = json!("one");
++        let output = command(&json!({ "filter": filter, "issues": [issue] }).to_string());
++        output == Ok(r#"{"ids":["one"]}"#.to_string())
++    }
++
++    fn check(actual: Value, op: &str, value: Value) -> bool {
++        matches(json!({ "field": "f", "op": op, "value": value }), json!({ "f": actual }))
++    }
++
++    // Whether one issue matches, both given as JSON text (for what serde_json cannot hold).
++    fn matches_text(filter: &str, issue_fields: &str) -> bool {
++        let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"one",{issue_fields}}}]}}"#);
++        command(&input) == Ok(r#"{"ids":["one"]}"#.to_string())
++    }
++
++    #[test]
++    fn a_missing_field_counts_as_null() {
++        let filter = json!({ "field": "f", "op": "eq", "value": null });
++        assert!(matches(filter, json!({})));
++    }
++
++    #[test]
++    fn a_missing_value_counts_as_null() {
++        assert!(matches(json!({ "field": "f", "op": "eq" }), json!({ "f": null })));
++    }
++
++    #[test]
++    fn eq_compares_scalars_of_the_same_type() {
++        assert!(check(json!("a"), "eq", json!("a")));
++        assert!(check(json!(true), "eq", json!(true)));
++        assert!(!check(json!("3"), "eq", json!(3)));
++        assert!(!check(json!(0), "eq", json!(false)));
++        assert!(!check(json!(null), "eq", json!(0)));
++    }
++
++    #[test]
++    fn eq_compares_numbers_by_value() {
++        assert!(check(json!(1), "eq", json!(1.0)));
++        assert!(check(json!(0), "eq", json!(-0.0)));
++        assert!(!check(json!(1), "eq", json!(1.5)));
++    }
++
++    #[test]
++    fn eq_compares_numbers_as_the_doubles_javascript_reads() {
++        // Both spellings are the same double; the next double up is a different one.
++        let filter = r#"{"field":"n","op":"eq","value":0.1000000000000000055511151231257827}"#;
++        assert!(matches_text(filter, r#""n":0.1"#));
++        assert!(!matches_text(filter, r#""n":0.10000000000000002"#));
++        let huge = r#"{"field":"n","op":"gt","value":1}"#;
++        assert!(matches_text(huge, r#""n":1e400"#));
++    }
++
++    #[test]
++    fn eq_compares_lists_item_by_item_in_order() {
++        assert!(check(json!(["a", 1]), "eq", json!(["a", 1.0])));
++        assert!(!check(json!(["a", "b"]), "eq", json!(["b", "a"])));
++        assert!(!check(json!(["a"]), "eq", json!(["a", "b"])));
++        assert!(!check(json!("a"), "eq", json!(["a"])));
++    }
++
++    #[test]
++    fn an_object_equals_nothing() {
++        assert!(!check(json!({ "a": 1 }), "eq", json!({ "a": 1 })));
++        assert!(!check(json!([{}]), "eq", json!([{}])));
++        assert!(check(json!([]), "eq", json!([])));
++    }
++
++    #[test]
++    fn neq_is_the_opposite_of_eq() {
++        assert!(check(json!("a"), "neq", json!("b")));
++        assert!(!check(json!("a"), "neq", json!("a")));
++        assert!(check(json!({}), "neq", json!({})));
++    }
++
++    #[test]
++    fn in_finds_the_field_among_the_items() {
++        assert!(check(json!(2), "in", json!([1, 2.0])));
++        assert!(check(json!(null), "in", json!([null])));
++        assert!(!check(json!(2), "in", json!([])));
++    }
++
++    #[test]
++    fn in_with_a_value_that_is_not_a_list_is_false() {
++        assert!(!check(json!("a"), "in", json!("a")));
++        assert!(!check(json!(null), "in", json!(null)));
++        assert!(check(json!("a"), "in", json!(["a"])));
++    }
++
++    #[test]
++    fn gt_and_lt_compare_numbers() {
++        assert!(check(json!(3), "gt", json!(2.5)));
++        assert!(check(json!(-1), "lt", json!(0)));
++        assert!(!check(json!(3), "gt", json!(3.0)));
++        assert!(!check(json!(3), "lt", json!(3)));
++    }
++
++    #[test]
++    fn gt_and_lt_compare_strings_by_utf16_code_units() {
++        // By code point the emoji is the larger one. By UTF-16 it is the smaller.
++        assert!(check(json!("🎉"), "lt", json!("ｱ")));
++        assert!(check(json!("ｱ"), "gt", json!("🎉")));
++        assert!(!check(json!("🎉"), "gt", json!("ｱ")));
++        assert!(check(json!("ab"), "gt", json!("a")));
++    }
++
++    #[test]
++    fn gt_and_lt_are_false_for_mixed_types() {
++        for (actual, value) in [
++            (json!(3), json!("2")),
++            (json!("3"), json!(2)),
++            (json!(null), json!(0)),
++            (json!(true), json!(false)),
++            (json!(["b"]), json!(["a"])),
++        ] {
++            assert!(!check(actual.clone(), "gt", value.clone()));
++            assert!(!check(actual, "lt", value));
++        }
++        // The same call is true once the types agree, so the falses above mean something.
++        assert!(check(json!(3), "gt", json!(2)));
++    }
++
++    #[test]
++    fn contains_finds_a_substring_and_case_counts() {
++        assert!(check(json!("Fix login"), "contains", json!("log")));
++        assert!(!check(json!("Fix login"), "contains", json!("fix")));
++        assert!(!check(json!("3"), "contains", json!(3)));
++    }
++
++    #[test]
++    fn contains_finds_half_of_an_emoji() {
++        let filter = r#"{"field":"t","op":"contains","value":"\ud83c"}"#;
++        assert!(matches_text(filter, r#""t":"party 🎉""#));
++        assert!(!matches_text(filter, r#""t":"party""#));
++    }
++
++    #[test]
++    fn every_string_contains_the_empty_string() {
++        assert!(check(json!("a"), "contains", json!("")));
++        assert!(check(json!(""), "contains", json!("")));
++    }
++
++    #[test]
++    fn contains_on_a_list_looks_for_an_equal_item() {
++        assert!(check(json!(["bug", "ui"]), "contains", json!("ui")));
++        assert!(!check(json!(["bug"]), "contains", json!("bu")));
++        assert!(!check(json!(["bug"]), "contains", json!(["bug"])));
++        assert!(!check(json!(3), "contains", json!(3)));
++    }
++
++    #[test]
++    fn an_empty_and_matches_and_an_empty_or_does_not() {
++        assert!(matches(json!({ "and": [] }), json!({})));
++        assert!(!matches(json!({ "or": [] }), json!({})));
++    }
++
++    #[test]
++    fn and_needs_every_child_and_or_needs_one() {
++        let yes = json!({ "and": [] });
++        let never = json!({ "or": [] });
++        assert!(!matches(json!({ "and": [yes, never] }), json!({})));
++        assert!(matches(json!({ "or": [never, yes] }), json!({})));
++    }
++
++    #[test]
++    fn a_filter_nested_deeper_than_serde_allows_still_runs() {
++        let mut filter = r#"{"field":"t","op":"eq","value":"x"}"#.to_string();
++        for _ in 0..300 {
++            filter = format!(r#"{{"and":[{filter}]}}"#);
++        }
++        assert!(matches_text(&filter, r#""t":"x""#));
++    }
++
++    #[test]
++    fn ids_come_out_in_the_order_the_issues_came_in() {
++        let input = r#"{"filter":{"and":[]},"issues":[{"id":"b"},{"id":"a"}]}"#;
++        assert_eq!(command(input), Ok(r#"{"ids":["b","a"]}"#.to_string()));
++    }
++
++    #[test]
++    fn ids_are_written_as_json_stringify_writes_them() {
++        let input = r#"{"filter":{"and":[]},"issues":[{"id":"cut \ud83c"},{"id":"\u0001\"é"}]}"#;
++        assert_eq!(command(input), Ok(r#"{"ids":["cut \ud83c","\u0001\"é"]}"#.to_string()));
++    }
++
++    #[test]
++    fn input_of_the_wrong_shape_is_bad_input() {
++        for input in [
++            json!(null),
++            json!({ "issues": [] }),
++            json!({ "filter": { "and": [] } }),
++            json!({ "filter": { "and": {} }, "issues": [] }),
++            json!({ "filter": { "field": "f", "op": "like" }, "issues": [] }),
++            json!({ "filter": { "op": "eq" }, "issues": [] }),
++            json!({ "filter": { "and": [] }, "issues": [1] }),
++            json!({ "filter": { "and": [] }, "issues": [{}] }),
++        ] {
++            let result = command(&input.to_string());
++            assert!(matches!(result, Err(EngineError::BadInput(_))), "{input}");
++        }
++    }
++}
+diff --git a/crates/ilinear-engine/src/json.rs b/crates/ilinear-engine/src/json.rs
+new file mode 100644
+index 0000000..90b1a31
+--- /dev/null
++++ b/crates/ilinear-engine/src/json.rs
+@@ -0,0 +1,371 @@
++//! A small JSON reader and string writer that keep what JavaScript keeps.
++//! serde_json cannot hold a lone surrogate such as "\ud83c" in a string, refuses 1e400 and nesting
++//! past 128 levels, and rounds some long numbers to the wrong double. JSON.parse does none of that,
++//! so commands that must match it byte for byte read their input here.
++use crate::EngineError;
++
++/// Deeper input is refused. TypeScript itself runs out of stack before this depth.
++pub const MAX_DEPTH: usize = 100_000;
++
++/// A parsed JSON value. Strings are UTF-16 code units, as in JavaScript.
++#[derive(Debug, PartialEq)]
++pub enum Json {
++    Null,
++    Bool(bool),
++    Number(f64),
++    Text(Vec<u16>),
++    List(Vec<Json>),
++    /// Keys in the order they came; `get` finds the last one with a name, as JSON.parse keeps.
++    Object(Vec<(Vec<u16>, Json)>),
++}
++
++impl Json {
++    /// The value under this key when this is an object that has it as its own key.
++    pub fn get(&self, key: &str) -> Option<&Json> {
++        let wanted: Vec<u16> = key.encode_utf16().collect();
++        self.get_units(&wanted)
++    }
++
++    /// The same, for a key that is already UTF-16.
++    pub fn get_units(&self, key: &[u16]) -> Option<&Json> {
++        let Json::Object(entries) = self else { return None };
++        let (_, value) = entries.iter().rev().find(|(name, _)| name == key)?;
++        Some(value)
++    }
++}
++
++/// Read one JSON document, with only whitespace around it.
++pub fn parse(input: &str) -> Result<Json, EngineError> {
++    let mut reader = Reader { bytes: input.as_bytes(), position: 0 };
++    reader.skip_whitespace();
++    let value = reader.value(0)?;
++    reader.skip_whitespace();
++    if reader.position != reader.bytes.len() {
++        return Err(reader.fail("text after the JSON value"));
++    }
++    Ok(value)
++}
++
++/// Write a UTF-16 string as JSON.stringify does: short escapes, \u00xx for other control
++/// characters, \udxxx for a lone surrogate and everything else as it is.
++pub fn write_string(units: &[u16], output: &mut String) {
++    output.push('"');
++    for decoded in char::decode_utf16(units.iter().copied()) {
++        match decoded {
++            Ok('"') => output.push_str("\\\""),
++            Ok('\\') => output.push_str("\\\\"),
++            Ok('\u{8}') => output.push_str("\\b"),
++            Ok('\u{c}') => output.push_str("\\f"),
++            Ok('\n') => output.push_str("\\n"),
++            Ok('\r') => output.push_str("\\r"),
++            Ok('\t') => output.push_str("\\t"),
++            Ok(character) if u32::from(character) < 0x20 => {
++                output.push_str(&format!("\\u{:04x}", u32::from(character)));
++            }
++            Ok(character) => output.push(character),
++            Err(lone) => output.push_str(&format!("\\u{:04x}", lone.unpaired_surrogate())),
++        }
++    }
++    output.push('"');
++}
++
++struct Reader<'a> {
++    bytes: &'a [u8],
++    position: usize,
++}
++
++impl Reader<'_> {
++    fn fail(&self, detail: &str) -> EngineError {
++        EngineError::BadInput(format!("stdin is not JSON: {detail} at byte {}", self.position))
++    }
++
++    fn peek(&self) -> Option<u8> {
++        self.bytes.get(self.position).copied()
++    }
++
++    fn skip_whitespace(&mut self) {
++        while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
++            self.position += 1;
++        }
++    }
++
++    fn expect_word(&mut self, word: &str, value: Json) -> Result<Json, EngineError> {
++        if self.bytes[self.position..].starts_with(word.as_bytes()) {
++            self.position += word.len();
++            Ok(value)
++        } else {
++            Err(self.fail("an unknown word"))
++        }
++    }
++
++    fn value(&mut self, depth: usize) -> Result<Json, EngineError> {
++        match self.peek() {
++            Some(b'{') => self.object(depth + 1),
++            Some(b'[') => self.list(depth + 1),
++            Some(b'"') => self.string().map(Json::Text),
++            Some(b't') => self.expect_word("true", Json::Bool(true)),
++            Some(b'f') => self.expect_word("false", Json::Bool(false)),
++            Some(b'n') => self.expect_word("null", Json::Null),
++            Some(b'-' | b'0'..=b'9') => self.number(),
++            Some(_) => Err(self.fail("an unexpected character")),
++            None => Err(self.fail("the end of the input")),
++        }
++    }
++
++    fn check_depth(&self, depth: usize) -> Result<(), EngineError> {
++        if depth > MAX_DEPTH {
++            return Err(self.fail(&format!("nesting deeper than {MAX_DEPTH} levels")));
++        }
++        Ok(())
++    }
++
++    fn list(&mut self, depth: usize) -> Result<Json, EngineError> {
++        self.check_depth(depth)?;
++        self.position += 1;
++        let mut items = Vec::new();
++        self.skip_whitespace();
++        if self.peek() == Some(b']') {
++            self.position += 1;
++            return Ok(Json::List(items));
++        }
++        loop {
++            self.skip_whitespace();
++            items.push(self.value(depth)?);
++            self.skip_whitespace();
++            match self.peek() {
++                Some(b',') => self.position += 1,
++                Some(b']') => {
++                    self.position += 1;
++                    return Ok(Json::List(items));
++                }
++                _ => return Err(self.fail("a list that does not close")),
++            }
++        }
++    }
++
++    fn object(&mut self, depth: usize) -> Result<Json, EngineError> {
++        self.check_depth(depth)?;
++        self.position += 1;
++        let mut entries = Vec::new();
++        self.skip_whitespace();
++        if self.peek() == Some(b'}') {
++            self.position += 1;
++            return Ok(Json::Object(entries));
++        }
++        loop {
++            self.skip_whitespace();
++            if self.peek() != Some(b'"') {
++                return Err(self.fail("an object key that is not a string"));
++            }
++            let key = self.string()?;
++            self.skip_whitespace();
++            if self.peek() != Some(b':') {
++                return Err(self.fail("a key with no colon"));
++            }
++            self.position += 1;
++            self.skip_whitespace();
++            entries.push((key, self.value(depth)?));
++            self.skip_whitespace();
++            match self.peek() {
++                Some(b',') => self.position += 1,
++                Some(b'}') => {
++                    self.position += 1;
++                    return Ok(Json::Object(entries));
++                }
++                _ => return Err(self.fail("an object that does not close")),
++            }
++        }
++    }
++
++    fn string(&mut self) -> Result<Vec<u16>, EngineError> {
++        self.position += 1;
++        let mut units = Vec::new();
++        loop {
++            let start = self.position;
++            // Copy the plain run up to the next quote, backslash or control character.
++            while matches!(self.peek(), Some(byte) if byte != b'"' && byte != b'\\' && byte >= 0x20)
++            {
++                self.position += 1;
++            }
++            // The input is a &str and the run stops only at ASCII bytes, so it is whole UTF-8.
++            let run = std::str::from_utf8(&self.bytes[start..self.position])
++                .map_err(|_| self.fail("a string that is not UTF-8"))?;
++            units.extend(run.encode_utf16());
++            match self.peek() {
++                Some(b'"') => {
++                    self.position += 1;
++                    return Ok(units);
++                }
++                Some(b'\\') => {
++                    self.position += 1;
++                    units.push(self.escape()?);
++                }
++                Some(_) => return Err(self.fail("a control character in a string")),
++                None => return Err(self.fail("a string that does not close")),
++            }
++        }
++    }
++
++    // One escape after the backslash, as one UTF-16 code unit. Surrogates stay as they are.
++    fn escape(&mut self) -> Result<u16, EngineError> {
++        let letter = self.peek().ok_or_else(|| self.fail("a string that does not close"))?;
++        self.position += 1;
++        let unit = match letter {
++            b'"' => u16::from(b'"'),
++            b'\\' => u16::from(b'\\'),
++            b'/' => u16::from(b'/'),
++            b'b' => 0x8,
++            b'f' => 0xc,
++            b'n' => u16::from(b'\n'),
++            b'r' => u16::from(b'\r'),
++            b't' => u16::from(b'\t'),
++            b'u' => {
++                let four = self.bytes.get(self.position..self.position + 4).unwrap_or_default();
++                let all_hex = four.len() == 4 && four.iter().all(u8::is_ascii_hexdigit);
++                let digits = std::str::from_utf8(four)
++                    .ok()
++                    .filter(|_| all_hex)
++                    .ok_or_else(|| self.fail("a \\u escape without four hex digits"))?;
++                let unit = u16::from_str_radix(digits, 16)
++                    .map_err(|_| self.fail("a \\u escape without four hex digits"))?;
++                self.position += 4;
++                unit
++            }
++            _ => return Err(self.fail("an unknown escape")),
++        };
++        Ok(unit)
++    }
++
++    // The JSON number grammar, then Rust's float parser, which rounds exactly as JavaScript does
++    // and gives infinity past the largest double, like JSON.parse("1e400").
++    fn number(&mut self) -> Result<Json, EngineError> {
++        let start = self.position;
++        if self.peek() == Some(b'-') {
++            self.position += 1;
++        }
++        match self.peek() {
++            Some(b'0') => self.position += 1,
++            Some(b'1'..=b'9') => self.digits(),
++            _ => return Err(self.fail("a number with no digits")),
++        }
++        if self.peek() == Some(b'.') {
++            self.position += 1;
++            if !matches!(self.peek(), Some(b'0'..=b'9')) {
++                return Err(self.fail("a number with no digits after the point"));
++            }
++            self.digits();
++        }
++        if matches!(self.peek(), Some(b'e' | b'E')) {
++            self.position += 1;
++            if matches!(self.peek(), Some(b'+' | b'-')) {
++                self.position += 1;
++            }
++            if !matches!(self.peek(), Some(b'0'..=b'9')) {
++                return Err(self.fail("a number with no digits in its exponent"));
++            }
++            self.digits();
++        }
++        let text = std::str::from_utf8(&self.bytes[start..self.position])
++            .map_err(|_| self.fail("a number that is not ASCII"))?;
++        text.parse::<f64>().map(Json::Number).map_err(|_| self.fail("a number Rust cannot read"))
++    }
++
++    fn digits(&mut self) {
++        while matches!(self.peek(), Some(b'0'..=b'9')) {
++            self.position += 1;
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn text(value: &str) -> Json {
++        Json::Text(value.encode_utf16().collect())
++    }
++
++    #[test]
++    fn it_reads_every_kind_of_value() {
++        let parsed = parse(r#" {"a": [null, true, false, -1.5e2, "x\n"], "b": {}} "#).unwrap();
++        let list = Json::List(vec![
++            Json::Null,
++            Json::Bool(true),
++            Json::Bool(false),
++            Json::Number(-150.0),
++            text("x\n"),
++        ]);
++        assert_eq!(
++            parsed,
++            Json::Object(vec![(units("a"), list), (units("b"), Json::Object(vec![]))])
++        );
++    }
++
++    fn units(value: &str) -> Vec<u16> {
++        value.encode_utf16().collect()
++    }
++
++    #[test]
++    fn a_lone_surrogate_survives_the_round_trip() {
++        let Json::Text(units) = parse(r#""cut \ud83c""#).unwrap() else { panic!("not text") };
++        assert_eq!(units.last(), Some(&0xd83c));
++        let mut output = String::new();
++        write_string(&units, &mut output);
++        assert_eq!(output, r#""cut \ud83c""#);
++    }
++
++    #[test]
++    fn an_escaped_pair_is_one_emoji() {
++        assert_eq!(parse(r#""\ud83c\udf89""#).unwrap(), text("🎉"));
++    }
++
++    #[test]
++    fn numbers_round_like_javascript() {
++        assert_eq!(parse("1e400").unwrap(), Json::Number(f64::INFINITY));
++        assert_eq!(parse("-1e400").unwrap(), Json::Number(f64::NEG_INFINITY));
++        // 2^53 + 1 is not a double; it rounds to 2^53 as in JavaScript.
++        assert_eq!(parse("9007199254740993").unwrap(), Json::Number(9_007_199_254_740_992.0));
++        assert_eq!(parse("0.1000000000000000055511151231257827").unwrap(), Json::Number(0.1));
++    }
++
++    #[test]
++    fn the_last_copy_of_a_key_wins() {
++        let parsed = parse(r#"{"a": 1, "a": 2}"#).unwrap();
++        assert_eq!(parsed.get("a"), Some(&Json::Number(2.0)));
++    }
++
++    #[test]
++    fn deep_nesting_is_read_up_to_the_limit() {
++        let deep = format!("{}{}", "[".repeat(500), "]".repeat(500));
++        assert!(parse(&deep).is_ok());
++    }
++
++    #[test]
++    fn strings_are_written_like_json_stringify() {
++        let mut output = String::new();
++        write_string(&units("\"\\\u{8}\u{c}\n\r\t\u{0}\u{1f}\u{7f}/é🎉\u{2028}"), &mut output);
++        assert_eq!(output, "\"\\\"\\\\\\b\\f\\n\\r\\t\\u0000\\u001f\u{7f}/é🎉\u{2028}\"");
++    }
++
++    #[test]
++    fn text_that_is_not_json_is_bad_input() {
++        for input in [
++            "",
++            "nope",
++            "[1,]",
++            "{\"a\"}",
++            "01",
++            "1.",
++            "1e",
++            "\"\\x\"",
++            "\"\\u12\"",
++            "\"a",
++            "[1] 2",
++            "{1:2}",
++            "\"tab\there\"",
++            "-",
++        ] {
++            assert!(matches!(parse(input), Err(EngineError::BadInput(_))), "{input:?}");
++        }
++    }
++}
+diff --git a/crates/ilinear-engine/src/lib.rs b/crates/ilinear-engine/src/lib.rs
+index 664fee2..2dfb8a3 100644
+--- a/crates/ilinear-engine/src/lib.rs
++++ b/crates/ilinear-engine/src/lib.rs
+@@ -2,15 +2,18 @@
+ //! Each command takes one JSON document and gives back JSON text.
+ //! The TypeScript code stays the source of truth; `bun scripts/parity.ts` compares the two.
+ mod error;
++mod filter;
++mod json;
+ 
+ pub use error::EngineError;
+-use serde_json::Value;
+ 
+-/// A command reads the parsed input and returns the JSON text to print.
+-type Handler = fn(&Value) -> Result<String, EngineError>;
++/// A command reads the JSON text of its input and returns the JSON text to print.
++/// It parses the text itself: with `json.rs` when it must read strings and numbers exactly as
++/// JSON.parse does, or with `serde_json::from_str` when serde_json's limits do not matter.
++type Handler = fn(&str) -> Result<String, EngineError>;
+ 
+ /// Every command the engine knows. A port adds one line here.
+-const COMMANDS: &[(&str, Handler)] = &[];
++const COMMANDS: &[(&str, Handler)] = &[("filter", filter::command)];
+ 
+ /// The names of the commands this build supports, in table order.
+ pub fn command_names() -> Vec<&'static str> {
+@@ -24,9 +27,7 @@ pub fn run(command: &str, input: &str) -> Result<String, EngineError> {
+         .find(|(name, _)| *name == command)
+         .map(|(_, handler)| *handler)
+         .ok_or_else(|| EngineError::UnknownCommand(command.to_string()))?;
+-    let document: Value = serde_json::from_str(input)
+-        .map_err(|problem| EngineError::BadInput(format!("stdin is not JSON: {problem}")))?;
+-    handler(&document)
++    handler(input)
+ }
+ 
+ #[cfg(test)]
+diff --git a/crates/ilinear-engine/src/main.rs b/crates/ilinear-engine/src/main.rs
+index a3e09b6..fadc47b 100644
+--- a/crates/ilinear-engine/src/main.rs
++++ b/crates/ilinear-engine/src/main.rs
+@@ -5,6 +5,8 @@ use std::process::ExitCode;
+ 
+ use ilinear_engine::{EngineError, command_names, run};
+ 
++const STACK_BYTES: usize = 1 << 30;
++
+ fn main() -> ExitCode {
+     let Some(command) = std::env::args().nth(1) else {
+         return fail(&EngineError::NoCommand);
+@@ -18,7 +20,16 @@ fn main() -> ExitCode {
+     if let Err(problem) = std::io::stdin().read_to_string(&mut input) {
+         return fail(&EngineError::BadInput(format!("could not read stdin: {problem}")));
+     }
+-    match run(&command, &input) {
++    // Deeply nested input is read and walked by recursion, as in TypeScript, so the command runs
++    // on a thread with room for json::MAX_DEPTH levels. The stack is only reserved, not used.
++    let worker = std::thread::Builder::new()
++        .stack_size(STACK_BYTES)
++        .spawn(move || run(&command, &input))
++        .map(std::thread::JoinHandle::join);
++    let Ok(Ok(outcome)) = worker else {
++        return fail(&EngineError::BadInput("the command could not finish".to_string()));
++    };
++    match outcome {
+         Ok(output) => {
+             println!("{output}");
+             ExitCode::SUCCESS
+diff --git a/crates/ilinear-engine/tests/cli.rs b/crates/ilinear-engine/tests/cli.rs
+index bfb578c..9e32f63 100644
+--- a/crates/ilinear-engine/tests/cli.rs
++++ b/crates/ilinear-engine/tests/cli.rs
+@@ -42,6 +42,51 @@ fn no_command_exits_2_with_usage() {
+     assert!(outcome.stderr.starts_with("usage: ilinear-engine <command>"), "{}", outcome.stderr);
+ }
+ 
++#[test]
++fn filter_prints_the_matching_ids() {
++    let input = r#"{"filter":{"field":"state","op":"eq","value":"done"},
++        "issues":[{"id":"a","state":"done"},{"id":"b","state":"todo"},{"id":"c","state":"done"}]}"#;
++    let outcome = engine(&["filter"], input);
++    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "{\"ids\":[\"a\",\"c\"]}\n");
++}
++
++#[test]
++fn filter_runs_a_filter_nested_as_deep_as_typescript_can() {
++    let mut filter = r#"{"field":"t","op":"eq","value":"x"}"#.to_string();
++    for _ in 0..20_000 {
++        filter = format!(r#"{{"and":[{filter}]}}"#);
++    }
++    let input = format!(r#"{{"filter":{filter},"issues":[{{"id":"a","t":"x"}}]}}"#);
++    let outcome = engine(&["filter"], &input);
++    assert_eq!(outcome.code, 0, "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "{\"ids\":[\"a\"]}\n");
++}
++
++#[test]
++fn filter_exits_1_on_input_nested_past_the_limit() {
++    let input = format!("{}{}", "[".repeat(100_001), "]".repeat(100_001));
++    let outcome = engine(&["filter"], &input);
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.contains("nesting deeper than"), "{}", outcome.stderr);
++}
++
++#[test]
++fn filter_exits_1_on_input_that_is_not_json() {
++    let outcome = engine(&["filter"], "not json");
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.starts_with("bad input: "), "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "");
++}
++
++#[test]
++fn filter_exits_1_on_input_of_the_wrong_shape() {
++    let outcome = engine(&["filter"], r#"{"filter":{"and":[]}}"#);
++    assert_eq!(outcome.code, 1);
++    assert!(outcome.stderr.starts_with("bad input: "), "{}", outcome.stderr);
++    assert_eq!(outcome.stdout, "");
++}
++
+ #[test]
+ fn commands_prints_the_table_as_json() {
+     let outcome = engine(&["commands"], "");
+diff --git a/crates/ilinear-engine/tests/filter.edge.test.ts b/crates/ilinear-engine/tests/filter.edge.test.ts
+new file mode 100644
+index 0000000..bfe664f
+--- /dev/null
++++ b/crates/ilinear-engine/tests/filter.edge.test.ts
+@@ -0,0 +1,202 @@
++// Edge cases for ILI-104: the Rust `filter` command must give the same ids as packages/filter.
++import { beforeAll, describe, expect, test } from "bun:test";
++import { join } from "node:path";
++import { matching } from "../../../packages/filter/src/index.ts";
++import { buildEngine, runEngine } from "../../../scripts/parity/engine.ts";
++
++const ROOT = join(import.meta.dir, "../../..");
++// The tree whose engine is under test. Set ENGINE_ROOT when the change lives in another checkout.
++const ENGINE_ROOT = process.env.ENGINE_ROOT ?? ROOT;
++const LONG = 600_000;
++let binary = "";
++
++beforeAll(() => {
++  binary = buildEngine(ENGINE_ROOT);
++}, LONG);
++
++// Both sides read the same JSON text. Rust must exit 0 and print what TypeScript finds.
++function sameText(document: string): void {
++  const input = JSON.parse(document) as {
++    filter: Parameters<typeof matching>[0];
++    issues: Parameters<typeof matching>[1];
++  };
++  const expected = `${JSON.stringify({ ids: matching(input.filter, input.issues) })}\n`;
++  const run = runEngine(binary, "filter", document);
++  expect({ code: run.code, stdout: run.stdout, stderr: run.stderr }).toEqual({
++    code: 0,
++    stdout: expected,
++    stderr: "",
++  });
++}
++
++function same(filter: unknown, issues: unknown[]): void {
++  sameText(JSON.stringify({ filter, issues }));
++}
++
++const check = (field: string, op: string, value?: unknown) => ({ field, op, value });
++
++function nested(levels: number): unknown {
++  let filter: unknown = check("title", "eq", "x");
++  for (let level = 0; level < levels; level++) filter = { and: [filter] };
++  return filter;
++}
++
++// The next double above a positive finite one.
++function nextUp(value: number): number {
++  const view = new DataView(new ArrayBuffer(8));
++  view.setFloat64(0, value);
++  view.setBigUint64(0, view.getBigUint64(0) + 1n);
++  return view.getFloat64(0);
++}
++
++// Seeded, so a failure can be run again.
++function seeded(seed: number): () => number {
++  let state = seed;
++  return () => {
++    state = (state * 48271) % 2147483647;
++    return state / 2147483647;
++  };
++}
++
++function someDouble(random: () => number): number {
++  return (random() + random() / 1e9) * 10 ** Math.floor(random() * 40 - 20);
++}
++
++describe("filter edge cases", () => {
++  test("empty issue list", () => {
++    same({ and: [] }, []);
++  });
++
++  test("empty and, empty or, empty field name, empty strings", () => {
++    const issues = [{ id: "" }, { id: "a", "": "", title: "" }];
++    same({ and: [] }, issues);
++    same({ or: [] }, issues);
++    same(check("", "eq", ""), issues);
++    same(check("title", "contains", ""), issues);
++  });
++
++  test("field names from the object prototype and unknown fields", () => {
++    const issues = [{ id: "a" }, { id: "b", constructor: "x", toString: "y" }];
++    for (const field of ["constructor", "toString", "__proto__", "hasOwnProperty", "nope"]) {
++      same(check(field, "eq", null), issues);
++    }
++    sameText(
++      '{"filter":{"field":"__proto__","op":"eq","value":"p"},"issues":[{"id":"a","__proto__":"p"}]}',
++    );
++  });
++
++  test("extra unknown keys on the document, filter and issue", () => {
++    sameText(
++      '{"extra":1,"filter":{"field":"title","op":"eq","value":"t","extra":{}},"issues":[{"id":"a","title":"t","zzz":[1]}]}',
++    );
++  });
++
++  test("the same call twice and duplicate ids", () => {
++    const issues = [{ id: "a" }, { id: "a" }, { id: "b" }];
++    same({ and: [] }, issues);
++    same({ and: [] }, issues);
++  });
++
++  test("odd strings: control characters, separators, quotes, astral order", () => {
++    const odd = ["\u0000", "\b\f\n\r\t", "\u007f", "\u2028\u2029", '"\\/', "🎉", "ｱ", "é", "e\u0301"];
++    const issues = odd.map((text) => ({ id: text, title: text }));
++    for (const value of odd) {
++      for (const op of ["eq", "contains", "gt", "lt"]) same(check("title", op, value), issues);
++    }
++  });
++
++  test("huge input: 50,000 issues and a 5,000-child or", () => {
++    const issues = Array.from({ length: 50_000 }, (_, index) => ({
++      id: `issue-${index}`,
++      estimate: index,
++    }));
++    same(check("estimate", "gt", 10), issues);
++    const children = Array.from({ length: 5_000 }, (_, index) => check("estimate", "eq", index));
++    same({ or: children }, issues.slice(0, 2_000));
++  });
++
++  test("filter nested 40 levels deep", () => {
++    same(nested(40), [{ id: "a", title: "x" }]);
++  });
++
++  test("filter nested 100 levels deep", () => {
++    same(nested(100), [{ id: "a", title: "x" }]);
++  });
++
++  test("lone surrogate in an issue title", () => {
++    same({ and: [] }, [{ id: "a", title: "cut \ud83c" }]);
++  });
++
++  test("contains with half of an emoji as the value", () => {
++    same(check("title", "contains", "\ud83c"), [{ id: "a", title: "party 🎉" }]);
++  });
++
++  test("integers beyond 2^53", () => {
++    sameText(
++      '{"filter":{"field":"n","op":"eq","value":9007199254740993},"issues":[{"id":"a","n":9007199254740992},{"id":"b","n":18446744073709551615}]}',
++    );
++  });
++
++  test("a number too large for a double (1e400)", () => {
++    sameText('{"filter":{"field":"n","op":"gt","value":1},"issues":[{"id":"a","n":1e400}]}');
++  });
++
++  test("neighbouring doubles stay different (2,000 seeded pairs)", () => {
++    const random = seeded(42);
++    const issues: unknown[] = [];
++    const children: unknown[] = [];
++    for (let index = 0; index < 2_000; index++) {
++      const value = someDouble(random);
++      issues.push({ id: `pair-${index}`, index, n: value });
++      children.push({ and: [check("index", "eq", index), check("n", "eq", nextUp(value))] });
++    }
++    same({ or: children }, issues);
++  });
++
++  test("two spellings of one double are equal (2,000 seeded values)", () => {
++    const random = seeded(7);
++    const issues: string[] = [];
++    const children: string[] = [];
++    for (let index = 0; index < 2_000; index++) {
++      const value = someDouble(random);
++      const longer = value.toPrecision(25);
++      issues.push(`{"id":"v-${index}","index":${index},"n":${value}}`);
++      children.push(
++        `{"and":[{"field":"index","op":"eq","value":${index}},{"field":"n","op":"eq","value":${longer}}]}`,
++      );
++    }
++    sameText(`{"filter":{"or":[${children.join(",")}]},"issues":[${issues.join(",")}]}`);
++  });
++
++  test(
++    "AC-1: 1,000 seeded queries match (seeds 42, 1, 2, 12345)",
++    () => {
++      for (const seed of ["42", "1", "2", "12345"]) {
++        const command = ["bun", "scripts/parity.ts", "filter", "--seed", seed];
++        const run = Bun.spawnSync([...command, "--root", ENGINE_ROOT], {
++          cwd: ROOT,
++          stdout: "pipe",
++          stderr: "pipe",
++        });
++        expect(run.stdout.toString()).toBe("PARITY filter 1000/1000\n");
++        expect(run.exitCode).toBe(0);
++      }
++    },
++    LONG,
++  );
++
++  test(
++    "AC-2: cargo test passes",
++    () => {
++      const manifest = "crates/ilinear-engine/Cargo.toml";
++      const run = Bun.spawnSync(["cargo", "test", "--manifest-path", manifest], {
++        cwd: ENGINE_ROOT,
++        stdout: "pipe",
++        stderr: "pipe",
++      });
++      const log = run.exitCode === 0 ? "" : `${run.stdout}${run.stderr}`;
++      expect({ code: run.exitCode, log }).toEqual({ code: 0, log: "" });
++    },
++    LONG,
++  );
++});
