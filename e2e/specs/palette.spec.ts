@@ -39,10 +39,11 @@ test("typing narrows the list, and Enter opens the picked issue", async ({ page 
   await palette.getByRole("combobox").fill("acme-2");
   // ACME-2 and ACME-20 to ACME-24.
   await expect(palette.getByRole("option")).toHaveCount(6);
+  const selected = palette.getByRole("option", { selected: true }).locator(".issue-key");
   await page.keyboard.press("ArrowDown");
-  await expect(palette.getByRole("option", { selected: true })).toContainText("ACME-20");
+  await expect(selected).toHaveText("ACME-20");
   await page.keyboard.press("ArrowUp");
-  await expect(palette.getByRole("option", { selected: true })).toContainText("ACME-2");
+  await expect(selected).toHaveText("ACME-2");
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
   await expect(page.locator(".breadcrumb")).toContainText("ACME-2");
@@ -59,7 +60,7 @@ test("a picked view shows its name and only its issues", async ({ page, request 
   await expect(page).toHaveURL(/#\/board\?view=/);
   await expect(page.getByTestId("view-name")).toHaveText(name);
   await expect(cards).toHaveCount(2);
-  await page.getByRole("link", { name: "Board" }).click();
+  await page.getByRole("link", { name: "Board", exact: true }).click();
   await expect(cards).toHaveCount(SEED.acmeIssues);
 });
 
