@@ -1,0 +1,28 @@
+{
+  "id": "ILI-115",
+  "type": "feature",
+  "risk": "high",
+  "files": [
+    "services/api/src/migrations/002_views.sql",
+    "services/api/src/routes/views.ts",
+    "services/api/src/routes.ts",
+    "services/api/src/app.ts",
+    "packages/schema/src/index.ts",
+    "apps/web/src/parts/CommandPalette.tsx",
+    "apps/web/src/App.tsx"
+  ],
+  "questions": [
+    "Should a view's filter be stored as the raw filter string the api already accepts, or as a parsed structure?",
+    "Should a duplicate view name for the same member get 409 or be allowed?",
+    "Should GET /api/views also cover views shared with other members, or only the caller's own views?",
+    "Should the palette's issue search reuse GET /api/issues with a filter, or call the existing search route?",
+    "Should Cmd+K also open on Ctrl+K on non-Mac platforms?"
+  ],
+  "assumptions": [
+    "Open: filter storage format. Assumed: the raw filter string the api already accepts, saved as-is.",
+    "Open: duplicate view name. Assumed: 409 for a name the same member already uses.",
+    "Open: view sharing. Assumed: GET /api/views returns only the caller's own views, as AC-1 says.",
+    "Open: palette issue source. Assumed: reuse the existing search route, not a new one.",
+    "Open: platform shortcut. Assumed: Cmd+K on Mac and Ctrl+K elsewhere."
+  ]
+}

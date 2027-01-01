@@ -1,0 +1,2 @@
+{"at":"2027-01-01T04:01:40.165Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls backlog/ | head -50; ls -la .ai-sdlc/runs/ILI-115/; cat backlog/ILI-115.md 2>/dev/null; cat .ai-sdlc/governance.json; git status --short | head; git branch --show-current"}
+{"at":"2027-01-01T04:13:18.270Z","tool":"Grep","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"playwright|chromium|e2e|browser|PLAYWRIGHT|executablePath{scripts/holdout*.ts,verify/*,playwright.config.ts,e2e/*.ts,scripts/checks/*,.ai-sdlc/gates.json}"}
