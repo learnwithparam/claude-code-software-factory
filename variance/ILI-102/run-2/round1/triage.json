@@ -1,0 +1,23 @@
+{
+  "id": "ILI-102",
+  "type": "bug",
+  "risk": "high",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/two-workers.test.ts"
+  ],
+  "assumptions": [
+    "Change type is bug, not epic: one area (services/sync-worker) and a small fix that ships and tests alone.",
+    "Risk is high: every file under services/sync-worker/** is high in .ai-sdlc/governance.json (bun run risk reports high for outbox.ts, worker.ts, main.ts and two-workers.test.ts).",
+    "Root cause: dueRows() in src/outbox.ts selects status = 'pending' rows, and markSending() sets 'sending' in a separate UPDATE with no check on the current status. Two workers can both select the same row before either marks it.",
+    "Planned fix: make the claim atomic, e.g. a single UPDATE ... WHERE id = ? AND status = 'pending' whose changed-row count decides whether this worker delivers the row, or one transaction around select and mark. Only the worker that wins the claim calls deliver.",
+    "Open choice, needs a person: a worker that crashes after the webhook is sent but before markSent leaves the row in 'sending' forever, so it is never retried. Options: (a) add a lease or claimed_at column and reclaim 'sending' rows older than a timeout (this gives at-least-once delivery after a crash, which is a duplicate in that window), or (b) accept the stuck row and leave recovery to an operator. The ticket's 'exactly once' wording does not settle this.",
+    "Open choice, needs a person: should the lease timeout be a fixed value, and where does it live (POLL_MS-style env var or a constant in outbox.ts)?",
+    "Open choice, needs a person: is a receiver-side dedupe on event_id acceptable as the 'exactly once' guarantee instead of a strict worker-side guarantee? The outbox row already carries event_id.",
+    "AC-2 (failed delivery is retried later, not dropped) is already covered by the second test in tests/two-workers.test.ts. Assumed to still hold after the claim change; the scheduleRetry path in src/outbox.ts must not change its status back to 'pending' in a way that skips the claim.",
+    "The test file tests/two-workers.test.ts already encodes both acceptance lines. Per the test rules, it is the spec and is not edited to fit the code. If the fix needs a new test for the stale 'sending' case, it is added, not used to replace these two.",
+    "src/main.ts and src/backoff.ts are not expected to change. src/deliver.ts is not touched. If the lease option is chosen, a schema change to the outbox table in services/api/src/db.ts would be needed, which is a high-tier path and would change the change's reach; this is a question for a person before it is done.",
+    "holdout/ILI-102/ exists per the ticket. It was not read, as the rules require. Its hidden tests are run only with bun run holdout."
+  ]
+}
