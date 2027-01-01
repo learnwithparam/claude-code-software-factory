@@ -1,0 +1,27 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/csv.ts",
+    "services/api/tests/api.test.ts",
+    "apps/web/src/pages/Board.tsx"
+  ],
+  "assumptions": [
+    "Route: GET /api/issues/export.csv is added to services/api/src/routes/issues.ts and must be registered before the GET /:id route, or Hono will match export.csv as an issue id.",
+    "Filter: the endpoint takes the same optional `filter` query parameter (a JSON string) as GET /api/issues, uses the same parseFilter and matches() from services/api/src/filter.ts, and returns the same 400 errors for a bad filter.",
+    "Workspace: issues come only from context.get(\"member\").workspaceId, as in the other issue routes, so AC-4 holds by construction. Member names are looked up in the same workspace.",
+    "Assignee: the assignee column is the member's name from the members table. An unassigned issue, or an assignee id that is not found, gives an empty cell.",
+    "Estimate: a null estimate gives an empty cell. State and priority are written as the stored values (for example `todo`, `high`), not display labels from apps/web/src/labels.ts.",
+    "Columns: exactly the six columns in AC-1, in that order. Labels, description, cycle and version are not exported. All matching issues are returned, with no pagination.",
+    "Escaping: RFC 4180 style. A field with a comma, double quote, CR or LF is wrapped in double quotes, and inner quotes are doubled. Rows end with CRLF. A header row is always present, even when no issues match.",
+    "Response: Content-Type text/csv; charset=utf-8 and Content-Disposition attachment with a filename such as ilinear-issues.csv. A bad filter or a missing workspace still returns the JSON error shape from the api conventions.",
+    "CSV module: the escaping and row building go in a new services/api/src/csv.ts, with no new dependency.",
+    "Web: the board gets one Export link or button that opens this URL with the board's current filter. Whether the board sends its filter to the server or filters client-side is not clear from Board.tsx, so the builder should check apps/web/src/api.ts and the filter it passes before wiring the link. If that is unclear, the web part can be left out and the api part still ships alone.",
+    "Formula injection (a title starting with =, +, -, @) is not in this ticket. It is covered by the follow-up ILI-107r, which is blocked by ILI-107, so this change does not escape it.",
+    "Tests: api tests in services/api/tests/api.test.ts cover the header, the filter, the escaping and the workspace scope, using freshApp and call from tests/helpers.ts. The hidden tests in holdout/ILI-107/ are not read by this stage.",
+    "Not an epic: the change is one endpoint, one helper module and one link, and it ships and tests alone."
+  ]
+}
