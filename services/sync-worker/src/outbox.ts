@@ -37,8 +37,16 @@ export function dueRows(db: Database, now: Date): OutboxRow[] {
   return rows.map(outboxFromRow);
 }
 
-export function markSending(db: Database, id: string): void {
-  db.query("UPDATE outbox SET status = 'sending' WHERE id = ?").run(id);
+// Takes a row for this worker before it sends. False means another worker got there first.
+// The attempts match rejects an old list of a row that has since failed and been rescheduled.
+export function claimRow(db: Database, row: OutboxRow): boolean {
+  const { changes } = db
+    .query(
+      `UPDATE outbox SET status = 'sending'
+       WHERE id = ? AND status = 'pending' AND attempts = ?`,
+    )
+    .run(row.id, row.attempts);
+  return changes === 1;
 }
 
 export function markSent(db: Database, id: string): void {

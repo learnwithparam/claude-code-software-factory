@@ -18,6 +18,7 @@ bun services/sync-worker/src/main.ts    # ILINEAR_DB picks the file, POLL_MS the
 ## Rules
 
 - A row goes from pending to sending to sent. A failed send goes back to pending with a later time.
+- Claim a row with `claimRow` before you send it. Two workers can read the same due row.
 - A send times out after a few seconds. The reason is saved in last_error.
 - Sign with `sign` and send `canonicalize` from `services/api/src/webhooks/canonical.ts`.
 - Pass `drainOnce` a deliver function in tests. Pass `httpDeliver` a send function to test HTTP.
