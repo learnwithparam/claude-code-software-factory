@@ -1,0 +1,21 @@
+{
+  "ticket": "ILI-102",
+  "type": "bug",
+  "status": "RED",
+  "failed": "fast-tests",
+  "gates": [
+    "test-lock",
+    "fast-tests",
+    "pr-gate",
+    "holdout"
+  ],
+  "script": "verify/bug.sh",
+  "line": "SDLC_GATES status=RED type=bug failed=fast-tests",
+  "base": "976c906c8e5080f79e90f239a3300cf8946f86b0",
+  "head": "7927fdb09dcde9646b813740d1acf6620e8de786",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts"
+  ],
+  "at": "2027-01-01T03:13:26.666Z"
+}

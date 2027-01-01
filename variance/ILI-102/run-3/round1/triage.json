@@ -1,0 +1,24 @@
+{
+  "id": "ILI-102",
+  "type": "bug",
+  "risk": "high",
+  "files": [
+    "services/sync-worker/src/outbox.ts",
+    "services/sync-worker/src/worker.ts",
+    "services/sync-worker/tests/two-workers.test.ts"
+  ],
+  "questions": [
+    "How should a worker claim a row: a conditional UPDATE ... WHERE status = 'pending' that checks the row count, or a claim token per worker?",
+    "Should a row left in 'sending' by a crashed worker be reclaimed after a timeout? Without this, AC-2 (retry, not drop) can fail after a crash.",
+    "A crash after the HTTP POST but before markSent sends the webhook again. Is at-least-once delivery acceptable, or must the receiver dedupe on x-ilinear-event?",
+    "Should a worker claim one row at a time, or the whole batch of up to 50 rows at once?"
+  ],
+  "assumptions": [
+    "Claim: each worker claims a row with a conditional UPDATE from 'pending' to 'sending' and only delivers rows it actually changed. This keeps the fix in outbox.ts and worker.ts.",
+    "Crashed workers: not in scope for ILI-102. A row stuck in 'sending' after a crash is noted as a known gap, not fixed here.",
+    "Delivery guarantee: the fix targets the race in the ticket (two workers pick the same row), not crash-between-POST-and-markSent. That case stays at-least-once.",
+    "Existing test: services/sync-worker/tests/two-workers.test.ts already asserts AC-1 and AC-2. I have not run it. Its drainOnce calls may not reproduce the race, since each pass runs synchronously up to its first await. The builder should confirm the test fails before the fix, per the tests rule.",
+    "Files: services/api/src/db.ts and services/sync-worker/src/deliver.ts are not expected to change. deliver.ts is high risk and is only touched if the claim needs a different send path.",
+    "No person can answer in this run, so every open choice above is decided by these assumptions, and the reviewer should check them."
+  ]
+}

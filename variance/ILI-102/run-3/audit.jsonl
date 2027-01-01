@@ -1,0 +1,2 @@
+{"at":"2027-01-01T03:01:10.308Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls backlog/ 2>&1; ls .ai-sdlc/runs/ILI-102/; cat .ai-sdlc/governance.json; ls services/sync-worker/ services/sync-worker/src 2>&1; git status --short | head"}
+{"at":"2027-01-01T03:06:32.487Z","tool":"Grep","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"markSending|outbox\\.ts|from \".*outbox!holdout/**"}
