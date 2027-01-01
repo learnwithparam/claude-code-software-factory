@@ -37,8 +37,15 @@ export function dueRows(db: Database, now: Date): OutboxRow[] {
   return rows.map(outboxFromRow);
 }
 
-export function markSending(db: Database, id: string): void {
-  db.query("UPDATE outbox SET status = 'sending' WHERE id = ?").run(id);
+// Checks and marks in one statement, so only one worker can win the row.
+export function claimRow(db: Database, id: string, now: Date): OutboxRow | undefined {
+  const row = db
+    .query(
+      `UPDATE outbox SET status = 'sending'
+       WHERE id = ? AND status = 'pending' AND next_attempt_at <= ? RETURNING *`,
+    )
+    .get(id, now.toISOString()) as Row | null;
+  return row ? outboxFromRow(row) : undefined;
 }
 
 export function markSent(db: Database, id: string): void {
