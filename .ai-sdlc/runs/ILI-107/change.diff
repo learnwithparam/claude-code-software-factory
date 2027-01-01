@@ -1,0 +1,476 @@
+diff --git a/apps/web/src/api.ts b/apps/web/src/api.ts
+index 99e2cd1..00d030f 100644
+--- a/apps/web/src/api.ts
++++ b/apps/web/src/api.ts
+@@ -12,17 +12,22 @@ export class ApiError extends Error {
+   }
+ }
+ 
+-async function call<Shape>(path: string, init: RequestInit = {}): Promise<Shape> {
++async function send(path: string, init: RequestInit = {}): Promise<Response> {
+   const headers = new Headers(init.headers);
+   headers.set("authorization", `Bearer ${savedToken() ?? ""}`);
+   if (init.body) headers.set("content-type", "application/json");
+   const response = await fetch(`/api${path}`, { ...init, headers });
+-  const body = await response.json().catch(() => ({}));
+   if (!response.ok) {
++    const body = await response.json().catch(() => ({}));
+     const words = typeof body?.error === "string" ? body.error : `request failed`;
+     throw new ApiError(response.status, words);
+   }
+-  return body as Shape;
++  return response;
++}
++
++async function call<Shape>(path: string, init: RequestInit = {}): Promise<Shape> {
++  const response = await send(path, init);
++  return (await response.json().catch(() => ({}))) as Shape;
+ }
+ 
+ // A list can come back bare or wrapped as { issues: [...] }. Both mean the same list.
+@@ -60,6 +65,15 @@ export async function fetchIssues(): Promise<Issue[]> {
+   return listFrom<Issue>(await call("/issues"), "issues");
+ }
+ 
++// The CSV of every issue, or only one person's. It is fetched here because a plain
++// link would not carry the token.
++export async function fetchIssuesCsv(assigneeId?: string): Promise<Blob> {
++  const filter = { field: "assigneeId", op: "eq", value: assigneeId };
++  const query = assigneeId ? `?filter=${encodeURIComponent(JSON.stringify(filter))}` : "";
++  const response = await send(`/issues/export.csv${query}`);
++  return response.blob();
++}
++
+ export async function fetchIssue(id: string): Promise<IssueWithComments> {
+   const body = await call<Record<string, unknown>>(`/issues/${encodeURIComponent(id)}`);
+   const issue = oneFrom<Issue>(body, "issue");
+diff --git a/apps/web/src/pages/Board.tsx b/apps/web/src/pages/Board.tsx
+index 56d66eb..9213c7c 100644
+--- a/apps/web/src/pages/Board.tsx
++++ b/apps/web/src/pages/Board.tsx
+@@ -1,7 +1,7 @@
+ // The board: every issue in the workspace, in one column per state.
+ // Canceled work folds into a narrow rail at the end, the way Linear hides it.
+ import { type ReactNode, useState } from "react";
+-import { fetchIssues, fetchMembers, fetchViewer } from "../api";
++import { fetchIssues, fetchIssuesCsv, fetchMembers, fetchViewer } from "../api";
+ import { useLoad } from "../hooks";
+ import { priorityRank, STATES } from "../labels";
+ import { Avatar } from "../parts/Avatar";
+@@ -72,6 +72,8 @@ export function Board() {
+             Assigned to me <span className="scope-count">{mine.length}</span>
+           </ScopeButton>
+         </fieldset>
++        {/* The key clears an old error when the scope changes. */}
++        <DownloadCsv key={scope} assigneeId={scope === "mine" ? viewerId : undefined} />
+       </header>
+       <div className="columns">
+         {STATES.map((column) => (
+@@ -103,6 +105,44 @@ function ScopeButton({ current, value, onPick, children }: ScopeProps) {
+   );
+ }
+ 
++function saveFile(file: Blob, name: string): void {
++  const url = URL.createObjectURL(file);
++  const link = document.createElement("a");
++  link.href = url;
++  link.download = name;
++  link.click();
++  URL.revokeObjectURL(url);
++}
++
++// Saves the issues the board shows as a CSV file.
++function DownloadCsv({ assigneeId }: { assigneeId: string | undefined }) {
++  const [busy, setBusy] = useState(false);
++  const [problem, setProblem] = useState<string | null>(null);
++  async function download() {
++    setBusy(true);
++    setProblem(null);
++    try {
++      saveFile(await fetchIssuesCsv(assigneeId), "issues.csv");
++    } catch (error) {
++      setProblem(error instanceof Error ? error.message : "request failed");
++    } finally {
++      setBusy(false);
++    }
++  }
++  return (
++    <div className="download">
++      <button type="button" disabled={busy} onClick={download}>
++        Download CSV
++      </button>
++      {problem && (
++        <p className="download-error" role="alert">
++          Could not download the CSV: {problem}
++        </p>
++      )}
++    </div>
++  );
++}
++
+ type ColumnProps = {
+   state: IssueState;
+   label: string;
+diff --git a/apps/web/src/styles.css b/apps/web/src/styles.css
+index 74e765f..93449fa 100644
+--- a/apps/web/src/styles.css
++++ b/apps/web/src/styles.css
+@@ -334,6 +334,18 @@ button {
+   font-variant-numeric: tabular-nums;
+ }
+ 
++.download {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 8px;
++}
++
++.download-error {
++  color: var(--danger);
++  font-size: 12px;
++}
++
+ .visually-hidden {
+   position: absolute;
+   width: 1px;
+@@ -1184,6 +1196,14 @@ button:disabled {
+     justify-content: center;
+   }
+ 
++  .download {
++    width: 100%;
++  }
++
++  .download button {
++    flex: 1;
++  }
++
+   .columns {
+     grid-template-columns: 1fr;
+     gap: 10px;
+diff --git a/e2e/specs/board.spec.ts b/e2e/specs/board.spec.ts
+index 9cb4a89..0e1c812 100644
+--- a/e2e/specs/board.spec.ts
++++ b/e2e/specs/board.spec.ts
+@@ -1,6 +1,49 @@
+-// Signing in shows your own workspace's board, and only that.
++// Signing in shows your own workspace's board, and only that. The board also saves it as CSV.
++import { readFile } from "node:fs/promises";
++import type { Page } from "@playwright/test";
+ import { expect, SEED, signInAs, test } from "../fixtures";
+ 
++// Clicks the download button and returns the saved file's name and its issue rows.
++async function downloadCsv(page: Page) {
++  const button = page.getByRole("button", { name: "Download CSV" });
++  await expect(button).toBeVisible();
++  const started = page.waitForEvent("download");
++  await button.click();
++  const download = await started;
++  const text = await readFile(await download.path(), "utf8");
++  return { name: download.suggestedFilename(), rows: text.split("\r\n").slice(1, -1) };
++}
++
++test("Download CSV saves every issue under All issues", async ({ page }) => {
++  await signInAs(page, "Alice");
++  const file = await downloadCsv(page);
++  expect(file.name).toBe("issues.csv");
++  expect(file.rows).toHaveLength(SEED.acmeIssues);
++});
++
++test("Download CSV saves only your issues under Assigned to me", async ({ page }) => {
++  await signInAs(page, "Alice");
++  await page.getByRole("button", { name: "Assigned to me" }).click();
++  const cards = page.locator("[data-issue-key]");
++  await expect(cards).not.toHaveCount(SEED.acmeIssues);
++  const mine = await cards.count();
++  const file = await downloadCsv(page);
++  expect(file.rows).toHaveLength(mine);
++  expect(file.rows.every((row) => row.includes(",Alice Park,"))).toBe(true);
++});
++
++test.describe("a download the api refuses", () => {
++  test.use({ allowedStatus: 401 });
++
++  test("shows why it failed", async ({ page }) => {
++    await signInAs(page, "Alice");
++    await expect(page.locator("[data-issue-key]")).toHaveCount(SEED.acmeIssues);
++    await page.evaluate(() => localStorage.setItem("ilinear.token", "demo-nobody"));
++    await page.getByRole("button", { name: "Download CSV" }).click();
++    await expect(page.getByRole("alert")).toContainText("Could not download the CSV");
++  });
++});
++
+ test("Alice sees the Acme board and no Globex issues", async ({ page }) => {
+   await signInAs(page, "Alice");
+   const cards = page.locator("[data-issue-key]");
+diff --git a/services/api/src/csv.ts b/services/api/src/csv.ts
+new file mode 100644
+index 0000000..52c0cd1
+--- /dev/null
++++ b/services/api/src/csv.ts
+@@ -0,0 +1,33 @@
++// Turns issues into CSV text for a spreadsheet.
++import type { Issue } from "@ilinear/schema";
++
++const HEADER = ["key", "title", "state", "priority", "assignee", "estimate"];
++
++// A spreadsheet runs a cell that starts like this as a formula.
++const FORMULA_START = /^[=+\-@\t\r]/;
++const NEEDS_QUOTES = /[",\r\n]/;
++
++function cell(value: string): string {
++  const safe = FORMULA_START.test(value) ? `'${value}` : value;
++  return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
++}
++
++// Each row ends with CRLF, the last one too.
++function line(row: string[]): string {
++  const cells = row.map(cell);
++  return `${cells.join(",")}\r\n`;
++}
++
++// names maps a member id to a name. An id that is not in it gives an empty cell.
++export function issuesToCsv(issues: Issue[], names: Map<string, string>): string {
++  const rows = issues.map((issue) => [
++    issue.key,
++    issue.title,
++    issue.state,
++    issue.priority,
++    names.get(issue.assigneeId ?? "") ?? "",
++    String(issue.estimate ?? ""),
++  ]);
++  const lines = [HEADER, ...rows].map(line);
++  return lines.join("");
++}
+diff --git a/services/api/src/routes/issues.ts b/services/api/src/routes/issues.ts
+index 0186eec..4505e8f 100644
+--- a/services/api/src/routes/issues.ts
++++ b/services/api/src/routes/issues.ts
+@@ -1,7 +1,9 @@
+-// Issues: list with a filter, create, read with comments, change, and comment.
+-import { FilterSchema, IssueState, Priority } from "@ilinear/schema";
++// Issues: list with a filter, export as CSV, create, read with comments, change, and comment.
++import type { Database } from "bun:sqlite";
++import { type Filter, FilterSchema, IssueState, Priority } from "@ilinear/schema";
+ import { Hono } from "hono";
+ import { z } from "zod";
++import { issuesToCsv } from "../csv";
+ import type { AppEnv } from "../env";
+ import { matches } from "../filter";
+ import {
+@@ -51,13 +53,38 @@ function parseFilter(text: string | undefined) {
+   }
+ }
+ 
++// The workspace's issues that the filter keeps. No filter keeps them all.
++function filteredIssues(db: Database, workspaceId: string, filter: Filter | null | undefined) {
++  const issues = listIssues(db, workspaceId);
++  return filter ? issues.filter((issue) => matches(issue, filter)) : issues;
++}
++
++type NameRow = { id: string; name: string };
++
++function memberNames(db: Database, workspaceId: string): Map<string, string> {
++  const query = db.query("SELECT id, name FROM members WHERE workspace_id = ?");
++  const rows = query.all(workspaceId) as NameRow[];
++  return new Map(rows.map((row) => [row.id, row.name]));
++}
++
+ export const issueRoutes = new Hono<AppEnv>()
+   .get("/", queryOf(ListQuery), (context) => {
+     const parsed = parseFilter(context.req.valid("query").filter);
+     if (parsed.problem) return context.json({ error: parsed.problem }, 400);
+-    const issues = listIssues(context.get("db"), context.get("member").workspaceId);
+-    const filter = parsed.filter;
+-    return context.json(filter ? issues.filter((issue) => matches(issue, filter)) : issues);
++    const { workspaceId } = context.get("member");
++    return context.json(filteredIssues(context.get("db"), workspaceId, parsed.filter));
++  })
++  // Must come before /:id, which would read export.csv as an issue id.
++  .get("/export.csv", queryOf(ListQuery), (context) => {
++    const parsed = parseFilter(context.req.valid("query").filter);
++    if (parsed.problem) return context.json({ error: parsed.problem }, 400);
++    const db = context.get("db");
++    const { workspaceId } = context.get("member");
++    const issues = filteredIssues(db, workspaceId, parsed.filter);
++    return context.body(issuesToCsv(issues, memberNames(db, workspaceId)), 200, {
++      "content-type": "text/csv; charset=utf-8",
++      "content-disposition": 'attachment; filename="issues.csv"',
++    });
+   })
+   .post("/", jsonBody(NewIssue), (context) => {
+     const db = context.get("db");
+diff --git a/services/api/tests/export.test.ts b/services/api/tests/export.test.ts
+new file mode 100644
+index 0000000..93504eb
+--- /dev/null
++++ b/services/api/tests/export.test.ts
+@@ -0,0 +1,167 @@
++// The CSV export: header and names, the board's filter, escaping and workspace scope.
++import { describe, expect, test } from "bun:test";
++import type { Filter, Issue } from "@ilinear/schema";
++import { call, freshApp } from "./helpers";
++
++type App = ReturnType<typeof freshApp>["app"];
++
++const HEADER = "key,title,state,priority,assignee,estimate";
++
++// The call helper parses JSON, so CSV is read as text here.
++async function exportCsv(app: App, who: string, query = "") {
++  const headers: Record<string, string> = who ? { authorization: `Bearer demo-${who}` } : {};
++  const response = await app.request(`/api/issues/export.csv${query}`, { headers });
++  const bytes = new Uint8Array(await response.arrayBuffer());
++  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
++  return { status: response.status, headers: response.headers, text };
++}
++
++function filterQuery(filter: Filter): string {
++  return `?filter=${encodeURIComponent(JSON.stringify(filter))}`;
++}
++
++// Only for files whose titles hold no new line.
++function rowsOf(text: string): string[] {
++  return text.split("\r\n").slice(1, -1);
++}
++
++// Makes one issue and returns the exported row for it, found by its key.
++async function exportedRow(app: App, fields: Record<string, unknown>) {
++  const created = (await call(app, "alice", "POST", "/api/issues", fields)).body as Issue;
++  const { text } = await exportCsv(app, "alice");
++  const row = text.slice(text.indexOf(`\r\n${created.key},`) + 2, -2);
++  return { key: created.key, row };
++}
++
++describe("header and values", () => {
++  test("the first row names the six columns", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "alice");
++    expect(result.status).toBe(200);
++    expect(result.text.startsWith(`${HEADER}\r\n`)).toBe(true);
++    expect(result.text.endsWith("\r\n")).toBe(true);
++  });
++
++  test("the reply is a CSV file download", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "alice");
++    expect(result.headers.get("content-type")).toBe("text/csv; charset=utf-8");
++    expect(result.headers.get("content-disposition")).toBe('attachment; filename="issues.csv"');
++  });
++
++  test("the assignee cell holds the person's name", async () => {
++    const { app } = freshApp();
++    const result = await exportCsv(app, "alice");
++    expect(rowsOf(result.text)[0]).toBe(
++      "ACME-1,Login fails on Safari after password reset,backlog,none,Alice Park,1",
++    );
++  });
++
++  test("a missing assignee and estimate are empty cells", async () => {
++    const { app } = freshApp();
++    const { key, row } = await exportedRow(app, { title: "Bare" });
++    expect(row).toBe(`${key},Bare,backlog,none,,`);
++  });
++
++  test("an estimate of zero stays zero", async () => {
++    const { app } = freshApp();
++    const { key, row } = await exportedRow(app, { title: "Free", estimate: 0 });
++    expect(row).toBe(`${key},Free,backlog,none,,0`);
++  });
++});
++
++describe("filter", () => {
++  test("only issues that match the filter are in the file", async () => {
++    const { app } = freshApp();
++    const query = filterQuery({ field: "state", op: "eq", value: "todo" });
++    const listed = (await call(app, "alice", "GET", `/api/issues${query}`)).body as Issue[];
++    const result = await exportCsv(app, "alice", query);
++    expect(listed.length).toBeGreaterThan(0);
++    expect(rowsOf(result.text).map((row) => row.split(",")[0])).toEqual(
++      listed.map((issue) => issue.key),
++    );
++  });
++
++  test("a filter that matches nothing gives the header alone", async () => {
++    const { app } = freshApp();
++    const query = filterQuery({ field: "title", op: "eq", value: "no such title" });
++    expect((await exportCsv(app, "alice", query)).text).toBe(`${HEADER}\r\n`);
++  });
++
++  test("a bad filter gets the same 400 as the list", async () => {
++    const { app } = freshApp();
++    const listed = await call(app, "alice", "GET", "/api/issues?filter=nope");
++    const result = await exportCsv(app, "alice", "?filter=nope");
++    expect(result.status).toBe(400);
++    expect(JSON.parse(result.text)).toEqual(listed.body);
++  });
++});
++
++describe("escaping", () => {
++  test.each([
++    ["a comma", "one, two", '"one, two"'],
++    ["a quote", 'say "hi"', '"say ""hi"""'],
++    ["a line feed", "first\nsecond", '"first\nsecond"'],
++    ["a carriage return", "first\rsecond", '"first\rsecond"'],
++  ])("a title with %s is quoted", async (_name, title, cell) => {
++    const { app } = freshApp();
++    const { key, row } = await exportedRow(app, { title });
++    expect(row).toBe(`${key},${cell},backlog,none,,`);
++  });
++
++  test("a name with a comma is quoted", async () => {
++    const { app, db } = freshApp();
++    db.query("UPDATE members SET name = ? WHERE id = ?").run("Park, Alice", "alice");
++    const { key, row } = await exportedRow(app, { title: "Named", assigneeId: "alice" });
++    expect(row).toBe(`${key},Named,backlog,none,"Park, Alice",`);
++  });
++
++  test.each(["=1+1", "+1", "-1", "@sum"])(
++    "a title like the formula %s gets a leading apostrophe",
++    async (title) => {
++      const { app } = freshApp();
++      const { key, row } = await exportedRow(app, { title });
++      expect(row).toBe(`${key},'${title},backlog,none,,`);
++    },
++  );
++
++  // The api trims titles, so a leading tab or CR can only reach the file through a name.
++  test.each([
++    ["tab", "\tEve", "'\tEve"],
++    ["carriage return", "\rEve", '"\'\rEve"'],
++  ])("a name starting with a %s gets a leading apostrophe", async (_label, name, cell) => {
++    const { app, db } = freshApp();
++    db.query("UPDATE members SET name = ? WHERE id = ?").run(name, "alice");
++    const { key, row } = await exportedRow(app, { title: "Named", assigneeId: "alice" });
++    expect(row).toBe(`${key},Named,backlog,none,${cell},`);
++  });
++});
++
++describe("workspace scope", () => {
++  test("issues from another workspace never appear", async () => {
++    const { app } = freshApp();
++    const acme = rowsOf((await exportCsv(app, "alice")).text);
++    const globex = rowsOf((await exportCsv(app, "carol")).text);
++    expect(acme.length).toBe(24);
++    expect(acme.every((row) => row.startsWith("ACME-"))).toBe(true);
++    expect(globex.length).toBe(8);
++    expect(globex.every((row) => row.startsWith("GLOBEX-"))).toBe(true);
++  });
++
++  test("a filter cannot reach another workspace", async () => {
++    const { app } = freshApp();
++    const query = filterQuery({ field: "workspaceId", op: "eq", value: "ws-globex" });
++    expect((await exportCsv(app, "alice", query)).text).toBe(`${HEADER}\r\n`);
++  });
++
++  test("an assignee from another workspace leaves the cell empty", async () => {
++    const { app } = freshApp();
++    const { key, row } = await exportedRow(app, { title: "Stray", assigneeId: "carol" });
++    expect(row).toBe(`${key},Stray,backlog,none,,`);
++  });
++
++  test("a missing token gets 401", async () => {
++    const { app } = freshApp();
++    expect((await exportCsv(app, "")).status).toBe(401);
++  });
++});

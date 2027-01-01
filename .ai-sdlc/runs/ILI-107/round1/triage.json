@@ -1,0 +1,34 @@
+{
+  "id": "ILI-107",
+  "type": "feature",
+  "risk": "medium",
+  "files": [
+    "services/api/src/routes/issues.ts",
+    "services/api/src/issues.ts",
+    "services/api/src/app.ts",
+    "services/api/src/filter.ts",
+    "services/api/src/csv.ts",
+    "apps/web/src/api.ts",
+    "apps/web/src/pages/Board.tsx",
+    "services/api/tests/api.test.ts"
+  ],
+  "questions": [],
+  "assumptions": [
+    "GET /api/issues/export.csv takes the same optional ?filter= JSON query parameter as GET /api/issues, parsed with the same FilterSchema and matches() path, so the two endpoints agree on which issues match.",
+    "The workspace is resolved the same way as the other /api/issues routes (from the caller's session or workspace context), and the export only lists issues from that workspace (AC-4).",
+    "The assignee column shows the assignee's display name looked up from the id. An unassigned issue gets an empty cell.",
+    "An empty estimate (null) is written as an empty cell, not 0.",
+    "The state and priority columns use the same stored values the API returns today (for example 'todo', 'high'), with no relabelling.",
+    "CSV follows RFC 4180: CRLF line endings, fields containing comma, double quote, CR or LF are wrapped in double quotes, and embedded double quotes are doubled (AC-3). No BOM is added.",
+    "The response is text/csv; charset=utf-8 with Content-Disposition: attachment; filename=\"issues.csv\".",
+    "No pagination or row cap: the export returns every matching issue in one response, as GET /api/issues already does.",
+    "An invalid filter returns the same 400 error as GET /api/issues. The export does not accept a 'search' parameter beyond the filter.",
+    "Adding a Download CSV link on the board (apps/web) is in scope only as a convenience that reuses the current filter. The ticket names only the endpoint, so the link is optional and can be left out.",
+    "The ticket's acceptance lines are the only definition of done. Row order is the same as the board's default ordering for the matched issues (assumed to be the listIssues order)."
+  ],
+  "holdout": "holdout/ILI-107/ exists for this ticket and is not read during triage. Only `bun run holdout ILI-107` runs it.",
+  "notes": [
+    "Risk is medium: services/api/** and apps/web/** are medium in .ai-sdlc/governance.json. No file the change is likely to touch is in a high tier or a protected path.",
+    "backlog/ILI-107r.md also exists in the backlog. It was not read here, because the run's ticket.md is the source for this triage."
+  ]
+}

@@ -1,0 +1,2 @@
+{"at":"2027-01-01T04:19:15.054Z","tool":"Bash","rule":"protected","reason":"a protected path needs a human","target":"ls backlog/ .ai-sdlc/runs/ILI-107/ && cat backlog/ILI-107.md 2>&1 | head -50; cat .ai-sdlc/governance.json; ls services/api/src apps/web/src 2>&1; git status --short | head; git branch --show-current"}
+{"at":"2027-01-01T04:23:01.727Z","tool":"Grep","rule":"holdout","reason":"holdout/ is for the verify stage only","target":"issueRoutes|/api/issues|export\\.csv!{finished,holdout,node_modules}/**"}

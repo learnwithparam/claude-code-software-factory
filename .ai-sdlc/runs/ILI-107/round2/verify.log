@@ -1,0 +1,31 @@
+GATE fast-tests FAIL: 18 | function must(...args: string[]): string {
+19 |   const ran = git(repo, ...args);
+20 |   if (ran.code !== 0) throw new Error(`git ${args.join(" ")}: ${ran.output}`);
+                                     ^
+error: git apply /home/user/claude-code-software-factory/finished/reference/ILI-115.patch: error: patch failed: apps/web/src/App.tsx:8
+error: apps/web/src/App.tsx: patch does not apply
+error: patch failed: apps/web/src/api.ts:84
+error: apps/web/src/api.ts: patch does not apply
+error: apps/web/src/parts/Palette.tsx: already exists in working directory
+error: patch failed: apps/web/src/styles.css:723
+error: apps/web/src/styles.css: patch does not apply
+error: patch failed: services/api/src/app.ts:7
+error: services/api/src/app.ts: patch does not apply
+error: patch failed: services/api/src/db.ts:74
+error: services/api/src/db.ts: patch does not apply
+error: services/api/src/routes/views.ts: already exists in working directory
+error: tsconfig.tsbuildinfo: already exists in working directory
+
+      at must (/home/user/claude-code-software-factory/factory/tests/stale.test.ts:20:33)
+      at <anonymous> (/home/user/claude-code-software-factory/factory/tests/stale.test.ts:41:7)
+      at runAgentStage (/home/user/claude-code-software-factory/factory/run.ts:242:36)
+      at runOneStage (/home/user/claude-code-software-factory/factory/run.ts:378:10)
+      at step (/home/user/claude-code-software-factory/factory/run.ts:440:24)
+      at drive (/home/user/claude-code-software-factory/factory/run.ts:488:26)
+(fail) (unnamed) [9712.04ms]
+
+ 440 pass
+ 1 fail
+ 980 expect() calls
+Ran 441 tests across 63 files. [31.80s]
+SDLC_GATES status=RED type=feature failed=fast-tests
