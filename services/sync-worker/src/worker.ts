@@ -2,7 +2,7 @@
 // A failed send goes back to pending with a later time, so it is tried again.
 import type { Database } from "bun:sqlite";
 import type { OutboxRow } from "@ilinear/schema";
-import { claimRow, dueRows, markSent, scheduleRetry } from "./outbox";
+import { dueRows, markSending, markSent, scheduleRetry } from "./outbox";
 
 export type Deliver = (row: OutboxRow) => Promise<void>;
 
@@ -19,7 +19,7 @@ export async function drainOnce(
 ): Promise<DrainResult> {
   const result: DrainResult = { sent: 0, failed: 0 };
   for (const row of dueRows(db, now)) {
-    if (!claimRow(db, row, now)) continue;
+    markSending(db, row.id);
     try {
       await deliver(row);
       markSent(db, row.id);
